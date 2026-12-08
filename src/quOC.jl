@@ -2,6 +2,7 @@
 module quOC
 
 using LinearAlgebra, Random
+import OptimalControlModels
 
 include("model.jl")
 include("functionals.jl")
