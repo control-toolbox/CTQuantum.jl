@@ -2,10 +2,11 @@
 #
 # A case is a model of quOC.Benchmarks and its size: B4_p6, B5a_p4, B5b_p4, B2b_p3, B2c, ... The problem is to
 # reach a gate V (or the transfer of its first column) that some controls within the bounds do reach.
-# V is the exact flow of smooth random controls (seed 11); N = 1000 intervals, t_f = 50, |u_i| ≤ 1; the start is
+# V is the exact flow of the smooth controls of target_controls.tsv; N = 1000 intervals, t_f = 50, |u_i| ≤ 1; the start is
 # initial_guess with seed 1 unless another seed is given.
 using quOC, LinearAlgebra, Serialization, SHA
 import quOC.Benchmarks as B
+include("target_controls.jl")
 
 const N, TF = 1000, 50.0
 
@@ -24,7 +25,7 @@ end
 # (<case>/V.jls, checked against targets.sha256); otherwise the target is computed. Returns V and where it comes from.
 function target(case, prob)
     store = get(ENV, "QUOC_TARGETS", "")
-    isempty(store) && return quOC.propagate_exact(prob, quOC.initial_guess(prob; seed = 11)[1], Float64[]).qN, "computed"
+    isempty(store) && return quOC.propagate_exact(prob, target_controls(prob.model.m, N), Float64[]).qN, "computed"
     sums = Dict(reverse.(split.(readlines(joinpath(@__DIR__, "targets.sha256")))))
     key = "$case/V.jls"
     haskey(sums, key) || error("$case has no stored target (targets.sha256): unset QUOC_TARGETS to compute it")

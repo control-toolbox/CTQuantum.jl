@@ -1,6 +1,7 @@
 # Benchmarks
 
 - `cases.jl`: the benchmark problems.
+- `target_controls.jl`, `target_controls.tsv`: the controls that define the target gates.
 - `run.jl`: one solve with quOC, recorded for the dataset.
 - `dataset/`: all the recorded runs, as one table. The rules of `autotune` were derived from it, and it is meant to grow.
 
@@ -14,7 +15,7 @@
 | `B2b_p<p>` | chain of $p$ transmons with three levels | $3^p$ | $2p$ |
 | `B2c` | a transmon and a cavity | 48 | 2 |
 
-The models are in `src/Benchmarks.jl`, with dimensionless coefficients. Each problem has 1000 intervals, a duration of 50 and controls between −1 and 1. The target gate is reached exactly by known smooth controls, so the optimal infidelity is 0. In a `transfer` problem only the first column of the gate matters.
+The models are in `src/Benchmarks.jl`, with dimensionless coefficients. Each problem has 1000 intervals, a duration of 50 and controls between −1 and 1. The target gate is reached exactly by known smooth controls (`target_controls.tsv`), so the optimal infidelity is 0. In a `transfer` problem only the first column of the gate matters.
 
 A target computed again differs slightly, by $10^{-12}$ to $10^{-10}$, with the machine and the number of threads, which can change the path of the solver. `targets.sha256` has the checksums of the targets used for the stored runs. The files themselves (49 MB) are not in the repository; with a copy of them, set `QUOC_TARGETS` to its folder.
 
