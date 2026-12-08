@@ -310,7 +310,8 @@ end
     @test_throws "not after the initial time" time_grid(qu, [1.0], 5)
     @test_throws DimensionMismatch time_grid(qu, Float64[], 5)
 
-    start = quOC.solve(convert_problem(in_time(9.0); N = n))
+    # with a target: without it, the last digits can take more than max_iter iterations, depending on the rounding
+    start = quOC.solve(convert_problem(in_time(9.0); N = n); g_target = 1e-8)
     @test start.converged && start.g < 1e-6
     r = quOC.solve(p; u0 = start.u, v0 = [9.0])
     @test r.converged
