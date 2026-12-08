@@ -2,11 +2,11 @@
 module quOC
 
 using LinearAlgebra, Random
-import OptimalControlModels
 
 include("model.jl")
 include("functionals.jl")
 include("problem.jl")
+include("ocm.jl")
 include("exact.jl")
 include("layers/Layers.jl")
 include("gates.jl")
