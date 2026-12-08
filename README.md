@@ -17,9 +17,10 @@ where each $P_k$ acts on one or two sites and the coefficients $a_k$ are smooth 
 
 ## Installation
 
-quOC.jl needs Julia 1.10 or later and is not registered yet. From a clone of this repository:
+quOC.jl needs Julia 1.10 or later and is not registered yet. One of its dependencies, [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), is in the registry of control-toolbox, to be added once. From a clone of this repository:
 
 ```sh
+julia -e 'using Pkg; Pkg.Registry.add([RegistrySpec(name = "General"), RegistrySpec(url = "https://github.com/control-toolbox/ct-registry")])'
 julia --project -e 'using Pkg; Pkg.instantiate()'
 ```
 
