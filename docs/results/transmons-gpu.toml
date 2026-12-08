@@ -7,5 +7,5 @@ iterations = 99
 substeps = 1
 time = 3.5
 verification = 0.9
-v = Float64[]
+v = []
 constraints = {leakage = 0.00010710719999599712}

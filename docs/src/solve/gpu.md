@@ -14,7 +14,7 @@ It depends on the dimension ``n`` of the system and on the number of columns of 
 1. *A gate*, with its ``n`` columns: the CPU is as fast or faster below ``n = 48``, and the GPU is faster above, by a factor that grows with ``n``.
 2. *A state*, with one column: the GPU is about twice as fast from ``n = 768`` on, and slower below.
 
-The [large register](/examples/large-register), of dimension 768, shows what can be gained. The other [examples](@ref examples-gallery) were run on the same GPU, but most of them are small enough for a CPU.
+The [large register](../examples/large-register.md), of dimension 768, shows what can be gained. The other [examples](@ref examples-gallery) were run on the same GPU, but most of them are small enough for a CPU.
 
 ## Memory
 

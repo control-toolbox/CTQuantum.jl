@@ -83,7 +83,7 @@ end
 """Number of terms `K`."""
 nterms(model::quHamiltonian) = length(model.terms)
 
-"""Dimension `n = prod(dims)`."""
+# the dimension n = prod(dims): a method of the function of the modeller
 dimension(model::quHamiltonian) = prod(model.dims)
 
 # A term with its sites checked (one or two distinct sites in range), its matrix of

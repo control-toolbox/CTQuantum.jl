@@ -7,5 +7,5 @@ iterations = 270
 substeps = 1
 time = 152.3
 verification = 427.6
-v = Float64[]
+v = []
 constraints = {}

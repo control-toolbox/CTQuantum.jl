@@ -38,7 +38,7 @@ function run(name, qu, options)
     open(joinpath(OUT, "$name-$DEVICE.toml"), "w") do io
         @printf(io, "hardware = \"%s\"\nstatus = \"%s\"\nconverged = %s\ncost = %.3e\nchecked = %.3e\niterations = %d\nsubsteps = %d\ntime = %.1f\nverification = %.1f\n",
                 hardware(), r.status, r.converged, r.g, v.g_exact, r.total_iterations, r.substeps, time, v.time)
-        println(io, "v = ", r.v, "\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in r.constraints), ", "), "}")
+        println(io, "v = [", join(r.v, ", "), "]\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in r.constraints), ", "), "}")
     end
     print(name, " ", DEVICE, "\n", read(joinpath(OUT, "$name-$DEVICE.toml"), String), "\n")
     r.converged || @warn "$name does not converge on $DEVICE" r.status

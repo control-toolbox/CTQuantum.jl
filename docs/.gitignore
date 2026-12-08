@@ -4,6 +4,7 @@ package-lock.json
 Manifest.toml
 # made by make.jl
 src/examples/*.md
+src/examples/*.svg
 !src/examples/gallery.md
 src/solve/options.md
 src/public/

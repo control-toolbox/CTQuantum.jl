@@ -3,7 +3,7 @@
 #     julia --project=docs -e 'using Pkg; Pkg.instantiate()'
 #     julia --project=docs docs/make.jl
 #
-# The site is in docs/build/1. The pages on `solve` and the tutorial run their code. The examples of the gallery do not: they
+# The site is in docs/build/1; to read it: python3 docs/serve.py, then http://localhost:8000. The pages on `solve` and the tutorial run their code. The examples of the gallery do not: they
 # need a GPU or a long time. Their results are in docs/results, written by examples/gallery/run.jl.
 using Documenter, DocumenterVitepress, Literate, TOML, Printf
 using quOC, Plots
@@ -29,10 +29,10 @@ function results(name)
         @printf(io, "| `:%s` | %s | `:%s` | %.1e | %.1e | %d | %s |\n", d, r["hardware"], r["status"], r["cost"], r["checked"], r["iterations"], duration(r["time"]))
     end
     println(io, "\nOn the GPU, the calls are `using CUDA`, then `solve(qu; options..., device = :gpu)`. The cost checked is `r.verification.g_exact`, ",
-            "computed by a more accurate propagation of the controls found. The time is that of a second call, without the compilation. ",
+            "computed by a more accurate propagation of the controls found. The time is that of a second call, so without the compilation, and it does not include this check. ",
             "Another machine can follow another path: rounding differs, and these problems have many solutions.")
     isfile(joinpath(RESULTS, "$name.svg")) || return String(take!(io))
-    println(io, "\n![The controls found, constant on each interval of the grid.](/gallery/$name.svg)")
+    println(io, "\n![The controls found, constant on each interval of the grid.]($name.svg)")
     println(io, "\n*The controls found, in the units of the model: they are constant on each interval of the grid.*")
     return String(take!(io))
 end
@@ -44,7 +44,7 @@ for name in GALLERY
     Literate.markdown(file, joinpath(SRC, "examples"); name, execute = false, flavor = Literate.CommonMarkFlavor(), credit = false,
                       postprocess = s -> s * results(name))
     svg = joinpath(RESULTS, name * ".svg")
-    isfile(svg) && cp(svg, joinpath(PUBLIC, "gallery", name * ".svg"); force = true)
+    isfile(svg) && foreach(dir -> cp(svg, joinpath(dir, name * ".svg"); force = true), (joinpath(PUBLIC, "gallery"), joinpath(SRC, "examples")))
 end
 for logo in ("logo.svg", "logo-dark.svg")
     cp(joinpath(SRC, "assets", logo), joinpath(PUBLIC, logo); force = true)
@@ -52,7 +52,7 @@ end
 
 # No deployment while the repository is private: the site is built, and the CI keeps it as an artifact of the run
 makedocs(;
-    sitename = "quOC.jl", modules = [quOC], checkdocs = :exports, remotes = nothing,
+    sitename = "quOC.jl", modules = [quOC], checkdocs = :exports, checkdocs_ignored_modules = [quOC.Layers, quOC.Benchmarks], remotes = nothing,
     format = DocumenterVitepress.MarkdownVitepress(; repo = REPO, devbranch = "main", devurl = "dev", sidebar_drawer = true,
                                                    deploy_decision = Documenter.DeployDecision(; all_ok = true, branch = "gh-pages",
                                                                                                is_preview = false, repo = REPO, subfolder = get(ENV, "QUOC_DOCS_BASE", ""))),
