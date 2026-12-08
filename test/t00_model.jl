@@ -129,7 +129,7 @@ end
     @test maximum(abs, Un) <= 0.5 && norm(Vn' * Vn - I) <= 1e-12
     @test_throws ArgumentError B.reachable_target(m; N = 8, tf = 4.0, form = :other)
     # the target is attained by Ustar: the infidelity at Ustar, at s = 4, is ~ 0
-    g = quOC.GateInfidelity(V)
+    g = quOC.GateFunctional(V)
     r = quOC.propagate(quOC.quProblem(m; N = 8, tf = 4.0, g), Ustar, Float64[]; substeps = 4)
     @test g(Float64[], r.qN) <= 1e-13   # rounding: 1.4e-14 seen with 16 threads (blocks of columns)
 end

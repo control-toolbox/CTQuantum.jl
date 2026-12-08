@@ -9,14 +9,14 @@
 # Included by runtests_gpu.jl after t09_skip_drift_sums.jl (t9_two_variables from t09_ka2a_backward.jl).
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointConstraint, Propagator, propagate!, gradients, gate_sums_needed, GateInfidelity, quNLPModel
+using quOC: quProblem, PointCondition, Propagator, propagate!, gradients, gate_sums_needed, GateFunctional, quNLPModel
 import quOC.Benchmarks as B
 
 const XVA = Base.get_extension(quOC, :quOCCUDAExt)
 t9v_rel(a, b) = (nb = norm(b); nb == 0 ? norm(a) : norm(a - b) / nb)
 
 function t9v_check(model, v, vlo, vup; layout = :standard, composition = :bm4, bk, warp = true, N = 6)
-    pts = [PointConstraint(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
+    pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
     prob = quProblem(model; N, tf = 0.5 * N, g = (v, Q) -> 0.0, points = pts, vlo, vup)
     Pk = Propagator(prob; substeps = 1, layout, composition, device = :gpu, backward_kernel = bk)
     Pc = Propagator(prob; substeps = 1, layout, composition, threaded = false)
@@ -78,9 +78,9 @@ end
     cols = [1, 2, 3]
     V = Matrix(qr(randn(Xoshiro(5), ComplexF64, n, n)).Q)[:, cols]
     Pr = zeros(n, n); Pr[1, 1] = 1.0
-    pts = [PointConstraint(2.0, quOC.Population(Pr), [0.0], [1.0])]
+    pts = [PointCondition(2.0, quOC.Population(Pr), [0.0], [1.0])]
     m = model.m
-    prob = quProblem(model; N = 8, tf = 4.0, g = GateInfidelity(V), points = pts, columns = cols, vlo, vup,
+    prob = quProblem(model; N = 8, tf = 4.0, g = GateFunctional(V), points = pts, columns = cols, vlo, vup,
                     ulo = fill(-1.0, m), uup = fill(1.0, m), c = (u, v) -> [sum(abs2, u)], clo = [-Inf], cup = [4.0])
     nc = quNLPModel(prob; layout = :standard, threaded = false)
     nk = quNLPModel(prob; layout = :standard, device = :gpu)

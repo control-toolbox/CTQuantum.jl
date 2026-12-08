@@ -2,6 +2,17 @@
 module quOC
 
 using LinearAlgebra, Random
+import OptimalControlModels as OCM
+import OptimalControlModels.Quantum as OCMQuantum
+
+# The modeller: the names exported by OptimalControlModels and by its module Quantum are exported again, so that
+# `using quOC` is enough to write a model and solve it.
+_exported(M) = @static isdefined(Base, :isexported) ? filter(n -> Base.isexported(M, n), names(M)) : names(M)
+for M in (OCM, OCMQuantum), n in _exported(M)
+    n === nameof(M) && continue
+    @eval import $(fullname(M)...): $n
+    @eval export $n
+end
 
 include("model.jl")
 include("functionals.jl")
@@ -23,13 +34,12 @@ include("options.jl")
 include("result.jl")
 include("solve.jl")
 include("record.jl")
+include("interface.jl")
 include("Benchmarks.jl")
 
 using .Layers: analyze_layers, LayerAnalysis
 
-export Term, quHamiltonian, spin_ops, ladder, analyze_layers, LayerAnalysis
-export PointConstraint, quProblem, propagate_exact, propagate
-export GateInfidelity, StateTransfer, Population, gradient_check, quNLPModel, solve, SolveResult, ResolvedOptions
-export gpu_available, autotune, option_table, solver_reserved_options
+export solve, autotune, propagate, propagate_exact, option_table, solver_reserved_options, gpu_available
+export SolveResult, ResolvedOptions
 
 end

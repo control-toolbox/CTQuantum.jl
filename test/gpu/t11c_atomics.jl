@@ -7,7 +7,7 @@ import quOC.Benchmarks as B
 @testset "T11 (c): atomics, two gradients of one iterate ($name)" for (name, m, lay) in
         (("B4 p=6", B.b4(6), :auto), ("B5(a) p=8", B.b5a(8), :standard), ("B1", B.b1(), :standard))
     n = quOC.dimension(m)
-    prob = quOC.quProblem(m; N = 10, tf = 5.0, g = quOC.GateInfidelity(Matrix{ComplexF64}(I, n, n)))
+    prob = quOC.quProblem(m; N = 10, tf = 5.0, g = quOC.GateFunctional(Matrix{ComplexF64}(I, n, n)))
     x = nothing
     gs = map(1:2) do _
         nlp = quOC.quNLPModel(prob; layout = lay, device = :gpu)

@@ -6,7 +6,7 @@
 # a control coefficient, a two-site control term, a diagonal control term. Relative error ≤ 1e-10 (T5 at 1e-8).
 
 using Test, LinearAlgebra, Random
-using quOC: quHamiltonian, Term, quProblem, Propagator, propagate!, gradients, GateInfidelity, value_and_seed!, analyze_layers
+using quOC: quHamiltonian, Term, quProblem, Propagator, propagate!, gradients, GateFunctional, value_and_seed!, analyze_layers
 import ForwardDiff
 
 function oracle_model()
@@ -91,7 +91,7 @@ end
     n = 12
     N, tf = 4, 2.0
     V = rand_unitary(Xoshiro(502), n)
-    prob = quProblem(model; N, tf, g = GateInfidelity(V))
+    prob = quProblem(model; N, tf, g = GateFunctional(V))
     lay = layout === :L2 ? best_L2(analyze_layers(model)) : layout
     P = Propagator(prob; substeps = 1, layout = lay, threaded = false, composition = comp)
     gl = P.layout
@@ -108,10 +108,10 @@ end
     qo = oracle_qN(model, classterms, U, v, h, E; comp)
     @test norm(qN - qo) / norm(qo) <= 1e-13
     # the derivative of g with respect to (u, v)
-    f(x) = GateInfidelity(V)(nothing, oracle_qN(model, classterms, reshape(x[1:end-1], model.m, N), x[end:end], h, E; comp))
+    f(x) = GateFunctional(V)(nothing, oracle_qN(model, classterms, reshape(x[1:end-1], model.m, N), x[end:end], h, E; comp))
     go = ForwardDiff.gradient(f, vcat(vec(U), v))
     Λ = similar(qN)
-    value_and_seed!(Λ, GateInfidelity(V), v, qN)
+    value_and_seed!(Λ, GateFunctional(V), v, qN)
     gu, gv, _ = gradients(P, U, v, [Λ], [N])
     gp = vcat(vec(gu[1]), gv[1])
     err = norm(gp - go) / norm(go)

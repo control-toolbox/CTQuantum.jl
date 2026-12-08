@@ -4,12 +4,12 @@
 # Included by runtests_gpu.jl.
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointConstraint, Propagator, propagate!, gradients
+using quOC: quProblem, PointCondition, Propagator, propagate!, gradients
 import quOC.Benchmarks as B
 
 @testset "dense forward on CUDA by matrix products (B5(a) p = 6, n = 64)" begin
     m = B.b5a(6)
-    pts = [PointConstraint(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
+    pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
     prob = quProblem(m; N = 6, tf = 3.0, g = (v, Q) -> 0.0, points = pts)
     Pc = Propagator(prob; substeps = 1, layout = :dense, threaded = false)
     Pk = Propagator(prob; substeps = 1, layout = :dense, device = :gpu)

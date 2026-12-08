@@ -2,21 +2,23 @@
 # and its docstring, the checks of the new options, the passthrough options and their collisions, the resolved
 # options of SolveResult and autotune (the same choices), max_time, the user callback, and the record.
 using quOC, Test, Random, LinearAlgebra
-using quOC: solve_options, SolveOptions, quProblem, GateInfidelity, StateTransfer, propagate_exact, solve
+using quOC: solve_options, SolveOptions, quProblem, GateFunctional, StateTransfer, propagate_exact, solve_problem
 import quOC.Benchmarks as B
 
 function _opt_problem(; N = 20, tf = 2.0, seed = 121)
     model = B.b0()
     Us = 0.4 .* (2 .* rand(Xoshiro(seed), model.m, N) .- 1)
     V = propagate_exact(quProblem(model; N, tf, g = (v, Q) -> 0.0), Us, Float64[]).qN
-    return quProblem(model; N, tf, g = GateInfidelity(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    return quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
 end
 
 @testset "every exported name has a docstring that displays" begin
     # a comment or a blank line between a docstring and its function detaches it, silently
     # (Base.Docs.hasdoc needs Julia 1.11); an exported name may be documented in a submodule (analyze_layers)
     documented(s) = any(m -> haskey(Base.Docs.meta(m), Base.Docs.Binding(m, s)), (quOC, quOC.Layers))
-    @test filter(s -> !documented(s), names(quOC)) == Symbol[]
+    # the names of the modeller are documented there
+    own = setdiff(names(quOC), names(quOC.OCM), names(quOC.OCMQuantum))
+    @test filter(s -> !documented(s), own) == Symbol[]
 end
 
 @testset "option_table: every option, one source with SolveOptions" begin
@@ -55,7 +57,7 @@ end
 @testset "solver options passed through, and the collisions" begin
     # a key that quOC sets is an error naming the quOC option
     e = try solve_options(; madnlp_options = (; tol = 1e-9)) catch err; err end
-    @test e isa ArgumentError && occursin("tol", e.msg) && occursin("solve(prob; tol", e.msg)
+    @test e isa ArgumentError && occursin("tol", e.msg) && occursin("solve_problem(prob; tol", e.msg)
     e = try solve_options(; madnlp_options = Dict("quasi_newton_options" => nothing)) catch err; err end
     @test e isa ArgumentError && occursin("lbfgs_history", e.msg)
     e = try solve_options(; solver = :ipopt, ipopt_options = (; limited_memory_max_history = 5)) catch err; err end
@@ -84,7 +86,7 @@ end
     @test e isa ArgumentError && occursin("not an option of MadNLP", e.msg) && occursin("bound_push", e.msg)
     @test solve_options(; madnlp_options = (; mumps_pivtol = 1e-6, richardson_max_iter = 20)) isa SolveOptions
     @test solve_options(; madnlp_options = (; bound_push = 1e-3)) isa SolveOptions
-    e = try solve(_opt_problem(); substeps = 1, verify = false, retry = :none, madnlp_options = (; mumps_pivtol = 1e-6))
+    e = try solve_problem(_opt_problem(); substeps = 1, verify = false, retry = :none, madnlp_options = (; mumps_pivtol = 1e-6))
         catch err; err end
     @test e isa ArgumentError && occursin("other linear solver", e.msg) && occursin("LDLSolver", e.msg)
     e = try solve_options(; solver = :ipopt, ipopt_options = (; mu_strategy = :adaptive)) catch err; err end
@@ -93,13 +95,13 @@ end
           Dict{Symbol,Any}(:a => Float64(1f-3), :b => "x", :c => 3)
     e = try solve_options(; solver = :ipopt, madnlp_options = (; mu_strategy = "adaptive")) catch err; err end
     @test e isa ArgumentError && occursin("use ipopt_options", e.msg)               # the solver check first
-    @test_throws ErrorException solve(_opt_problem(); substeps = 1, verify = false, retry = :none, solver = :ipopt,
+    @test_throws ErrorException solve_problem(_opt_problem(); substeps = 1, verify = false, retry = :none, solver = :ipopt,
                                       ipopt_options = (; mu_strateg = "adaptive"))
     # the options reach the solver: MadNLP stops at once on a tiny divergence threshold, Ipopt runs its adaptive mu
     prob = _opt_problem()
-    r = solve(prob; substeps = 1, verify = false, retry = :none, madnlp_options = (; diverging_iterates_tol = 1e-30))
+    r = solve_problem(prob; substeps = 1, verify = false, retry = :none, madnlp_options = (; diverging_iterates_tol = 1e-30))
     @test r.status === :diverging_iterates
-    r = solve(prob; substeps = 1, solver = :ipopt, ipopt_options = Dict("mu_strategy" => "adaptive"))
+    r = solve_problem(prob; substeps = 1, solver = :ipopt, ipopt_options = Dict("mu_strategy" => "adaptive"))
     @test r.converged && r.options.barrier === :adaptive
 end
 
@@ -109,7 +111,7 @@ end
                         ("Strang, standard layout", (; substeps = 1, composition = :strang, layout = :standard)))
     prob = _opt_problem()
     a = autotune(prob; solver, kw...)
-    r = solve(prob; solver, kw...)
+    r = solve_problem(prob; solver, kw...)
     @test r.converged
     @test keys(a) == keys(r.options)
     for k in keys(a)
@@ -124,7 +126,7 @@ end
 
 @testset "resolved options: :auto loop, retry, constraints, rules" begin
     prob = _opt_problem()
-    r = solve(prob)                                            # substeps = :auto
+    r = solve_problem(prob)                                            # substeps = :auto
     a = autotune(prob)
     @test r.options.substeps == r.substeps && a.substeps == 1
     for k in keys(a)
@@ -144,7 +146,7 @@ end
     @test merge(a, (; n = 0)).n == 0 && (; a...) == NamedTuple(a) && collect(a) == collect(NamedTuple(a))
     # the rule says "given" when the caller asks for the retry, and why when it does not apply
     @test autotune(prob; retry = :multistart).rules.retry == "given"
-    @test solve(prob; retry = :multistart).options.rules.retry == "given"
+    @test solve_problem(prob; retry = :multistart).options.rules.retry == "given"
     @test occursin("not a built-in infidelity", autotune(quProblem(prob.model; N = prob.N, tf = prob.tf, g = (v, Q) -> abs2(Q[1])); retry = :multistart).rules.retry)
     @test autotune(prob; max_iter = 100).retry === :none
     @test occursin("max_iter < retry_after", autotune(prob; max_iter = 100).rules.retry)
@@ -159,11 +161,11 @@ end
                   c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [1.0])
     ac = autotune(pc; substeps = 1)
     @test ac.linear_solver === :mumps && ac.retry === :none && occursin("not a built-in infidelity", ac.rules.retry)
-    rc = solve(pc; substeps = 1)
+    rc = solve_problem(pc; substeps = 1)
     @test rc.options == ac
     @test ac.ncol == 1 && ac.n == quOC.dimension(m)
     # multistart: the options name the probes, the barrier of the continuation
-    rm = solve(prob; multistart = 2, multistart_iter = 5, substeps = 1)
+    rm = solve_problem(prob; multistart = 2, multistart_iter = 5, substeps = 1)
     @test rm.options.multistart == 2 && rm.options.barrier === :monotone && occursin("probes", rm.options.rules.multistart)
     am = autotune(prob; multistart = 2, multistart_iter = 5, substeps = 1)
     @test am.multistart == 2 && am.barrier === :monotone && am.mu_init == 1e-6
@@ -172,15 +174,15 @@ end
 @testset "max_time: the whole solve, status :max_time" begin
     prob = _opt_problem(; N = 200, tf = 20.0, seed = 7)
     for solver in (:madnlp, :ipopt)
-        t = @elapsed r = solve(prob; solver, max_time = 0.05, substeps = 1, verify = false)
+        t = @elapsed r = solve_problem(prob; solver, max_time = 0.05, substeps = 1, verify = false)
         @test r.status === :max_time && !r.converged
         @test t < 30
     end
     # multistart: no probe after the time is spent, and no continuation
-    r = solve(prob; multistart = 4, multistart_iter = 50, max_time = 0.05, substeps = 1)
+    r = solve_problem(prob; multistart = 4, multistart_iter = 50, max_time = 0.05, substeps = 1)
     @test r.status === :max_time && count(h -> haskey(h, :probe), r.history) == 1
     # the :auto loop: no refinement stage once the time is spent (the first stage alone)
-    r0 = solve(_opt_problem(); max_time = 1e9)
+    r0 = solve_problem(_opt_problem(); max_time = 1e9)
     @test r0.converged
     @test solve_options(; max_time = Inf).max_time == Inf
 end
@@ -189,29 +191,29 @@ end
     prob = _opt_problem()
     for solver in (:madnlp, :ipopt)
         seen = NamedTuple[]
-        r = solve(prob; solver, callback = info -> (push!(seen, info); info.iteration >= 3))
+        r = solve_problem(prob; solver, callback = info -> (push!(seen, info); info.iteration >= 3))
         @test r.status === :user_stop && !r.converged && r.iterations == 3
         @test keys(seen[end]) == (:iteration, :objective, :inf_pr, :inf_du, :mu, :time)
         @test [s.iteration for s in seen] == 0:3
         @test all(s -> s.time >= 0 && isfinite(s.objective), seen)
         @test length(r.history) == 1                           # no refinement, no retry after a user stop
         # a callback that returns anything but true does not stop
-        r2 = solve(prob; solver, substeps = 1, callback = info -> nothing)
+        r2 = solve_problem(prob; solver, substeps = 1, callback = info -> nothing)
         @test r2.converged
     end
     # with the stall stop (MadNLP): both callbacks run
     n = Ref(0)
-    r = solve(prob; substeps = 1, stall_window = 1000, callback = info -> (n[] += 1; false))
+    r = solve_problem(prob; substeps = 1, stall_window = 1000, callback = info -> (n[] += 1; false))
     @test r.converged && n[] == r.iterations + 1
     # multistart: the first probe stopped, nothing more
-    r = solve(prob; multistart = 3, multistart_iter = 20, substeps = 1, callback = info -> info.iteration >= 2)
+    r = solve_problem(prob; multistart = 3, multistart_iter = 20, substeps = 1, callback = info -> info.iteration >= 2)
     @test r.status === :user_stop && count(h -> haskey(h, :probe), r.history) == 1
 end
 
 @testset "the record holds the resolved options" begin
     prob = _opt_problem()
     d = mktempdir()
-    r = solve(prob; substeps = 1, verify = false, max_iter = 2, record = d)
+    r = solve_problem(prob; substeps = 1, verify = false, max_iter = 2, record = d)
     s = read(joinpath(d, only(filter(endswith(".json"), readdir(d)))), String)
     @test occursin("\"resolved\":{\"solver\":\"madnlp\"", s) && occursin("\"rules\":{", s)
     @test occursin("\"forward_kernel\":\"cpu\"", s) && occursin("\"linear_solver\":\"ldl\"", s)

@@ -132,9 +132,14 @@ end
 
 The result of `solve`:
 
-- `u` (`m × N`), `v`: the solution;
-- `g`, `c` (`n_c × N`), `d` (one vector per point constraint), `h`: the values of
-  the model (split propagator, final `substeps`);
+- `t`: the `N + 1` instants of the grid, in the time of the model, also with a free final time;
+- `u` (`m × N`), `v`: the solution; `u[:, j]` is the control on `[t[j], t[j+1]]`;
+- `g`: the cost, with the sign of the model, also when it is maximised;
+- `constraints`: the values of the constraints, by label: a matrix with `N` columns for a constraint on the control at
+  all times, a vector otherwise. The bounds on `u` and `v` are not in it;
+- `c` (`n_c × N`), `d` (one vector per constraint on the state), `h`: the same values in the order of the model: the
+  constraints on the control, on the state at an instant, on the variable. All are computed with the split propagator
+  and the final `substeps`;
 - `verification`: the report at the solution (`nothing` with `verify =
   false`);
 - `substeps`: the number of substeps of the last solve; `history`: one entry per
@@ -152,7 +157,8 @@ The result of `solve`:
   infeasibility reported by the solver), `primal_infeasibility`;
 - `multipliers`: `(y, zL, zU)`, the multipliers of the rows and of the bounds, as
   the solver returns them: for the scaled variables `x = (u/κ_u, v/κ_v)`, so
-  a bound multiplier of `u_i` is `zL/κ_u` in the units of `u`;
+  a bound multiplier of `u_i` is `zL/κ_u` in the units of `u`. For a cost to maximise, they are those of the
+  minimisation of its opposite;
 - `active_path`: the number of rows of `c` at their upper or lower bound (within
   `1e-6`);
 - `timings`: `preprocessing`, `forward`, `backward` (the passes), `solver` (the
@@ -179,9 +185,11 @@ The result of `solve`:
   before the solve, for its first stage.
 """
 struct SolveResult
+    t::Vector{Float64}
     u::Matrix{Float64}
     v::Vector{Float64}
     g::Float64
+    constraints::Dict{Symbol,Array{Float64}}
     c::Matrix{Float64}
     d::Vector{Vector{Float64}}
     h::Vector{Float64}

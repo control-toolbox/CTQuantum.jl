@@ -6,6 +6,7 @@
 #   all: fast and slow.
 
 using quOC, Test
+include("internals.jl")
 
 const GROUP = lowercase(get(ENV, "QUOC_TEST_GROUP", "fast"))
 GROUP in ("fast", "slow", "gpu", "all") ||
@@ -19,7 +20,7 @@ include("oracles.jl")
 include("helpers.jl")
 
 const FAST = String["t00_environment.jl", "t00_oracles.jl", "t00_model.jl", "t01_gates.jl", "t02_layers.jl", "t04_problem.jl", "t11b_cost.jl",
-                      "t02_selection.jl", "t03_order.jl", "t04_unitarity.jl", "t04_drift.jl", "t05a_coefgrid.jl", "t05_gradient.jl", "t05b_oracle.jl", "t05c_skip_drift_sums.jl", "t07_seeds.jl", "t06_adcheck.jl", "t08_nlpmodel.jl", "t11_auto.jl", "t12_lbfgs_init.jl", "t12b_bound_mult.jl", "t12c_multistart.jl", "t12d_record.jl", "t12e_linear_solver.jl", "t12f_options.jl", "t12g_options_page.jl", "t12i_target.jl", "t13_verification.jl", "t14_dataset.jl", "t15_targets.jl", "t16_ocm.jl", "t04_threads.jl"]
+                      "t02_selection.jl", "t03_order.jl", "t04_unitarity.jl", "t04_drift.jl", "t05a_coefgrid.jl", "t05_gradient.jl", "t05b_oracle.jl", "t05c_skip_drift_sums.jl", "t07_seeds.jl", "t06_adcheck.jl", "t08_nlpmodel.jl", "t11_auto.jl", "t12_lbfgs_init.jl", "t12b_bound_mult.jl", "t12c_multistart.jl", "t12d_record.jl", "t12e_linear_solver.jl", "t12f_options.jl", "t12g_options_page.jl", "t12i_target.jl", "t13_verification.jl", "t14_dataset.jl", "t15_targets.jl", "t16_ocm.jl", "t17_interface.jl", "t04_threads.jl"]
 const SLOW = String["t02_selection_slow.jl", "t03_order_slow.jl", "t04_unitarity_slow.jl", "t04_drift_slow.jl", "t05_gradient_slow.jl", "t06_adcheck_slow.jl", "t10_endtoend.jl", "t09_ka2a_forward.jl", "t09_ka2a_backward.jl"]
 
 @testset "quOC ($GROUP)" begin

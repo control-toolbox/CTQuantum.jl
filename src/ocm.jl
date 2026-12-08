@@ -1,11 +1,8 @@
 # Conversion of a quantum model of OptimalControlModels (OCM) to a quProblem. All the calls
-# to OCM are in this file. Nothing here is exported.
-
-import OptimalControlModels as OCM
-import OptimalControlModels.Quantum as OCMQuantum
+# to OCM are in this file and in interface.jl. Nothing here is exported.
 
 """
-    convert_problem(qu; N) -> quProblem
+    convert_problem(qu; N, warn = true) -> quProblem
 
 The quantum model `qu` of OptimalControlModels (a `quModel`) on a uniform grid of `N` intervals.
 
@@ -20,9 +17,11 @@ The quantum model `qu` of OptimalControlModels (a `quModel`) on a uniform grid o
   is 1 and the coefficients are multiplied by `v[i] - t0`, which does not change the drift terms; `v` keeps its
   meaning, with `v[i] ≥ t0` added to its bounds. `time_grid` gives the instants in the time of the model.
 
-A model outside the scope of quOC is refused by an `ArgumentError` that lists the reasons.
+A model outside the scope of quOC is refused by an `ArgumentError` that lists the reasons. `warn = false` silences the
+warnings, not the errors.
 """
-function convert_problem(qu::OCMQuantum.quModel; N::Integer)
+function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true)
+    N >= 1 || throw(ArgumentError("N = $N: at least one interval"))
     reasons = refusals(qu)
     isempty(reasons) || throw(ArgumentError("quOC cannot solve this model:" * join("\n  - " .* reasons)))
     # what is left: members that a later version of OCM, or an extension, may add
@@ -42,7 +41,7 @@ function convert_problem(qu::OCMQuantum.quModel; N::Integer)
     terms = OCMQuantum.hamiltonian_terms(qu)
     a! = OCMQuantum.hamiltonian_coefficients(qu)
     coef = _Coefficients(a!, length(terms), t0, U, V, nothing)
-    check_drift_flags(terms, coef, ulo, uup, vlo, vup)
+    check_drift_flags(terms, coef, ulo, uup, vlo, vup; warn)
     free && (coef = _Coefficients(a!, length(terms), t0, U, V, OCM.final_time_index(qu)))
     model = quHamiltonian(OCMQuantum.site_dimensions(qu),
                           [Term(h.sites, h.matrix, OCMQuantum.is_drift(h)) for h in terms], coef, m, q;
@@ -53,12 +52,12 @@ function convert_problem(qu::OCMQuantum.quModel; N::Integer)
         d = OCM.constraint(qu, l)
         tau = d.time == "tf" ? tf : Float64(OCM.time_value(OCM.time_point(qu, d.time), nothing)) - t0
         j = point_index(tau, N, tf)
-        abs(tau - j * tf / N) <= 1e-8 * tf / N ||
+        !warn || abs(tau - j * tf / N) <= 1e-8 * tf / N ||
             @warn "the constraint :$l is at the time $(t0 + tau), which is not on the grid of $N intervals: " *
                   "it is imposed at $(t0 + j * tf / N)"
         lo, up = OCM.constraint_bounds(qu, l)
         f! = OCM.block_function(OCM.constraint_block(qu, :point), l)
-        return PointConstraint(tau, something(_functional(d.f), _PointFunction(f!, length(lo), S, V)), lo, up)
+        return PointCondition(tau, something(_functional(d.f), _PointFunction(f!, length(lo), S, V)), lo, up)
     end
     c, clo, cup = _block(qu, :input, (f!, n) -> _InputFunction(f!, n, t0, U, V))
     h, hlo, hup = _block(qu, :static, (f!, n) -> _StaticFunction(f!, n, V))
@@ -83,6 +82,44 @@ function time_grid(qu::OCMQuantum.quModel, v::AbstractVector, N::Integer)
     t0, tf = Float64(OCM.initial_time(qu, v)), Float64(OCM.final_time(qu, v))
     isfinite(tf) && tf > t0 || throw(ArgumentError("the final time $tf is not after the initial time $t0"))
     return collect(range(t0, tf; length = N + 1))
+end
+
+"""
+    labelled_constraints(qu, c, d, h) -> Dict
+
+The values of the constraints of the model by label, from those of the converted problem: `c` has one column per
+interval, `d` one vector per `:point` constraint, `h` the values on the variable.
+"""
+function labelled_constraints(qu::OCMQuantum.quModel, c, d, h)
+    out = Dict{Symbol,Array{Float64}}()
+    for l in _constraint_labels(qu, :input)
+        out[l] = c[OCM.rows(OCM.constraint_block(qu, :input), l), :]
+    end
+    for l in _constraint_labels(qu, :static)
+        out[l] = h[OCM.rows(OCM.constraint_block(qu, :static), l)]
+    end
+    for (l, x) in zip(_point_labels(qu), d)
+        out[l] = copy(x)
+    end
+    return out
+end
+
+"""
+    model_record(qu) -> NamedTuple
+
+What a run record keeps of the model `qu` (section `model`).
+"""
+function model_record(qu::OCMQuantum.quModel)
+    ex = OCM.expression(qu)
+    text = ex === nothing ? nothing : string(Base.remove_linenums!(ex))
+    # an array interpolated in a statement can be large; those of the problem are in the section `problem`
+    text !== nothing && length(text) > 20_000 && (text = first(text, 20_000) * " … (cut)")
+    free = OCM.has_free_final_time(qu)
+    return (; definition = text, criterion = OCM.criterion(qu),
+            terms = [h.label for h in OCMQuantum.hamiltonian_terms(qu)],
+            constraints = (; input = _constraint_labels(qu, :input), point = _point_labels(qu), static = _constraint_labels(qu, :static)),
+            initial_time = OCM.initial_time(qu), final_time = free ? nothing : OCM.final_time(qu),
+            final_time_index = free ? OCM.final_time_index(qu) : nothing)
 end
 
 # ---------------------------------------------------------------------------------
@@ -141,7 +178,7 @@ function refusals(qu::OCMQuantum.quModel)
 end
 
 """
-    check_drift_flags(terms, coef, ulo, uup, vlo, vup)
+    check_drift_flags(terms, coef, ulo, uup, vlo, vup; warn = true)
 
 Compares the drift flags of the `terms` of OCM with the values of their coefficients at random controls, for a
 few random values of the variable, inside the bounds. A term flagged as drift whose coefficient changes is an
@@ -149,13 +186,14 @@ error, since the result would be wrong. A term not flagged whose coefficient nev
 the result is right, the computation may be slower, and equal values at a few points are not a proof. Draws
 outside the domain of the coefficients are skipped.
 """
-function check_drift_flags(terms, coef, ulo, uup, vlo, vup)
+function check_drift_flags(terms, coef, ulo, uup, vlo, vup; warn::Bool = true)
     isempty(ulo) && return nothing
     changes = _changing(coef, length(terms), ulo, uup, vlo, vup)
     changes === nothing && return nothing
     wrong = [h for (h, x) in zip(terms, changes) if OCMQuantum.is_drift(h) && x]
     isempty(wrong) || throw(ArgumentError("terms of the Hamiltonian are declared without `:control` in `uses`, " *
                                           "and their coefficients depend on the control: $(_labels(wrong))"))
+    warn || return nothing
     all(OCMQuantum.is_drift(h) || x for (h, x) in zip(terms, changes)) && return nothing
     # a component with equal bounds never changes: it is released before a term is reported
     released(lo, up) = (ifelse.(lo .== up, -Inf, lo), ifelse.(lo .== up, Inf, up))
@@ -284,7 +322,7 @@ _matrix(q::AbstractVecOrMat) = Matrix{ComplexF64}(reshape(q, size(q, 1), :))
 
 # the functional of quOC, or `nothing` for any other function
 _functional(f) = nothing
-_functional(F::OCMQuantum.GateInfidelity) = GateInfidelity(_matrix(F.target); phase = F.phase)
+_functional(F::OCMQuantum.GateInfidelity) = GateFunctional(_matrix(F.target); phase = F.phase)
 _functional(F::OCMQuantum.TransferInfidelity) = StateTransfer(_matrix(F.target))
 _functional(F::OCMQuantum.Expectation) = Population(convert(Matrix{ComplexF64}, Matrix(F.operator)))
 

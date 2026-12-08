@@ -30,14 +30,14 @@ any(in((:device, :record, :record_tag)), keys(OPTIONS)) && error("device, record
 quOC.solve_options(; OPTIONS..., device = DEVICE)          # a wrong option stops here, before the target is computed
 
 c = load_case(CASE)
-prob = PROBLEM == "gate" ? quProblem(c.model; N, tf = TF, g = GateInfidelity(c.V), c.box...) :
+prob = PROBLEM == "gate" ? quProblem(c.model; N, tf = TF, g = GateFunctional(c.V), c.box...) :
        quProblem(c.model; N, tf = TF, g = StateTransfer(c.V[:, 1:1]), columns = [1], c.box...)
 tag = (; benchmark = c.name, p = something(c.p, ""), problem = PROBLEM, target = c.origin, options = join(GIVEN, " "),
        script = "bench/run.jl", args = join(ARGS, " "), job = get(ENV, "SLURM_JOB_ID", ""))
 
 # a short solve first, so that the times do not include the compilation
-solve(prob; OPTIONS..., device = DEVICE, max_iter = 2, multistart_iter = 2, substeps = 1, verify = false)
-r = solve(prob; OPTIONS..., device = DEVICE, record_tag = tag,
+solve_problem(prob; OPTIONS..., device = DEVICE, max_iter = 2, multistart_iter = 2, substeps = 1, verify = false)
+r = solve_problem(prob; OPTIONS..., device = DEVICE, record_tag = tag,
           record = get(ENV, "QUOC_RECORD_DIR", joinpath(@__DIR__, "dataset", "runs")))
 @printf("%s %s, n = %d, %s, target %s: %s, infidelity %.4e (exact flow %.4e), %d iterations, %.1f s\n", CASE, PROBLEM, c.n,
         DEVICE, c.origin, r.status, r.g, exact_infidelity(c, r.u, PROBLEM), r.total_iterations,

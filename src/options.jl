@@ -82,9 +82,6 @@ const OPTION_SPECS = [
     _spec(:max_doublings, 4, ("an integer ≥ 0",), "discretisation",
           "The most doublings of `s` in the `:auto` loop. When to change: `0` stops after the first stage; no " *
           "measurement."),
-    _spec(:columns, nothing, (nothing, :all, "column indices", "a matrix"), "discretisation",
-          "The columns propagated: `nothing`, those of the problem; `:all`, indices, or a matrix otherwise. The " *
-          "cost of a pass is proportional to the number of columns."),
     _spec(:device, :cpu, (:cpu, :gpu), "device/kernels",
           "Where the passes run, the user's choice: `:gpu` needs a usable GPU (`using CUDA` loaded and " *
           "`CUDA.functional()`, `gpu_available()`), else an error. The NLP solver always runs on the CPU. When to " *
@@ -217,8 +214,8 @@ const OPTION_SPECS = [
     _spec(:multistart_tol, 1e-6, ("a number > 0",), "robustness",
           "The objective below which a feasible probe ends the probing."),
     _spec(:retry, :multistart, (:multistart, :none), "robustness",
-          "`:multistart` (the default): only for a cost that is a built-in `GateInfidelity` or " *
-          "`StateTransfer` with no point, `c` or `h` constraint; when the solve ends unconverged with " *
+          "`:multistart` (the default): only for a cost that is a minimised `gate_infidelity` or " *
+          "`transfer_infidelity` with no constraint other than bounds; when the solve ends unconverged with " *
           "`g > retry_tol` (with `g_target`: when it misses the target, converged or not) and `max_iter ≥ retry_after` (a shorter `max_iter` is a deliberate cap, never retried, nor " *
           "is a solve with `multistart > 1`), solve again with `multistart = retry_multistart` from the seeded starts " *
           "and keep the better (converged, then feasible by the lower `g`, then by the lower primal infeasibility); the iterations and times count both. When " *
@@ -247,8 +244,8 @@ const OPTION_SPECS = [
           "The seed of the guess (and the first seed of a multistart). When to change: a few seeds are the " *
           "cheapest test of whether the start matters (see `multistart`)."),
     _spec(:functional_backend, DEFAULT_FUNCTIONAL_BACKEND, ("an ADTypes backend",), "NLP solver",
-          "The AD backend of the user functionals without hand-written seeds. The built-in costs " *
-          "(`GateInfidelity`, `StateTransfer`, `Population`) do not use it."),
+          "The AD backend of the costs and constraints on the state that are written by the user. `gate_infidelity`, " *
+          "`transfer_infidelity` and `expectation` have derivatives written by hand, and do not use it."),
     _spec(:layout, :auto, (:auto, :standard, :dense, "a candidate index"), "discretisation",
           "The layer layout: `:auto`, the cheapest candidate by the cost model, with the " *
           "measured-error tie-break between near-minimum candidates; `:standard`; `:dense`; a candidate index " *
@@ -319,7 +316,7 @@ function _options_doc()
 
     The options of `solve`, $(length(OPTION_SPECS)) of them, checked at construction (`solve_options(; kwargs...)`)
     and grouped by purpose. The same list, as data, is `option_table()`; the options `solve` would use for a problem
-    on this host and device, every `:auto` resolved, are `autotune(prob; device, ...)`, and those a solve used are in
+    on this host and device, every `:auto` resolved, are `autotune(qu; device, ...)`, and those a solve used are in
     `SolveResult.options`. The GPU options are ignored with `device = :cpu`. A GPU
     option left to its default leaves the choice to the process-wide default of the extension (its `Ref`, set by
     benches and tests); an option given explicitly overrides it. The cases (B0 to B5) are
@@ -348,7 +345,7 @@ function _options_page()
 
     ## Tuning, for a user agent
 
-    1. Start from the defaults: `autotune(prob; device)` returns the options `solve` would use on this host and
+    1. Start from the defaults: `autotune(qu; device)` returns the options `solve` would use on this host and
        device, every `:auto` resolved, with a `rules` entry naming the rule behind each choice, without solving.
     2. Probe cheaply: a fixed `substeps` with `verify = false`, a small `max_iter` (below `retry_after`, 500 by default, which also
        disables `retry`), a `max_time`, a `g_target` to stop at the value of `g` you need, and a `callback` that logs
@@ -385,7 +382,6 @@ Base.@kwdef struct SolveOptions
     verify::Bool = true
     refine_tol::Float64 = 1e-8
     max_doublings::Int = 4
-    columns::Any = nothing
     device::Symbol = :cpu
     backward_kernel::Symbol = :auto
     gpu_threads_forward::Int = 0
@@ -441,7 +437,7 @@ function _passthrough(x, name::Symbol, set::Dict{Symbol,String})
         what = set[k]
         throw(ArgumentError(startswith(what, "nothing: ") ?
             "$name: `$k` is set by quOC and cannot be passed ($(chopprefix(what, "nothing: ")))" :
-            "$name: `$k` is set by quOC from its option(s) $what; use solve(prob; $(first(split(what, r"[ ,]"))) = ...) instead"))
+            "$name: `$k` is set by quOC from its option(s) $what; use solve(qu; $(first(split(what, r"[ ,]"))) = ...) instead"))
     end
     return d
 end

@@ -74,7 +74,7 @@ _to_host(Q::AbstractArray) = (_count!(:states_down, sizeof(eltype(Q)) * length(Q
 # A built-in functional with its target on the device (generic over the array type);
 # a user function is returned as it is (evaluated on the host).
 _ondevice(f, be) = f
-_ondevice(f::GateInfidelity, be) = GateInfidelity(_todevice(be, Matrix{ComplexF64}(f.V)), f.free)
+_ondevice(f::GateFunctional, be) = GateFunctional(_todevice(be, Matrix{ComplexF64}(f.V)), f.free)
 _ondevice(f::StateTransfer, be) = StateTransfer(_todevice(be, Matrix{ComplexF64}(f.Φ)))
 _ondevice(f::Population, be) = Population(f.P isa Diagonal ? Diagonal(_todevice(be, collect(Float64, f.P.diag))) :
                                           _todevice(be, Matrix{ComplexF64}(f.P)))

@@ -5,11 +5,11 @@
 # blocks are drift-only, and B4 with a variable scaling its drift terms.
 
 using Test, LinearAlgebra, Random
-using quOC: quHamiltonian, quProblem, PointConstraint, Propagator, gradients, gate_sums_needed, SKIP_DRIFT_SUMS
+using quOC: quHamiltonian, quProblem, PointCondition, Propagator, gradients, gate_sums_needed, SKIP_DRIFT_SUMS
 import quOC.Benchmarks as B
 
 function skip_check(model; N = 4, v = Float64[])
-    pts = [PointConstraint(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
+    pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
     prob = quProblem(model; N, tf = 0.5 * N, g = (v, Q) -> 0.0, points = pts)
     P = Propagator(prob; substeps = 1, threaded = false, layout = :standard)   # small p selects the dense layout
     rng = Xoshiro(17)

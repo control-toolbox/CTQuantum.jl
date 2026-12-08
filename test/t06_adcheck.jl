@@ -4,7 +4,7 @@
 # The reverse-mode check through the array path is in t06_adcheck_slow.jl.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointConstraint, GateInfidelity, StateTransfer, Population, gradient_check, analyze_layers
+using quOC: quProblem, PointCondition, GateFunctional, StateTransfer, Population, gradient_check, analyze_layers
 import quOC.Benchmarks as B
 
 const CNOT = ComplexF64[1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
@@ -13,9 +13,9 @@ const CNOT = ComplexF64[1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
     model = B.time_scaled(B.b0())                                   # v_1: every coefficient scaled
     N = 6
     # two columns: with all four, Q is unitary and the population Tr(Q'PQ)/4 = Tr(P)/4 is constant
-    pts = [PointConstraint(1.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0]),
-           PointConstraint(2.0, Population(Diagonal([1.0, 0, 0, 1])), [0.0], [1.0])]
-    prob = quProblem(model; N, tf = 3.0, g = GateInfidelity(CNOT[:, 1:2]), points = pts, columns = [1, 2])
+    pts = [PointCondition(1.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0]),
+           PointCondition(2.0, Population(Diagonal([1.0, 0, 0, 1])), [0.0], [1.0])]
+    prob = quProblem(model; N, tf = 3.0, g = GateFunctional(CNOT[:, 1:2]), points = pts, columns = [1, 2])
     U = rand_controls(Xoshiro(81), model.m, N)
     lay = layout === :L2 ? best_L2(analyze_layers(model)) : layout
     r = gradient_check(prob, U, [1.2]; layout = lay)
@@ -30,7 +30,7 @@ end
     A = randn(Xoshiro(82), ComplexF64, 4, 4)
     g = (v, Q) -> 1 - abs2(dot(CNOT, Q)) / 16 + 0.1 * v[1]^2           # an explicit term in v
     d = (v, Q) -> [real(dot(A, Q)) * v[1], sum(abs2, view(Q, 1, 1:2))]
-    prob = quProblem(model; N, tf = 3.0, g, points = [PointConstraint(1.5, d, [-Inf, -Inf], [Inf, Inf])])
+    prob = quProblem(model; N, tf = 3.0, g, points = [PointCondition(1.5, d, [-Inf, -Inf], [Inf, Inf])])
     U = rand_controls(Xoshiro(83), model.m, N)
     r = gradient_check(prob, U, [0.9]; layout = best_L2(analyze_layers(model)))
     @test all(r.relerr .<= 1e-6)

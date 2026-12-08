@@ -19,8 +19,11 @@ _stamp(fmt) = Libc.strftime(fmt, time())
 const RECORD_INLINE = 4096
 # The format of the records. 1: qOC.jl, the proof of concept, until 8 December 2026. 2: the GPU settings that are not
 # options are in `resolved.gpu_internal`; no options `fallback` and `propagator`; no `attempts` and `kept` in the history
-# entries of the stages.
-const RECORD_FORMAT = 2
+# entries of the stages. 3: `model`, what the model of OptimalControlModels says (`nothing` for a problem written with the
+# internal types): its statements when it is written with `@def`, the labels of the terms and of the constraints, the
+# criterion and the times. `problem` and `outcome` are those of the internal problem: a cost to maximise has the opposite
+# sign there, and with a free final time the horizon is 1. No option `columns`.
+const RECORD_FORMAT = 3
 
 # a minimal JSON writer: Dict, NamedTuple, vectors, numbers, strings, symbols, Bool, nothing
 _json(io, x::Nothing) = print(io, "null")
@@ -115,7 +118,7 @@ function _versions()
 end
 
 function _functional(side, f)
-    f isa GateInfidelity && return (; kind = "GateInfidelity", phase = f.free ? "free" : "fixed", target = _arr(side, f.V))
+    f isa GateFunctional && return (; kind = "GateInfidelity", phase = f.free ? "free" : "fixed", target = _arr(side, f.V))
     f isa StateTransfer && return (; kind = "StateTransfer", target = _arr(side, f.Φ))
     f isa Population && return (; kind = "Population", P = _arr(side, f.P))
     return (; kind = "user", printed = sprint(show, f))
@@ -161,13 +164,13 @@ end
 _record_dir(rec) = rec === true ? "." : String(rec)
 
 """
-    write_record(dir, prob, o, r; start) -> path
+    write_record(dir, prob, o, r; start, model = nothing) -> path
 
 Write the run record of the solve of `prob` under the options `o` with result `r` into the directory `dir`
 (created if needed): `quoc-run-<yyyymmddTHHMMSS>-<pid>-<k>.json`, and `.bin` beside it when an array is large.
-`start` is the start actually used (`u0`, `v0`). Returns the path of the JSON file.
+`start` is the start actually used (`u0`, `v0`), `model` the section of the model (`model_record`). Returns the path of the JSON file.
 """
-function write_record(dir::AbstractString, prob::quProblem, o::SolveOptions, r::SolveResult; start)
+function write_record(dir::AbstractString, prob::quProblem, o::SolveOptions, r::SolveResult; start, model = nothing)
     mkpath(dir)
     stamp = _stamp("%Y%m%dT%H%M%S")
     k = 0
@@ -180,7 +183,7 @@ function write_record(dir::AbstractString, prob::quProblem, o::SolveOptions, r::
     side = _Side(nothing, base * ".bin", 0)
     rec = try
         (; format = RECORD_FORMAT, created = _stamp("%Y-%m-%dT%H:%M:%S"), tag = o.record_tag, versions = _versions(), machine = _machine(o.device),
-         options = _options(side, o), resolved = _resolved_json(r.options), problem = _problem(side, prob),
+         options = _options(side, o), resolved = _resolved_json(r.options), model, problem = _problem(side, prob),
          start = (; u0 = _arr(side, start.u0), v0 = start.v0, from_seed = o.u0 === nothing),
          outcome = _outcome(side, r))
     finally

@@ -6,7 +6,7 @@
 # `:auto` loop doubles s until Δ ≤ refine_tol.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, GateInfidelity, verification, analyze_layers, solve, solve_options, initial_guess
+using quOC: quProblem, GateFunctional, verification, analyze_layers, solve_problem, solve_options, initial_guess
 import quOC.Benchmarks as B
 
 @testset "T11 (a): doubling s divides Δ by 2^p (BM4, best L ≥ 2, $name)" for (name, model) in
@@ -14,7 +14,7 @@ import quOC.Benchmarks as B
     N, tf = 10, 5.0
     n = quOC.dimension(model)
     V = Matrix{ComplexF64}(I, n, n)
-    prob = quProblem(model; N, tf, g = GateInfidelity(V))
+    prob = quProblem(model; N, tf, g = GateFunctional(V))
     U = rand_controls(Xoshiro(111), model.m, N)
     lay = best_L2(analyze_layers(model))
     reps = [verification(prob, U, Float64[]; substeps = s, layout = lay) for s in (1, 2, 4, 8)]
@@ -39,7 +39,7 @@ end
         (("B1", B.b1()), ("B5(a) p=4", B.b5a(4)))
     N, tf = 10, 5.0
     n = quOC.dimension(model)
-    prob = quProblem(model; N, tf, g = GateInfidelity(Matrix{ComplexF64}(I, n, n)))
+    prob = quProblem(model; N, tf, g = GateFunctional(Matrix{ComplexF64}(I, n, n)))
     U = rand_controls(Xoshiro(112), model.m, N)
     lay = best_L2(analyze_layers(model))
     for s in (1, 2)
@@ -104,8 +104,8 @@ end
     N, tf = 10, 5.0
     Ustar = 0.4 .* (2 .* rand(Xoshiro(121), model.m, N) .- 1)
     V = propagate_exact(quProblem(model; N, tf, g = (v, Q) -> 0.0), Ustar, Float64[]).qN
-    prob = quProblem(model; N, tf, g = GateInfidelity(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
-    r = solve(prob; threaded = false)
+    prob = quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    r = solve_problem(prob; threaded = false)
     @test r.converged && r.g <= 1e-6 && r.verification.Δ <= 1e-8 && size(r.u) == (2, N)
     @test r.history[end].substeps == r.substeps && r.passes[:backward] <= r.passes[:forward]
     @info "small B0 solve" status = r.status iterations = r.iterations g = r.g passes = r.passes
@@ -115,10 +115,10 @@ end
     @test r.verification.reference === :dense && r.timings[:verification] > 0     # reported apart from the solver
     # a refinement that stops above refine_tol is not reported as converged; dense_max = 0 keeps
     # a split layout (B0's dense layout is exact, and Δ can round to 0: Julia 1.10, quality function)
-    rm = @test_logs (:warn, r"not refined") match_mode = :any solve(prob; threaded = false, refine_tol = 1e-30, max_doublings = 0, dense_max = 0)
+    rm = @test_logs (:warn, r"not refined") match_mode = :any solve_problem(prob; threaded = false, refine_tol = 1e-30, max_doublings = 0, dense_max = 0)
     @test rm.refined === false && !rm.converged && rm.status === :converged
     @test_throws ArgumentError quOC.solve_options(; substeps = :auto, verify = false)
-    r1 = solve(prob; threaded = false, substeps = 1, verify = false)
+    r1 = solve_problem(prob; threaded = false, substeps = 1, verify = false)
     @test r1.refined === nothing && r1.verification === nothing && r1.converged
 end
 
@@ -133,18 +133,18 @@ end
     # a B1 transfer, 5 iterations: the first stage stops at max_iter with Δ > refine_tol
     # and is not refined
     prob = quOC.quProblem(m; N, tf, g = quOC.StateTransfer(T[:, [1]]), columns = [1], box...)
-    r = @test_logs (:warn, r"not refined") match_mode = :any quOC.solve(prob; max_iter = 5, retry = :none)
+    r = @test_logs (:warn, r"not refined") match_mode = :any quOC.solve_problem(prob; max_iter = 5, retry = :none)
     @test r.status === :max_iter && length(r.history) == 1 && r.refined === false && !r.converged
     # the B1 gate under Strang: the first stage converges with Δ > refine_tol; the
     # warm-started second stage converges without the retry from the primal values
-    gate = quOC.quProblem(m; N, tf, g = quOC.GateInfidelity(T), box...)
+    gate = quOC.quProblem(m; N, tf, g = quOC.GateFunctional(T), box...)
     opts = (; composition = :strang, layout = :standard, threaded = false, retry = :none, max_doublings = 1)
-    r2 = quOC.solve(gate; opts...)
+    r2 = quOC.solve_problem(gate; opts...)
     @test length(r2.history) == 2 && r2.history[1].status === :converged && r2.history[1].Δ > r2.verification.Δ
     @test r2.history[2].status === :converged && !r2.history[2].retried && r2.substeps == 2
     # barrier = :loqo keeps its own update for the warm stage: LOQOUpdate does not throw on a warm start
     # (madsuite-org/MadNLP.jl#764), so the stage converges without the retry from the primal values
-    rl = quOC.solve(gate; opts..., barrier = :loqo)
+    rl = quOC.solve_problem(gate; opts..., barrier = :loqo)
     @test length(rl.history) == 2 && rl.history[1].status === :converged
     @test rl.history[2].status === :converged && !rl.history[2].retried
     # a refinement stage that throws: the user objective throws from its first call after the first stage (the
@@ -152,9 +152,9 @@ end
     calls = Ref(0); limit = Ref(typemax(Int))
     gfun = (v, Q) -> ((calls[] += 1) > limit[] && error("planted failure"); 1 - abs2(sum(conj.(T) .* Q)) / size(T, 1)^2)
     pg = quOC.quProblem(m; N, tf, g = gfun, box...)
-    r1 = @test_logs (:warn, r"not refined") match_mode = :any quOC.solve(pg; opts..., max_doublings = 0)
+    r1 = @test_logs (:warn, r"not refined") match_mode = :any quOC.solve_problem(pg; opts..., max_doublings = 0)
     limit[] = calls[]; calls[] = 0
-    rf = @test_logs (:warn, r"failed") match_mode = :any quOC.solve(pg; opts...)
+    rf = @test_logs (:warn, r"failed") match_mode = :any quOC.solve_problem(pg; opts...)
     @test rf.substeps == 1 && rf.refined === false && !rf.converged && rf.status === :converged
     @test length(rf.history) == 2 && rf.history[2].status === :failed && rf.u ≈ r1.u
 end
@@ -172,13 +172,13 @@ Base.getproperty(c::_StubClock, f::Symbol) = f === :deadline ? (getfield(c, :spe
     m = B.b1(); N, tf, Ω = 20, 10.0, 1.0
     Us = 0.5 .* (2 .* rand(Xoshiro(3), m.m, N) .- 1)
     T = quOC.propagate_exact(quOC.quProblem(m; N, tf, g = (v, Q) -> 0.0), Us, Float64[]).qN
-    gate = quOC.quProblem(m; N, tf, g = quOC.GateInfidelity(T), ulo = fill(-Ω, m.m), uup = fill(Ω, m.m),
+    gate = quOC.quProblem(m; N, tf, g = quOC.GateFunctional(T), ulo = fill(-Ω, m.m), uup = fill(Ω, m.m),
                         c = (u, v) -> [sum(abs2, u)], clo = [-Inf], cup = [Ω^2])
     opts = (; composition = :strang, layout = :standard, threaded = false, retry = :none, max_doublings = 1)
     # the barrier parameter at iteration 0, 0.1 in the first stage and 1e-6 in the warm one
     for barrier in (:quality_function, :monotone, :loqo)
         mu0 = Float64[]
-        r = quOC.solve(gate; opts..., barrier, callback = info -> (info.iteration == 0 && push!(mu0, info.mu); false))
+        r = quOC.solve_problem(gate; opts..., barrier, callback = info -> (info.iteration == 0 && push!(mu0, info.mu); false))
         @test length(r.history) == 2 && !r.history[2].retried && mu0 ≈ [0.1, 1e-6]
     end
     # a warm stage stopped at iteration 0 still has the multipliers of the rows it was given; a cold one has its own
@@ -196,7 +196,7 @@ Base.getproperty(c::_StubClock, f::Symbol) = f === :deadline ? (getfield(c, :spe
     # the time is spent during the first stage, whose solver was started without a limit and converges (the clock is
     # read before a solver starts and between two stages): no second stage
     clock = _StubClock(time(), Ref(false))
-    r = @test_logs (:warn, r"s = 2 is not started") match_mode = :any quOC.solve(gate; opts..., _clock = clock,
+    r = @test_logs (:warn, r"s = 2 is not started") match_mode = :any quOC.solve_problem(gate; opts..., _clock = clock,
             callback = info -> (clock.spent[] = true; false))
     @test clock.spent[] && length(r.history) == 1 && r.history[1].status === :converged && r.substeps == 1
     @test r.status === :max_time && r.refined === false && !r.converged
@@ -222,7 +222,7 @@ end
     try
         quOC._GPU_AVAILABLE[] = () -> false                                                          # no usable GPU
         @test !quOC.gpu_available()
-        @test_throws ArgumentError solve(prob; device = :gpu, max_iter = 1)
+        @test_throws ArgumentError solve_problem(prob; device = :gpu, max_iter = 1)
     finally
         quOC._GPU_AVAILABLE[] = saved
     end

@@ -6,7 +6,8 @@
 # broadcasting and mul! only and should run as they are.
 
 using Test, CUDA, LinearAlgebra, Random, quOC
-using quOC: quProblem, Propagator, run_ops!, analyze_layers, GateInfidelity, StateTransfer, Population, value_and_seed!
+include("../internals.jl")
+using quOC: quProblem, Propagator, run_ops!, analyze_layers, GateFunctional, StateTransfer, Population, value_and_seed!
 import quOC.Benchmarks as B
 
 function _best_L2(an)
@@ -39,10 +40,10 @@ end
         n, k = 12, 3
         V = Matrix(qr(randn(rng, ComplexF64, n, n)).Q)
         Q = Matrix(qr(randn(rng, ComplexF64, n, n)).Q)[:, 1:k]
-        for f in (GateInfidelity(V[:, 1:k]), GateInfidelity(V[:, 1:k]; phase = :fixed), StateTransfer(V[:, 1:k]))
+        for f in (GateFunctional(V[:, 1:k]), GateFunctional(V[:, 1:k]; phase = :fixed), StateTransfer(V[:, 1:k]))
             Λc = similar(Q)
             vc = value_and_seed!(Λc, f, Float64[], Q)
-            fg = f isa StateTransfer ? StateTransfer(CuArray(f.Φ)) : GateInfidelity(CuArray(f.V), f.free)
+            fg = f isa StateTransfer ? StateTransfer(CuArray(f.Φ)) : GateFunctional(CuArray(f.V), f.free)
             Λg = CuArray(similar(Q))
             vg = value_and_seed!(Λg, fg, Float64[], CuArray(Q))
             @test vg ≈ vc rtol = 1e-13

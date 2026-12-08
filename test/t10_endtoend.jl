@@ -9,7 +9,7 @@
 # and are reported, not asserted.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointConstraint, GateInfidelity, StateTransfer, solve, analyze_layers
+using quOC: quProblem, PointCondition, GateFunctional, StateTransfer, solve_problem, analyze_layers
 import quOC.Benchmarks as B
 
 const Ω_T10 = 1.0
@@ -25,17 +25,17 @@ function t10_problem(name)
     box = (; c = disk_T10, clo = [-Inf], cup = [Ω_T10^2], ulo = [-Ω_T10, -Ω_T10], uup = [Ω_T10, Ω_T10])
     if name == "B0 gate"
         m = B.b0()
-        return quProblem(m; N, tf, g = GateInfidelity(reachable_T10(m, N, tf)), box...)
+        return quProblem(m; N, tf, g = GateFunctional(reachable_T10(m, N, tf)), box...)
     elseif name == "B1 transfer"
         m = B.b1()
         return quProblem(m; N, tf, g = StateTransfer(reachable_T10(m, N, tf)[:, [1]]), columns = [1], box...)
     elseif name == "B1 gate"
         m = B.b1()
-        return quProblem(m; N, tf, g = GateInfidelity(reachable_T10(m, N, tf)), box...)
+        return quProblem(m; N, tf, g = GateFunctional(reachable_T10(m, N, tf)), box...)
     elseif name == "B0 minimum time"
-        F = GateInfidelity(reachable_T10(B.b0(), N, 8.0))
+        F = GateFunctional(reachable_T10(B.b0(), N, 8.0))
         return quProblem(B.time_scaled(B.b0()); N, tf = 1.0, g = (v, Q) -> v[1],
-                        points = [PointConstraint(1.0, F, [0.0], [1e-3])], box..., vlo = [0.5], vup = [20.0])
+                        points = [PointCondition(1.0, F, [0.0], [1e-3])], box..., vlo = [0.5], vup = [20.0])
     end
     error(name)
 end
@@ -44,7 +44,7 @@ end
         (label, layout) in (("default layout", :auto), ("best L ≥ 2", :L2))
     prob = t10_problem(name)
     lay = layout === :L2 ? best_L2(analyze_layers(prob.model; ncol = size(quOC.initial_states(prob), 2))) : :auto
-    rs = Dict(solver => solve(prob; solver, layout = lay, threaded = false) for solver in (:madnlp, :ipopt))
+    rs = Dict(solver => solve_problem(prob; solver, layout = lay, threaded = false) for solver in (:madnlp, :ipopt))
     for (solver, r) in rs
         # every case converges, Ipopt on minimum time with L >= 2 included
         @test r.converged && r.status === :converged                 # T11 (d): not `acceptable`
@@ -67,8 +67,8 @@ end
 # landscape, where Ipopt does not converge in 3000 iterations.
 @testset "T10, a nonzero optimum (B0, unreachable target)" begin
     m = B.b0()
-    prob = quProblem(m; N = 10, tf = 5.0, g = GateInfidelity(reachable_T10(m, 10, 5.0; seed = 401)), ulo = [-0.02, -0.02], uup = [0.02, 0.02])
-    rs = Dict(solver => solve(prob; solver, threaded = false) for solver in (:madnlp, :ipopt))
+    prob = quProblem(m; N = 10, tf = 5.0, g = GateFunctional(reachable_T10(m, 10, 5.0; seed = 401)), ulo = [-0.02, -0.02], uup = [0.02, 0.02])
+    rs = Dict(solver => solve_problem(prob; solver, threaded = false) for solver in (:madnlp, :ipopt))
     for (solver, r) in rs
         @test r.converged && r.refined === true
         @info "T10 nonzero optimum, $solver" g = r.g iterations = r.iterations substeps = r.substeps
@@ -89,7 +89,7 @@ end
     g = (v, Q) -> 1 - real(cis(v[2]) * dot(V0, Q)) / n
     prob = quProblem(m; N, tf, g, c = disk_T10, clo = [-Inf], cup = [Ω_T10^2], ulo = [-Ω_T10, -Ω_T10], uup = [Ω_T10, Ω_T10],
                     vlo = [-0.2, -π], vup = [0.2, π], h = v -> [v[1]^2], hlo = [0.0], hup = [0.04])
-    rs = Dict(solver => solve(prob; solver, vscale = [0.1, 1.0], threaded = false) for solver in (:madnlp, :ipopt))
+    rs = Dict(solver => solve_problem(prob; solver, vscale = [0.1, 1.0], threaded = false) for solver in (:madnlp, :ipopt))
     for (solver, r) in rs
         @test r.converged && r.refined === true
         @test r.g <= 1e-6 && maximum(r.c) <= Ω_T10^2 + 1e-8 && r.h[1] <= 0.04 + 1e-8

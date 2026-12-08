@@ -10,14 +10,14 @@
 # by runtests_gpu.jl after t09_ka2a_backward.jl (t9_mixed_model, t9b_best_L2, diag_control_chain).
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointConstraint, Propagator, gradients, SKIP_DRIFT_SUMS
+using quOC: quProblem, PointCondition, Propagator, gradients, SKIP_DRIFT_SUMS
 import quOC.Benchmarks as B
 
 const X2BB = Base.get_extension(quOC, :quOCCUDAExt)
 
 function t9b2_check(model; layout, composition = :bm4, substeps = 1, class_order = nothing, columns = :all, N = 6,
                     backward_kernel = :k2b, sums = false)
-    pts = [PointConstraint(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
+    pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
     prob = quProblem(model; N, tf = 0.5 * N, g = (v, Q) -> 0.0, points = pts, columns)
     kw = (; substeps, composition, layout, class_order)
     # the same layout on both sides, that of the device: the selection of :auto depends on the device
@@ -254,7 +254,7 @@ end
 @testset "T9 (2b) backward: compile-time checks ($name)" for (name, model) in
         (("B0", B.b0()), ("B5(a) p=8", B.b5a(8)), ("B5(a) p=10", B.b5a(10)), ("B4 p=6", B.b4(6)), ("B4 p=9", B.b4(9)),
          ("B2(b) p=3", B.b2b(3)), ("B5(b) p=3", B.b5b(3)), ("B5(b) p=4", B.b5b(4)))     # the owner variant
-    prob = quProblem(model; N = 2, tf = 1.0, g = (v, Q) -> 0.0, points = [PointConstraint(0.5, (v, Q) -> [0.0], [0.0], [0.0])])
+    prob = quProblem(model; N = 2, tf = 1.0, g = (v, Q) -> 0.0, points = [PointCondition(0.5, (v, Q) -> [0.0], [0.0], [0.0])])
     P = Propagator(prob; substeps = 1, device = :gpu)
     quOC.propagate!(P, zeros(model.m, 2), Float64[])
     DT = P.dtables

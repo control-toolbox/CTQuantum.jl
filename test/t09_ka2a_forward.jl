@@ -8,7 +8,7 @@
 
 using Test, LinearAlgebra, Random
 using KernelAbstractions
-using quOC: quHamiltonian, Term, quProblem, PointConstraint, Propagator, propagate!, analyze_layers
+using quOC: quHamiltonian, Term, quProblem, PointCondition, Propagator, propagate!, analyze_layers
 import quOC.Benchmarks as B
 
 const T9_KA = @isdefined(T9_BACKEND) ? T9_BACKEND : KernelAbstractions.CPU()
@@ -27,7 +27,7 @@ end
 
 function t9_check(name, model; layout, composition = :bm4, substeps = 1, class_order = nothing, columns = :all,
                   N = 6, tf = 3.0)
-    pts = [PointConstraint(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
+    pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
     prob = quProblem(model; N, tf, g = (v, Q) -> 0.0, points = pts, columns)
     # the same layout on both sides, that of the device: the selection of :auto depends on the device
     Pk = Propagator(prob; substeps, composition, layout, class_order, device = :gpu, backend = T9_KA)
@@ -72,8 +72,8 @@ end
     NLPM = quOC.NLPModels
     model = B.b1()
     n = quOC.dimension(model)
-    pts = [PointConstraint(1.0, (v, Q) -> [real(Q[1, 1])], [-1.0], [1.0])]
-    prob = quProblem(model; N = 6, tf = 3.0, g = quOC.GateInfidelity(Matrix{ComplexF64}(I, n, n)), points = pts)
+    pts = [PointCondition(1.0, (v, Q) -> [real(Q[1, 1])], [-1.0], [1.0])]
+    prob = quProblem(model; N = 6, tf = 3.0, g = quOC.GateFunctional(Matrix{ComplexF64}(I, n, n)), points = pts)
     nk = quOC.quNLPModel(prob; device = :gpu, backend = T9_KA)
     nc = quOC.quNLPModel(prob; threaded = false, layout = nk.P.analysis.selected)   # the layout of the device
     x = 0.4 .* (2 .* rand(Xoshiro(93), nc.meta.nvar) .- 1)

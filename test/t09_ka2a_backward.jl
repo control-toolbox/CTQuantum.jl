@@ -9,7 +9,7 @@
 
 using Test, LinearAlgebra, Random
 using KernelAbstractions
-using quOC: quHamiltonian, Term, quProblem, PointConstraint, Propagator, gradients, analyze_layers
+using quOC: quHamiltonian, Term, quProblem, PointCondition, Propagator, gradients, analyze_layers
 import quOC.Benchmarks as B
 
 const T9B_KA = @isdefined(T9_BACKEND) ? T9_BACKEND : KernelAbstractions.CPU()
@@ -29,7 +29,7 @@ if !@isdefined(t9_mixed_model)
 end
 
 function t9b_check(name, model; layout, composition = :bm4, substeps = 1, class_order = nothing, columns = :all, N = 6)
-    pts = [PointConstraint(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
+    pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
     prob = quProblem(model; N, tf = 0.5 * N, g = (v, Q) -> 0.0, points = pts, columns)
     kw = (; substeps, composition, layout, class_order)
     # the same layout on both sides, that of the device: the selection of :auto depends on the device
@@ -100,7 +100,7 @@ if !@isdefined(t9_two_variables)
 end
 
 function t9b_check_vars(model, v, vlo, vup; layout = :standard, composition = :bm4, columns = :all, N = 6)
-    pts = [PointConstraint(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
+    pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
     prob = quProblem(model; N, tf = 0.5 * N, g = (v, Q) -> 0.0, points = pts, columns, vlo, vup)
     Pk = Propagator(prob; substeps = 1, layout, composition, device = :gpu, backend = T9B_KA)
     Pc = Propagator(prob; substeps = 1, layout, composition, threaded = false)
@@ -147,8 +147,8 @@ T9B_KA isa KernelAbstractions.CPU || @testset "transfers per iterate on $T9B_LAB
     m = B.b1()
     n = quOC.dimension(m)
     V = Matrix(qr(randn(Xoshiro(94), ComplexF64, n, n)).Q)[:, 1:3]
-    pts = [PointConstraint(1.5, quOC.StateTransfer(V), [0.0], [1.0])]
-    for (label, g) in (("built-in", quOC.GateInfidelity(V)), ("user", (v, Q) -> 1 - abs2(dot(V, Q)) / 9))
+    pts = [PointCondition(1.5, quOC.StateTransfer(V), [0.0], [1.0])]
+    for (label, g) in (("built-in", quOC.GateFunctional(V)), ("user", (v, Q) -> 1 - abs2(dot(V, Q)) / 9))
         prob = quProblem(m; N = 6, tf = 3.0, g, points = pts, columns = [1, 2, 3])
         nk = quOC.quNLPModel(prob; layout = :standard, device = :gpu, backend = T9B_KA)
         x = 0.3 .* (2 .* rand(Xoshiro(95), nk.meta.nvar) .- 1)

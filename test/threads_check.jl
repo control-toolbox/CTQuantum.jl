@@ -8,11 +8,12 @@
 # 1e-13, over repeated passes so that a race has time to show.
 
 using quOC, Test, LinearAlgebra, Random
+include("internals.jl")
 import quOC.Benchmarks as B
 
 function threads_check(; reps = 10, N = 500)
     model = B.b1()
-    prob = quProblem(model; N, tf = N / 2, g = (v, Q) -> 0.0, points = [PointConstraint(N / 5, (v, Q) -> [0.0], [0.0], [0.0])])
+    prob = quProblem(model; N, tf = N / 2, g = (v, Q) -> 0.0, points = [PointCondition(N / 5, (v, Q) -> [0.0], [0.0], [0.0])])
     jp = quOC.point_indices(prob)[1]
     Ps = quOC.Propagator(prob; substeps = 1, layout = 2, threaded = false)    # a split layout (L >= 2)
     @test length(Ps.blocks) == 1 && Ps.analysis.candidates[Ps.analysis.selected].L >= 2

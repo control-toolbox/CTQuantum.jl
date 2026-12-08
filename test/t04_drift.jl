@@ -3,7 +3,7 @@
 # recomputed q_{j_i} against the stored ones; no allocation in a backward pass.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointConstraint, Propagator, propagate!, analyze_layers, BackwardWork, backward!
+using quOC: quProblem, PointCondition, Propagator, propagate!, analyze_layers, BackwardWork, backward!
 import quOC.Benchmarks as B
 
 allocs_backward(W, P, qN, qj, seeds, instants) = @allocated backward!(W, P, qN, qj, seeds, instants)
@@ -11,7 +11,7 @@ allocs_backward(W, P, qN, qj, seeds, instants) = @allocated backward!(W, P, qN, 
 @testset "T4, drift after a backward pass ($name, $layout)" for (name, model) in (("B0", B.b0()), ("B1", B.b1())),
         layout in (:auto, :L2)
     N = 100
-    pts = [PointConstraint(t, (v, Q) -> [0.0], [0.0], [0.0]) for t in (3.0, 12.5)]
+    pts = [PointCondition(t, (v, Q) -> [0.0], [0.0], [0.0]) for t in (3.0, 12.5)]
     prob = quProblem(model; N, tf = 20.0, g = (v, Q) -> 0.0, points = pts)
     lay = layout === :L2 ? best_L2(analyze_layers(model)) : :auto
     P = Propagator(prob; substeps = 1, layout = lay, checks = true, threaded = false)
@@ -37,7 +37,7 @@ end
         (name, model, cols) in (("B5(a) p=4", B.b5a(4), :all), ("B1", B.b1(), :all), ("B1, one column", B.b1(), [1])),
         nb in (2, 3, 5)
     N = 8
-    pts = [PointConstraint(t, (v, Q) -> [0.0], [0.0], [0.0]) for t in (1.0, 2.5)]
+    pts = [PointCondition(t, (v, Q) -> [0.0], [0.0], [0.0]) for t in (1.0, 2.5)]
     prob = quProblem(model; N, tf = 4.0, g = (v, Q) -> 0.0, points = pts, columns = cols)
     lay = best_L2(analyze_layers(model; ncol = size(quOC.initial_states(prob), 2)))
     Ps = Propagator(prob; substeps = 1, layout = lay, threaded = false)
