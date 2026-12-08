@@ -192,20 +192,19 @@ _reference_point(lo, up) = [isfinite(l) && isfinite(r) ? (l + r) / 2 : isfinite(
                             for (l, r) in zip(lo, up)]
 
 """
-    check_problem(prob)
+    check_problem(prob; v0)
 
-Evaluates the user functions once, at `u_0`, `v_0` (midpoint of the bounds, or the
+Evaluates the user functions once, at `u_0`, `v_0` (by default, midpoint of the bounds, or the
 finite bound, or zero) and `Q = E`: `coef` returns `K` finite reals and its drift
-coefficients do not change at three random controls (the check, at
+coefficients do not change at three random controls inside the bounds (the check, at
 `v_0`); `g` returns a finite real; `c`, `h` and each `d_i` return finite real
 vectors of the length of their bounds.
 """
-function check_problem(prob::quProblem)
+function check_problem(prob::quProblem; v0 = _reference_point(prob.vlo, prob.vup))
     u0 = _reference_point(prob.ulo, prob.uup)
-    v0 = _reference_point(prob.vlo, prob.vup)
     E = initial_states(prob)
     # the drift check again, at v_0
-    check_drift(prob.model, u0, v0, Xoshiro(0x52))
+    check_drift(prob.model, u0, v0, Xoshiro(0x52); prob.ulo, prob.uup)
     g0 = prob.g(v0, E)
     g0 isa Real || throw(ArgumentError("g must return a real, got $(typeof(g0))"))
     isfinite(g0) || throw(ArgumentError("g returns a non-finite value at v_0, Q = E"))

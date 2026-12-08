@@ -141,6 +141,12 @@ end
     @test p.h([0.4]) ≈ [0.16, sin(0.4)] && p.hlo == [-Inf, 0] && p.hup == [5, Inf]
     @test [x.tau for x in p.points] == [0.5, 1.0] && quOC.point_indices(p) == [N ÷ 2, N]
     @test p.points[1].d(v, Q) ≈ [0.4 * 0.36, 0.8] && p.points[2].d isa quOC.GateInfidelity && !p.points[2].d.free
+    # an instant that is not on the grid
+    off = @test_logs (:warn, r":late is at the time 0\.3, .* imposed at 0\.25") with() do pre
+        time_point!(pre, "late"; t = 0.3)
+        constraint!(pre, :point; time = "late", f = Expectation(P), ub = 0.5, label = :late)
+    end
+    @test quOC.point_indices(off) == [1]
     @test (p.ulo, p.uup, p.vlo, p.vup) == ([-1], [2], [-Inf], [Inf])
     r = gradient_check(p, u, v)
     @test isapprox(r.derivative, r.fd; rtol = 1e-6, atol = 1e-9) && size(r.derivative, 1) == 4
@@ -201,6 +207,16 @@ end
     @test_throws r"depend on the control: :shift" convert_problem(shift((t, u, v) -> u; uses = ()); N)
     # a control term without `uses` is not reported
     @test !flag(@test_logs convert_problem(shift((t, u, v) -> u * v); N))
+
+    # a control fixed by its bounds is still a control
+    pre = PreModel(shift((t, u, v) -> u * v))
+    constraint!(pre, :control; lb = 0.5, ub = 0.5)
+    @test !flag(@test_logs convert_problem(build(pre); N))
+    # coefficients defined inside the bounds only
+    pre = PreModel(shift((t, u, v) -> sqrt(u) + sqrt(v); uses = (:control, :variable)))
+    constraint!(pre, :control; lb = 0, ub = 1)
+    constraint!(pre, :variable; lb = 0, ub = 1)
+    @test (@test_logs convert_problem(build(pre); N)).model.coef([0.25], [0.04]) ≈ [0.25, 0.7]
 
     # the same chain with both interfaces: the same terms, hence the same layers
     n = 4
@@ -315,9 +331,9 @@ end
         (X, Y, Z) = spin_matrices, operators
         ψ(SWITCH) == [1, 0]
         ψ̇(t) == -im * (Z₁ + u(t)*X₁) * ψ(t)
-        transfer_infidelity(ψ(tf), [0, 1]) → min
+        transfer_infidelity(ψ(tf), [0, 1]) + 1 / (tf - SWITCH) → min
     end
-    @test convert_problem(free; N).vlo == [SWITCH]
+    @test convert_problem(free; N).vlo == [SWITCH]             # the cost is not defined at this bound
 end
 
 # an argument after the variable, as an extension of OptimalControlModels can add

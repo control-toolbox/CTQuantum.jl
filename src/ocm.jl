@@ -12,8 +12,10 @@ The quantum model `qu` of OptimalControlModels (a `quModel`) on a uniform grid o
 - The terms keep their order, and the drift flags are those of `is_drift` (`check_drift_flags`).
 - `GateInfidelity`, `TransferInfidelity` and `Expectation` become the functionals of quOC, with their
   hand-written derivatives, as the cost and in `:point` constraints. Other functions are differentiated
-  automatically.
-- A criterion `:max` becomes the minimisation of the opposite of the cost.
+  automatically. The matrix of an `Expectation` is formed, also for a local operator.
+- A criterion `:max` becomes the minimisation of the opposite of the cost, differentiated automatically unless
+  it is an `Expectation`.
+- A `:point` constraint is imposed at the nearest instant of the grid, with a warning when its own is not on it.
 - Times are counted from the initial time `t0`. With a free final time, the component `i` of `v`, the horizon
   is 1 and the coefficients are multiplied by `v[i] - t0`, which does not change the drift terms; `v` keeps its
   meaning, with `v[i] ≥ t0` added to its bounds. `time_grid` gives the instants in the time of the model.
@@ -43,20 +45,30 @@ function convert_problem(qu::OCMQuantum.quModel; N::Integer)
     check_drift_flags(terms, coef, ulo, uup, vlo, vup)
     free && (coef = _Coefficients(a!, length(terms), t0, U, V, OCM.final_time_index(qu)))
     model = quHamiltonian(OCMQuantum.site_dimensions(qu),
-                          [Term(h.sites, h.matrix, OCMQuantum.is_drift(h)) for h in terms], coef, m, q)
+                          [Term(h.sites, h.matrix, OCMQuantum.is_drift(h)) for h in terms], coef, m, q;
+                          check = false)         # its random controls ignore the bounds; check_problem is called below
 
     S = _State(OCMQuantum.state_shape(qu) === :state)
     points = map(_point_labels(qu)) do l
         d = OCM.constraint(qu, l)
         tau = d.time == "tf" ? tf : Float64(OCM.time_value(OCM.time_point(qu, d.time), nothing)) - t0
+        j = point_index(tau, N, tf)
+        abs(tau - j * tf / N) <= 1e-8 * tf / N ||
+            @warn "the constraint :$l is at the time $(t0 + tau), which is not on the grid of $N intervals: " *
+                  "it is imposed at $(t0 + j * tf / N)"
         lo, up = OCM.constraint_bounds(qu, l)
         f! = OCM.block_function(OCM.constraint_block(qu, :point), l)
         return PointConstraint(tau, something(_functional(d.f), _PointFunction(f!, length(lo), S, V)), lo, up)
     end
     c, clo, cup = _block(qu, :input, (f!, n) -> _InputFunction(f!, n, t0, U, V))
     h, hlo, hup = _block(qu, :static, (f!, n) -> _StaticFunction(f!, n, V))
-    return quProblem(model; N, tf, g = _cost(qu, S, V), points, c, clo, cup, h, hlo, hup, ulo, uup, vlo, vup,
-                     columns = _initial_columns(OCMQuantum.initial_state(qu)))
+    prob = quProblem(model; N, tf, g = _cost(qu, S, V), points, c, clo, cup, h, hlo, hup, ulo, uup, vlo, vup,
+                     columns = _initial_columns(OCMQuantum.initial_state(qu)), check = false)
+    # the functions are checked at a final time after t0, also when its only bound is t0
+    v = _reference_point(vlo, vup)
+    free && (i = OCM.final_time_index(qu); v[i] > t0 || (v[i] = t0 + 1))
+    check_problem(prob; v0 = v)
+    return prob
 end
 
 """
@@ -139,21 +151,16 @@ outside the domain of the coefficients are skipped.
 """
 function check_drift_flags(terms, coef, ulo, uup, vlo, vup)
     isempty(ulo) && return nothing
-    rng = Xoshiro(0x53)
-    changes, compared = falses(length(terms)), 0
-    for _ in 1:3
-        v = _draw(rng, vlo, vup)
-        values = filter(!isnothing, [_try_coefficients(coef, _draw(rng, ulo, uup), v) for _ in 1:4])
-        compared += max(length(values) - 1, 0)
-        for a in Iterators.drop(values, 1), k in eachindex(terms)
-            b = values[1][k]
-            changes[k] |= abs(a[k] - b) > 1e-14 * max(abs(a[k]), abs(b))
-        end
-    end
-    compared == 0 && return nothing
+    changes = _changing(coef, length(terms), ulo, uup, vlo, vup)
+    changes === nothing && return nothing
     wrong = [h for (h, x) in zip(terms, changes) if OCMQuantum.is_drift(h) && x]
     isempty(wrong) || throw(ArgumentError("terms of the Hamiltonian are declared without `:control` in `uses`, " *
                                           "and their coefficients depend on the control: $(_labels(wrong))"))
+    all(OCMQuantum.is_drift(h) || x for (h, x) in zip(terms, changes)) && return nothing
+    # a component with equal bounds never changes: it is released before a term is reported
+    released(lo, up) = (ifelse.(lo .== up, -Inf, lo), ifelse.(lo .== up, Inf, up))
+    changes = _changing(coef, length(terms), released(ulo, uup)..., released(vlo, vup)...)
+    changes === nothing && return nothing
     slow = [h for (h, x) in zip(terms, changes) if !OCMQuantum.is_drift(h) && !x]
     isempty(slow) || @warn "the coefficients of these terms of the Hamiltonian do not seem to depend on the control: " *
                            "$(_labels(slow)). If so, say it with the keyword `uses` of `hamiltonian_term!` " *
@@ -161,9 +168,20 @@ function check_drift_flags(terms, coef, ulo, uup, vlo, vup)
     return nothing
 end
 
-# uniform inside finite bounds, otherwise at a random distance from the finite bound, or from zero
-_draw(rng, lo, up) = [isfinite(l) && isfinite(r) ? l + rand(rng) * (r - l) : isfinite(l) ? l + abs(randn(rng)) :
-                      isfinite(r) ? r - abs(randn(rng)) : randn(rng) for (l, r) in zip(lo, up)]
+# for each of the K coefficients, whether it changes with the control; `nothing` when no two values can be compared
+function _changing(coef, K, ulo, uup, vlo, vup)
+    rng = Xoshiro(0x53)
+    changes, compared = falses(K), false
+    for _ in 1:3
+        v = _random_point(rng, vlo, vup)
+        values = filter(!isnothing, [_try_coefficients(coef, _random_point(rng, ulo, uup), v) for _ in 1:4])
+        for a in Iterators.drop(values, 1)
+            compared = true
+            changes .|= abs.(a .- values[1]) .> 1e-14 .* max.(abs.(a), abs.(values[1]))
+        end
+    end
+    return compared ? changes : nothing
+end
 
 function _try_coefficients(coef, u, v)
     a = try
@@ -268,7 +286,7 @@ _matrix(q::AbstractVecOrMat) = Matrix{ComplexF64}(reshape(q, size(q, 1), :))
 _functional(f) = nothing
 _functional(F::OCMQuantum.GateInfidelity) = GateInfidelity(_matrix(F.target); phase = F.phase)
 _functional(F::OCMQuantum.TransferInfidelity) = StateTransfer(_matrix(F.target))
-_functional(F::OCMQuantum.Expectation) = Population(Matrix{ComplexF64}(Matrix(F.operator)))
+_functional(F::OCMQuantum.Expectation) = Population(convert(Matrix{ComplexF64}, Matrix(F.operator)))
 
 function _cost(qu, S, V)
     g, maximise = OCM.mayer(qu), OCM.criterion(qu) === :max
