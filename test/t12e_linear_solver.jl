@@ -1,0 +1,28 @@
+# MadNLP's linear solver: LDLSolver when the NLP has bounds only, MUMPS (MadNLP's
+# default) when it has constraints; both solve B0 to convergence.
+using quOC, Test, Random
+using quOC: quProblem, GateInfidelity, PointConstraint, quNLPModel, propagate_exact, solve
+import quOC.Benchmarks as B
+const MadNLP = quOC.MadNLP
+
+@testset "MadNLP linear solver by problem kind" begin
+    model = B.b0()
+    N, tf = 10, 5.0
+    Ustar = 0.4 .* (2 .* rand(Xoshiro(122), model.m, N) .- 1)
+    V = propagate_exact(quProblem(model; N, tf, g = (v, Q) -> 0.0), Ustar, Float64[]).qN
+    box = quProblem(model; N, tf, g = GateInfidelity(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    pts = [PointConstraint(0.5 * tf, (v, Q) -> [real(Q[1, 1])], [-2.0], [2.0])]   # inactive: the same optimum
+    con = quProblem(model; N, tf, g = GateInfidelity(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0], points = pts)
+    nb, nc = quNLPModel(box), quNLPModel(con)
+    @test nb.meta.ncon == 0 && quOC._madnlp_linear_solver(nb) === MadNLP.LDLSolver
+    @test nc.meta.ncon > 0 && quOC._madnlp_linear_solver(nc) === MadNLP.MumpsSolver
+    @test quOC._madnlp_linear_solver(nb, :mumps) === MadNLP.MumpsSolver && quOC._madnlp_linear_solver(nc, :ldl) === MadNLP.LDLSolver
+    @test quOC.solve_options().linear_solver === :auto
+    @test_throws ArgumentError quOC.solve_options(; linear_solver = :cholmod)
+    for p in (box, con)
+        r = solve(p; threaded = false)
+        @test r.converged && r.g <= 1e-8
+    end
+    rm = solve(box; threaded = false, linear_solver = :mumps)                   # MadNLP's default, on request
+    @test rm.converged && rm.g <= 1e-8
+end

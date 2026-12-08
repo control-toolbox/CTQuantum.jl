@@ -1,0 +1,25 @@
+[default]
+locale = "en"
+extend-ignore-re = [
+    "mis-scale",
+    "J\\. Comput\\.",
+]
+
+[default.extend-words]
+strang = "strang"        # the Strang splitting
+nd = "nd"                # a variable
+
+[default.extend-identifiers]
+nwo = "nwo"              # a variable
+DEVICE_ATTRIBUTE_MAX_SHARED_MEMORY_PER_BLOCK_OPTIN = "DEVICE_ATTRIBUTE_MAX_SHARED_MEMORY_PER_BLOCK_OPTIN"
+# wrong on purpose: the tests check that these names are refused
+bund_push = "bund_push"
+foward_kernel = "foward_kernel"
+
+[files]
+extend-exclude = [
+    "*.json",
+    "*.svg",
+    "*.toml",
+    "bench/dataset/*.tsv",
+]

@@ -1,0 +1,29 @@
+# Guide for coding agents
+
+quOC.jl solves quantum optimal control problems by direct shooting on the unitary group. Start with `README.md`; `CLAUDE.md` is a link to this file.
+
+## Layout
+
+- `src/`: the package. `model.jl` and `problem.jl` (the problem), `layers/` (choice of the commuting layers), `gates.jl`, `apply.jl`, `pass.jl` (forward), `backward.jl`, `contract.jl`, `chainrule.jl` (gradient), `kernels/` (KernelAbstractions), `nlp.jl`, `options.jl`, `solve.jl`, `record.jl`, `Benchmarks.jl` (models of the benchmark cases).
+- `ext/quOCCUDAExt/`: the kernels that need CUDA.
+- `test/`: `runtests.jl` (groups `fast` and `slow`, chosen with `QUOC_TEST_GROUP`) and `gpu/`, with its own environment.
+- `bench/`: see `bench/README.md`.
+
+## Conventions
+
+- ħ = 1, coefficients are angular frequencies, and the model is given in the rotating frame.
+- The basis order is that of `kron(A_1, ..., A_p)`: site 1 is the slowest index.
+- Adjoints follow `Λ = ∂J/∂conj(Q)`, so `dJ = 2 Re tr(Λ' dQ)`.
+- `Float64` and `ComplexF64` throughout, but the user function `coef(u, v)` must accept dual numbers.
+- Terms are applied as gates on their sites, never expanded to the full space.
+
+## Rules
+
+- Check a new CPU kernel against the dense reference (`propagate_exact`, `test/oracles.jl`) and a gradient against finite differences, then the GPU kernel against the CPU.
+- Kernels are in KernelAbstractions; CUDA-only code stays in the extension.
+- An option of `solve` is described once, in `OPTION_SPECS` (`src/options.jl`).
+- MadNLP is pinned to 0.11.0 for performance: do not change it without measuring the benchmarks again.
+- The environment `test/gpu` is committed with its `Manifest.toml`: do not update it as a side effect.
+- A change that affects speed is measured with `bench/run.jl` before and after, on the same machine. Runs worth keeping go into the dataset.
+- This repository has the code, its tests, its documentation and the dataset of its own runs. Internal notes, plans and comparisons with other tools do not go here: not in the files, nor in issues, pull requests, branch names or commit messages.
+- Use `--startup-file=no` when running Julia.

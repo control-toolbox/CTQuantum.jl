@@ -1,0 +1,856 @@
+# The entry point `solve`: the NLP model solved by
+# MadNLP or Ipopt, the initial guess, the
+# verification and the `:auto` refinement, the result.
+
+using Random
+import MadNLP
+import NLPModelsIpopt
+
+"""
+    initial_guess(prob; u0 = nothing, v0 = nothing, seed = 1) -> (u, v)
+
+The initial guess. Default controls: for each component, a sum of three
+low-frequency sinusoids (`sin` and `cos` of `2π k t/t_f`, `k = 1, 2, 3`, at the
+midpoints of the intervals) with Gaussian coefficients from `Xoshiro(seed)`,
+scaled to an amplitude of a third of `κ_{u,i}` (`control_scales`) and clipped into
+the bounds. Default `v`: the reference point of the bounds (their midpoint when
+both are finite). A given `u0` (`m × N` or the vector) or `v0` is used as it is.
+"""
+function initial_guess(prob::quProblem; u0 = nothing, v0 = nothing, seed::Integer = 1)
+    m, N = prob.model.m, prob.N
+    if u0 === nothing
+        rng = Xoshiro(seed)
+        κ = control_scales(prob)
+        t = ((1:N) .- 0.5) ./ N                    # midpoints, in units of t_f
+        U = zeros(m, N)
+        for i in 1:m
+            a, b = randn(rng, 3), randn(rng, 3)
+            w = [sum(a[k] * sinpi(2k * tj) + b[k] * cospi(2k * tj) for k in 1:3) for tj in t]
+            U[i, :] .= clamp.((κ[i] / 3) .* w ./ max(maximum(abs, w), eps()), prob.ulo[i], prob.uup[i])
+        end
+    else
+        U = Matrix{Float64}(_control_matrix(u0, m, N))
+    end
+    v = v0 === nothing ? _reference_point(prob.vlo, prob.vup) : collect(Float64, v0)
+    length(v) == prob.model.q || throw(DimensionMismatch("v0 has length $(length(v)), expected q = $(prob.model.q)"))
+    return U, v
+end
+
+# The code that mirrors MadNLP internals: `lbfgs_init_value = :auto` inverts MadNLP 0.11.0's start of the compact
+# L-BFGS, and `_madnlp_z` without the option bound_mult_init_val writes the bound multipliers between initialize!
+# and solve!. Both were written and checked against MadNLP 0.11.0 only. Project.toml pins MadNLP to =0.11.0; this
+# check stops a solve that would run them on another version (a compat bumped without re-checking them) instead of
+# letting it mis-scale silently.
+const _MADNLP_CHECKED = v"0.11.0"
+const _MADNLP_VERSION = pkgversion(MadNLP)          # nothing for a MadNLP without a version (a source tree): unchecked
+function _check_madnlp_internals(what::AbstractString, remedy::AbstractString; loaded::Union{Nothing,VersionNumber} = _MADNLP_VERSION)
+    loaded == _MADNLP_CHECKED && return nothing
+    loaded = something(loaded, "(no version)")
+    throw(ErrorException("quOC: $what mirrors the internals of MadNLP $_MADNLP_CHECKED, and MadNLP $loaded is loaded. " *
+                         "$remedy, or re-check that code against MadNLP $loaded and update _MADNLP_CHECKED."))
+end
+
+# the initial scaling σ of the limited-memory matrix, as MadNLP names it
+_madnlp_init(s::Symbol) = s === :scalar1 ? MadNLP.SCALAR1 : s === :scalar2 ? MadNLP.SCALAR2 :
+                          s === :scalar3 ? MadNLP.SCALAR3 : MadNLP.SCALAR4
+
+# MadNLP's `init_value`. MadNLP 0.11.0 starts its compact L-BFGS at B0 = 2 ρ0 init_value I with ρ0 = |f0|/‖g0‖²
+# (the Gilbert-Lemaréchal scaling of the inverse Hessian, used as the Hessian), on its scaled problem: f0 and
+# g0 times the objective scale min(1, 100/‖g0‖∞). Near g = 1 with a small gradient B0 is huge, every update
+# then fails the curvature test and the solve stalls (madsuite-org/MadNLP.jl#751). `:auto` inverts the same
+# rule at x0, so that B0 = I, as Ipopt's first matrix (B0 ≈ I when MadNLP's push of x0 into the bounds moves
+# it). _backward! caches on x, so MadNLP's first evaluation at x0 costs nothing more; the counters are not
+# touched.
+function _lbfgs_init_value(nlp::quNLPModel, o::SolveOptions, x0::AbstractVector)
+    o.lbfgs_init_value === :auto || return Float64(o.lbfgs_init_value)
+    _check_madnlp_internals("lbfgs_init_value = :auto", "Pass a positive lbfgs_init_value")
+    e = _backward!(nlp, x0)
+    f, g = Float64(e.f), e.g
+    gi = norm(g, Inf)
+    s = gi > 100 ? 100 / gi : 1.0                    # MadNLP's objective scale (nlp_scaling_max_gradient = 100)
+    fs, gg = s * f, s^2 * dot(g, g)
+    ρ0 = gg < sqrt(eps()) ? 1.0 : fs ≈ 0 ? 1 / gg : abs(fs) / gg
+    return 1 / (2ρ0)
+end
+
+# MadNLP's barrier update: built as MadNLP builds its default
+# (mu_min = min(1e-4, tol) / (barrier_tol_factor + 1), barrier_tol_factor = 10), with mu_init
+function _madnlp_barrier(o::SolveOptions)
+    B = o.barrier === :monotone ? MadNLP.MonotoneUpdate : o.barrier === :quality_function ?
+        MadNLP.QualityFunctionUpdate : MadNLP.LOQOUpdate
+    return B{Float64}(; mu_min = min(1e-4, o.tol) / 11, mu_init = o.mu_init)
+end
+# The barrier of a warm-started refinement stage: monotone, from a small barrier parameter, as the continuation
+# of multistart. With dual_initialized MadNLP 0.11.0 skips the only factorisation before its loop, and the
+# quality-function update then solves with a matrix that has no factors yet: every warm start throws at
+# iteration 0 (madsuite-org/MadNLP.jl#764). LOQOUpdate is not affected (MadNLP#764): barrier = :loqo keeps its
+# own update, also from mu_init = 1e-6.
+const _WARM_MU_INIT = 1e-6
+_madnlp_warm_barrier(o::SolveOptions) =
+    (o.barrier === :loqo ? MadNLP.LOQOUpdate : MadNLP.MonotoneUpdate){Float64}(; mu_min = min(1e-4, o.tol) / 11, mu_init = _WARM_MU_INIT)
+
+# The stall stop (stall_window, and the first solve of the retry): false (stop) once the objective has not
+# fallen below half its value `window` iterations earlier and is above 1e-6
+struct _StallStop <: MadNLP.AbstractUserCallback
+    window::Int
+    hist::Vector{Float64}
+    stalled::Base.RefValue{Bool}
+end
+_StallStop(w) = _StallStop(w, Float64[], Ref(false))
+function (cb::_StallStop)(solver, ::MadNLP.AbstractUserCallbackStatus)
+    push!(cb.hist, MadNLP.get_obj_val(solver))
+    k = length(cb.hist)
+    if k > cb.window && cb.hist[k] > 1e-6 && cb.hist[k] > 0.5 * cb.hist[k - cb.window]
+        cb.stalled[] = true
+        return false
+    end
+    return true
+end
+
+# The user callback of the option `callback`: `f(info)` once per solver iteration with info = (; iteration, objective,
+# inf_pr, inf_du, mu, time), `time` in seconds since the start of `solve`; `true` stops. The same object serves Ipopt
+# (NLPModelsIpopt 0.11.4 calls `(nlp, solver, stats)`, 0.11.3 the Ipopt-style 11 arguments) and, wrapped in
+# _MadNLPCallback, MadNLP. It also holds the stop of the option `g_target`: at the first iterate with g ≤ target and the
+# constraints met to `tol`, outside the restoration phases (where the solvers minimise something else).
+struct _UserCallback{F}
+    f::F                                # nothing: no user callback
+    t0::Float64
+    target::Float64                     # -Inf: no target
+    tol::Float64
+    stopped::Base.RefValue{Bool}        # by the user
+    reached::Base.RefValue{Bool}        # by the target
+end
+_UserCallback(o::SolveOptions, t0) =
+    _UserCallback(o.callback, Float64(t0), _target(o), o.tol, Ref(false), Ref(false))
+_target(o::SolveOptions) = o.g_target === nothing ? -Inf : Float64(o.g_target)
+function _user_stop!(u::_UserCallback, regular::Bool, iteration, objective, inf_pr, inf_du, mu)
+    if u.f !== nothing
+        info = (; iteration = Int(iteration), objective = Float64(objective), inf_pr = Float64(inf_pr),
+                inf_du = Float64(inf_du), mu = Float64(mu), time = time() - u.t0)
+        u.f(info) === true && return u.stopped[] = true
+    end
+    regular && objective <= u.target && inf_pr <= u.tol && return u.reached[] = true
+    return false
+end
+(u::_UserCallback)(nlp, solver, stats) =
+    !_user_stop!(u, solver.alg_mod == 0, stats.iter, stats.objective, stats.primal_feas, stats.dual_feas, solver.mu)
+(u::_UserCallback)(alg_mod, iter_count, obj_value, inf_pr, inf_du, mu, d_norm, regularization_size, alpha_du, alpha_pr,
+                   ls_trials) = !_user_stop!(u, alg_mod == 0, iter_count, obj_value, inf_pr, inf_du, mu)
+
+# MadNLP's intermediate callback: the stall stop (stall_window) and the user callback (with the target),
+# either may be nothing
+struct _MadNLPCallback{S,U} <: MadNLP.AbstractUserCallback
+    stall::S
+    user::U
+end
+function (cb::_MadNLPCallback)(solver, mode::MadNLP.AbstractUserCallbackStatus)
+    cb.user !== nothing &&
+        _user_stop!(cb.user, mode isa MadNLP.UserCallbackRegular, MadNLP.get_cnt(solver).k,
+                    MadNLP.unpack_obj(MadNLP.get_cb(solver), MadNLP.get_obj_val(solver)),
+                    MadNLP.get_inf_pr(solver), MadNLP.get_inf_du(solver), MadNLP.get_mu(solver)) && return false
+    return cb.stall === nothing || cb.stall(solver, mode)
+end
+
+# the wall-clock time a solver run may take (option max_time): `max_wall_time` for MadNLP and Ipopt
+_wall_kw(clock) = (r = clock.deadline - time(); isfinite(r) ? (; max_wall_time = max(r, 1e-3)) : (;))
+_stopped(status) = status === :user_stop || status === :max_time
+# the solver did what was asked: it met `tol`, or reached `g_target`
+_solved(status) = status === :converged || status === :target
+
+# With g_target, a start that already meets it (the controls of a probe or of the previous stage, or a u0) is kept as
+# it is: a solver would first push it inside the bounds, away from the target. The bounds hold within the relaxation
+# of the solvers (1e-8, relative above 1). One gradient is evaluated all the same, as at the start of a solver, so that
+# the kernels and init_value of the resolved options are those of the solve. Returns the result of a run of 0 iterations,
+# with the multipliers of the previous stage if there is one (else zeros), or nothing.
+function _start_at_target(nlp::quNLPModel, o::SolveOptions, warm)
+    o.g_target === nothing && return nothing
+    x, meta = copy(nlp.meta.x0), nlp.meta
+    all(i -> meta.lvar[i] - 2e-8 * max(1, abs(meta.lvar[i])) <= x[i] <= meta.uvar[i] + 2e-8 * max(1, abs(meta.uvar[i])),
+        eachindex(x)) || return nothing
+    e = _forward!(nlp, x)
+    primal = maximum(i -> max(meta.lcon[i] - e.c[i], e.c[i] - meta.ucon[i], 0.0), 1:meta.ncon; init = 0.0)
+    e.f <= _target(o) && primal <= o.tol || return nothing
+    primal, f = Float64(primal), Float64(e.f)
+    _backward!(nlp, x)
+    init_value = o.solver === :madnlp ? _lbfgs_init_value(nlp, o, x) : nothing
+    y, zL, zU = warm === nothing ? (zeros(meta.ncon), zeros(length(x)), zeros(length(x))) : (warm.y, warm.zL, warm.zU)
+    return (status = :target, raw = :start_at_target, x, y = copy(y), zL = copy(zL), zU = copy(zU), iter = 0,
+            dual = warm === nothing ? NaN : get(warm, :dual, NaN), primal, f, init_value)
+end
+
+# MadNLP with the bound multipliers started at z. z = 1 is MadNLP's own start. A MadNLP with the option
+# bound_mult_init_val (madsuite-org/MadNLP.jl#759) gets it; otherwise the solver is built and initialised, zl = zu
+# = z are written, and solve! goes on through reinitialize!, which keeps zl, zu and resets x to the model's x0:
+# x0 is set for that call to the point initialize! pushed inside the bounds, so the iterates are those of the
+# option on problems with bounds only (with constraints, y is estimated with z = 1).
+function _madnlp_z(nlp, z; kwargs...)
+    z == 1 && return MadNLP.madnlp(nlp; kwargs...)
+    hasfield(MadNLP.MadNLPOptions, :bound_mult_init_val) && return MadNLP.madnlp(nlp; kwargs..., bound_mult_init_val = z)
+    _check_madnlp_internals("bound_mult_init = $z with MadNLP (no option bound_mult_init_val)", "Use bound_mult_init = 1 or solver = :ipopt")
+    solver = MadNLP.MadNLPSolver(nlp; kwargs...)
+    st = MadNLP.initialize!(solver)
+    T = eltype(MadNLP.get_zl_r(solver))
+    fill!(MadNLP.get_zl_r(solver), T(z)); fill!(MadNLP.get_zu_r(solver), T(z))
+    MadNLP.set_status!(solver, st)
+    x0 = copy(nlp.meta.x0)
+    nlp.meta.x0 .= MadNLP.variable(MadNLP.get_x(solver))
+    try
+        return Base.invokelatest(MadNLP.solve!, solver)
+    finally
+        nlp.meta.x0 .= x0
+    end
+end
+
+# The rank of an attempt, lowest first, for the retry and among the probes of multistart: a converged
+# attempt (or one at g_target) first, then a feasible one (primal infeasibility at most tol) by the lower objective, then an
+# infeasible one by the lower primal infeasibility (among infeasible attempts the objective says nothing: a
+# minimum time is lowest where the constraint is most violated); a NaN counts as Inf. r: anything with fields
+# status, primal and f.
+_nan_inf(x) = isnan(x) ? Inf : x
+_attempt_rank(r, tol) = _solved(r.status) ? (0, _nan_inf(r.f)) :
+    r.primal <= tol ? (1, _nan_inf(r.f)) : (2, _nan_inf(r.primal))
+
+# one solve of the NLP by the solver of the options, from (x0, y0, zL0, zU0); without `clock`
+# (benches, tests), the clock starts now with the max_time of `o`
+_new_clock(o::SolveOptions) = (t = time(); (t0 = t, deadline = t + o.max_time))
+_run_solver(nlp::quNLPModel, o::SolveOptions, warm) = _run_solver(nlp, o, warm, _new_clock(o))
+function _run_solver(nlp::quNLPModel, o::SolveOptions, warm, clock)
+    r0 = _start_at_target(nlp, o, warm)
+    r0 === nothing || return r0
+    o.solver === :madnlp && o.stall_window > 0 &&
+        return _run_once(nlp, o, warm, clock; z = o.bound_mult_init, callback = _StallStop(o.stall_window))
+    return _run_once(nlp, o, warm, clock; z = o.bound_mult_init)
+end
+# MadNLP's linear solver: with bounds only (no constraint) the sparse part of the compact L-BFGS KKT matrix is
+# diagonal, and MadNLP solves the 2 lbfgs_history columns of its low-rank update one call at a time; LDLSolver
+# (pure Julia) costs 14 to 18 times less than MUMPS per iteration there. MUMPS, MadNLP's default, is kept whenever
+# there are constraints.
+#
+# The keys MadNLP 0.11 reads (`MadNLP.load_options`): its primary options, the fields of
+# `MadNLPOptions`, of the options of the linear solver and of the iterative refinement. MadNLP ignores any other
+# key, and names it only in its log above print_level 0, so a misspelled key would leave an agent comparing runs
+# that did not differ: quOC rejects it. `LS === nothing`: the linear solver is not known yet (`solve_options`), the
+# keys of both linear solvers that quOC uses are accepted; the precise check runs when the solver is called.
+const _MADNLP_PRIMARY_KEYS = (:tol, :linear_solver, :callback, :kkt_system)
+function _madnlp_known_keys(LS = nothing, iterator = nothing)
+    ks = Set{Symbol}(_MADNLP_PRIMARY_KEYS)
+    # the refinement options are those of the iterator MadNLP builds (`default_options(iterator, tol)`), Richardson
+    # unless `madnlp_options` sets `iterator`
+    it = iterator === nothing ? MadNLP.RichardsonOptions : typeof(MadNLP.default_options(iterator, 1e-8))
+    union!(ks, fieldnames(MadNLP.MadNLPOptions), fieldnames(it))
+    for L in (LS === nothing ? (MadNLP.LDLSolver, MadNLP.MumpsSolver) : (LS,))
+        union!(ks, fieldnames(typeof(MadNLP.default_options(L))))
+    end
+    return ks
+end
+function _check_madnlp_keys(d::AbstractDict, LS = nothing)
+    it = get(d, :iterator, nothing)
+    known = _madnlp_known_keys(LS, it)
+    bad = sort!([k for k in keys(d) if !(k in known)])
+    isempty(bad) && return d
+    k = first(bad)
+    if LS !== nothing && k in _madnlp_known_keys(nothing, it)
+        throw(ArgumentError("madnlp_options: `$k` is an option of the other linear solver, not of $(nameof(LS)) " *
+                            "(set linear_solver accordingly)"))
+    end
+    near = sort!([string(c) for c in known if _near_key(string(k), string(c))])
+    throw(ArgumentError("madnlp_options: `$k` is not an option of MadNLP $(pkgversion(MadNLP))" *
+                        (isempty(near) ? "" : "; did you mean $(join(near, ", "))?") *
+                        (length(bad) > 1 ? " (also unknown: $(join(bad[2:end], ", ")))" : "")))
+end
+# a close name: at most two edits apart (Levenshtein), or one name a prefix of the other of at least 4 characters
+function _near_key(a::String, b::String)
+    (length(a) >= 4 && startswith(b, a)) && return true
+    (length(b) >= 4 && startswith(a, b)) && return true
+    x, y = collect(a), collect(b)
+    abs(length(x) - length(y)) > 2 && return false
+    prev = collect(0:length(y))
+    for i in eachindex(x)
+        cur = similar(prev); cur[1] = i
+        for j in eachindex(y)
+            cur[j+1] = min(prev[j+1] + 1, cur[j] + 1, prev[j] + (x[i] == y[j] ? 0 : 1))
+        end
+        prev = cur
+    end
+    return prev[end] <= 2
+end
+# Ipopt (NLPModelsIpopt) takes an `Integer`, a `Float64` (`AddIpoptNumOption`) or a `String`; it warns and drops any
+# other value (a Symbol, a SubString), so quOC converts the other strings and reals and rejects the rest. An unknown
+# key is already an error of Ipopt when the solver starts.
+function _check_ipopt_values(d::AbstractDict)
+    out = Dict{Symbol,Any}()
+    for (k, v) in d
+        out[k] = v isa Integer ? v : v isa Real ? Float64(v) : v isa AbstractString ? String(v) :
+            throw(ArgumentError("ipopt_options: `$k` = $(repr(v)) must be an integer, a real or a string " *
+                                "(Ipopt would ignore it" * (v isa Symbol ? "; write \"$v\")" : ")")))
+    end
+    return out
+end
+
+_madnlp_linear_solver(nlp, choice = :auto) = choice === :ldl ? MadNLP.LDLSolver : choice === :mumps ? MadNLP.MumpsSolver :
+                                              nlp.meta.ncon == 0 ? MadNLP.LDLSolver : MadNLP.MumpsSolver
+function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = nothing)
+    user = o.callback === nothing && o.g_target === nothing ? nothing : _UserCallback(o, clock.t0)
+    if o.solver === :madnlp
+        cbkw = callback === nothing && user === nothing ? (;) : (; intermediate_callback = _MadNLPCallback(callback, user))
+        iv = _lbfgs_init_value(nlp, o, nlp.meta.x0)
+        LS = _madnlp_linear_solver(nlp, o.linear_solver)
+        pt = _check_madnlp_keys(_passthrough(o.madnlp_options, :madnlp_options, MADNLP_SET_BY_QUOC), LS)
+        st = _madnlp_z(nlp, z; pt..., _wall_kw(clock)...,
+                           cbkw..., hessian_approximation = MadNLP.CompactLBFGS, kkt_system = MadNLP.SparseKKTSystem,
+                           linear_solver = LS,
+                           tol = o.tol, acceptable_tol = o.tol, acceptable_iter = typemax(Int) ÷ 2,
+                           max_iter = o.max_iter,
+                           quasi_newton_options = MadNLP.QuasiNewtonOptions(; max_history = o.lbfgs_history,
+                                                                            init_strategy = _madnlp_init(o.lbfgs_init),
+                                                                            init_value = iv),
+                           barrier = warm === nothing ? _madnlp_barrier(o) : _madnlp_warm_barrier(o),
+                           dual_initialized = warm !== nothing,
+                           print_level = o.print_level == 0 ? MadNLP.ERROR : MadNLP.INFO)
+        status = st.status == MadNLP.SOLVE_SUCCEEDED ? :converged :
+                 st.status == MadNLP.SOLVED_TO_ACCEPTABLE_LEVEL ? :acceptable :
+                 st.status == MadNLP.MAXIMUM_ITERATIONS_EXCEEDED ? :max_iter :
+                 st.status == MadNLP.MAXIMUM_WALLTIME_EXCEEDED ? :max_time : Symbol(lowercase(string(st.status)))
+        callback !== nothing && callback.stalled[] && (status = :stalled)        # the stall stop
+        user !== nothing && user.stopped[] && (status = :user_stop)             # the user callback
+        user !== nothing && user.reached[] && (status = :target)                # g_target
+        return (status = status, raw = st.status, x = copy(st.solution), y = copy(st.multipliers),
+                zL = copy(st.multipliers_L), zU = copy(st.multipliers_U), iter = st.iter,
+                dual = Float64(st.dual_feas), primal = Float64(st.primal_feas), f = Float64(st.objective), init_value = iv)
+    end
+    kw = warm === nothing ? (;) : (; x0 = warm.x, y0 = warm.y, zL0 = warm.zL, zU0 = warm.zU)
+    ckw = user === nothing ? (;) : (; callback = user)
+    st = NLPModelsIpopt.ipopt(nlp; _check_ipopt_values(_passthrough(o.ipopt_options, :ipopt_options, IPOPT_SET_BY_QUOC))..., _wall_kw(clock)..., ckw...,
+                              hessian_approximation = "limited-memory", limited_memory_max_history = o.lbfgs_history,
+                              limited_memory_initialization = string(o.lbfgs_init),
+                              tol = o.tol, acceptable_tol = o.tol, acceptable_iter = 1_000_000, max_iter = o.max_iter,
+                              mu_init = o.mu_init, bound_mult_init_val = z,
+                              print_level = o.print_level == 0 ? 0 : 5, kw...)
+    status = st.status === :first_order ? :converged : st.status === :user ? :user_stop : st.status
+    user !== nothing && user.stopped[] && (status = :user_stop)
+    user !== nothing && user.reached[] && (status = :target)
+    raw = get(st.solver_specific, :internal_msg, st.status)      # Ipopt's own message, e.g. :Restoration_Failed
+    return (status = status, raw = raw, x = copy(st.solution), y = copy(st.multipliers),
+            zL = copy(st.multipliers_L), zU = copy(st.multipliers_U), iter = st.iter,
+            dual = Float64(st.dual_feas), primal = Float64(st.primal_feas), f = Float64(st.objective), init_value = nothing)
+end
+
+# a usable GPU: set by the CUDA extension to CUDA.functional
+const _GPU_AVAILABLE = Ref{Function}(() -> false)
+
+"""
+    gpu_available() -> Bool
+
+True when a GPU can run the passes: the CUDA extension is loaded (`using CUDA`) and `CUDA.functional()` holds.
+"""
+gpu_available() = _GPU_AVAILABLE[]()::Bool
+
+# the thread count advised for the CPU: Julia's threads are set when Julia starts
+_advised_threads(n) = n < 96 ? 8 : min(Sys.CPU_THREADS, 32)
+
+
+# the checks of the device and the thread advice, shared by solve and autotune
+function _check_device(prob::quProblem, o::SolveOptions)
+    o.device === :gpu && !gpu_available() &&
+        throw(ArgumentError("device = :gpu needs a usable GPU: load CUDA (`using CUDA`) on a machine where CUDA.functional() " *
+                            "holds, or use device = :cpu"))
+    if o.device === :cpu
+        n, t = dimension(prob.model), _advised_threads(dimension(prob.model))
+        Threads.nthreads() < t && n >= 96 &&
+            @warn "solve on the CPU with $(Threads.nthreads()) Julia thread(s); $t are advised at n = $n " *
+                  "(start Julia with -t $t)" maxlog = 1
+    end
+    return nothing
+end
+
+"""
+    solve(prob; solver = :madnlp, options...) -> SolveResult
+
+Solves the problem `prob`: the NLP model (`quNLPModel`) with
+MadNLP (`CompactLBFGS`, `SparseKKTSystem`; `LDLSolver` with bounds only, MUMPS with constraints, option
+`linear_solver`) or Ipopt (limited memory) at `tol`,
+with tuned limited-memory settings (initial
+scaling `lbfgs_init = :scalar2`, history `lbfgs_history = 100`), from the initial guess, then the verification (exact propagation up to `dense_max_verify`, the
+refinement check `s` against `2s` above it). With
+`substeps = :auto` (the default): solve with `s = 1`, verify, and while the
+discrepancy `Δ > refine_tol` and fewer than `max_doublings` doublings, double `s`
+and solve again warm-started from the previous primal and dual solution (if that
+solve does not converge, once more from the previous primal values only). With
+MadNLP a warm-started stage uses the monotone barrier from `mu_init = 1e-6`
+(under `barrier = :loqo`, LOQO's own update from the same `mu_init`). An
+unconverged stage is not refined; a refinement stage that throws or does not
+converge returns the previous stage, with `refined = false`. The
+options and their defaults are those of `SolveOptions`. Returns a
+`SolveResult`; its `status` is `:converged` only when the solver met
+`tol`. With `g_target` the solve stops as soon as `g` is at
+the target instead, refines and verifies that result, and `converged` says whether the target is reached (status
+`:target`, or `:target_missed`). `max_time` bounds the wall time of the
+whole solve (status `:max_time`), `callback` is called once per solver iteration (`true` stops it,
+status `:user_stop`), and `SolveResult.options` holds the options as resolved, every `:auto` replaced
+by what was chosen, with the rule behind each choice; `autotune(prob; device, options...)` gives
+the same without solving and `option_table()` lists every option.
+"""
+function solve(prob::quProblem; _clock = nothing, _notes = nothing, kwargs...)
+    # `_clock` (internal): the start and the deadline of the outermost solve (option max_time), passed to the
+    # inner solves of the retry and of multistart. `_notes` (internal): the warnings about the result, which an inner
+    # solve leaves to the outermost one, so that only those about the result returned are shown
+    o = solve_options(; kwargs...)
+    _check_device(prob, o)
+    clock = _clock === nothing ? _new_clock(o) : _clock
+    notes = _notes === nothing ? String[] : _notes
+    r = _solve(prob, o, clock, notes; kwargs..., record = false)
+    _notes === nothing && foreach(n -> (@warn n), notes)
+    o.record === false && return r
+    U0, v0 = initial_guess(prob; u0 = o.u0, v0 = o.v0, seed = o.seed)
+    write_record(_record_dir(o.record), prob, o, r; start = (; u0 = U0, v0 = v0))
+    return r
+end
+
+# the options with some fields replaced
+_set(o::SolveOptions; kw...) = SolveOptions(; (k => (haskey(kw, k) ? kw[k] : getfield(o, k)) for k in fieldnames(SolveOptions))...)
+
+# the result with some fields replaced; its resolved options with some values and rules replaced
+_with(r::SolveResult; kw...) = SolveResult((haskey(kw, f) ? kw[f] : getfield(r, f) for f in fieldnames(SolveResult))...)
+_with_options(r::SolveResult, vals::NamedTuple, rules::NamedTuple = NamedTuple()) =
+    _with(r; options = _merge_options(r.options, vals, rules))
+_merge_options(ro::ResolvedOptions, vals::NamedTuple, rules::NamedTuple = NamedTuple()) =
+    ResolvedOptions(merge(NamedTuple(ro), vals, (; rules = merge(ro.rules, rules))))
+
+# the model of one stage of the :auto loop (and of autotune)
+_stage_model(prob, o::SolveOptions, U, v, s, y0, knobs) =
+    quNLPModel(prob; substeps = s, vscale = o.vscale, x0 = vcat(vec(U), v), y0,
+                functional_backend = o.functional_backend, composition = o.composition,
+                layout = o.layout, class_order = o.class_order, grouping = o.grouping,
+                dense_max = o.dense_max, dense_max_verify = o.dense_max_verify,
+                layout_intervals = o.layout_intervals, checks = o.checks, threaded = o.threaded,
+                v_measure = v, device = o.device, backward_kernel = o.backward_kernel, gpu_knobs = knobs)
+
+function _solve(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
+    o.retry === :multistart && return _solve_retry(prob, o, clock, notes; kwargs...)
+    o.multistart > 1 && return _solve_multistart(prob, o, clock, notes; kwargs...)
+    o.columns === nothing || (prob = _with_columns(prob, o.columns))
+    explicit = keys(kwargs)
+    knobs = _gpu_knobs(o, explicit)
+    m, N, q = prob.model.m, prob.N, prob.model.q
+    U, v = initial_guess(prob; u0 = o.u0, v0 = o.v0, seed = o.seed)
+    s = o.substeps === :auto ? 1 : Int(o.substeps)
+    warm = nothing
+    history = NamedTuple[]
+    timings = Dict(:preprocessing => 0.0, :forward => 0.0, :backward => 0.0, :solver => 0.0, :verification => 0.0)
+    passes = Dict(:forward => 0, :backward => 0)
+    total = 0
+    local nlp, st, rep
+    doublings = 0
+    drift = 0.0
+    prev = nothing                          # the last converged stage (or at g_target), returned when a refinement stage fails
+    stagefailed = false
+    stopped = :none                         # :user_stop or :max_time once the solve is stopped
+    ranwarm = false                         # whether the solve of the stage returned was warm-started
+    while true
+        # a refinement stage that throws, in its model or its solve, fails: the previous stage is returned
+        # (below); an exception in the first stage propagates, and so does an interrupt or an out-of-memory error
+        # in any stage
+        failed = false
+        stagefail(e) = (warm === nothing || e isa InterruptException || e isa OutOfMemoryError) ? rethrow(e) :
+                       (push!(notes, "substeps = :auto: the refinement stage s = $s failed ($(first(sprint(showerror, e), 200))); " *
+                              "the stage s = $(prev.s) is returned, not refined"); failed = true; nothing)
+        tp = @elapsed nlp_s = try
+            _stage_model(prob, o, U, v, s, warm === nothing ? nothing : warm.y, knobs)
+        catch e
+            stagefail(e)
+        end
+        timings[:preprocessing] += tp
+        retried = false
+        it = 0                              # the iterations of this stage, its retry included
+        if !failed
+            nlp = nlp_s
+            ts = @elapsed st = try
+                _run_solver(nlp, o, warm, clock)
+            catch e
+                # a warm-started solve that throws is retried from the primal values, below
+                warm === nothing || e isa InterruptException || e isa OutOfMemoryError ? rethrow() : nothing
+            end
+            st === nothing || (it += st.iter)
+            st !== nothing && _stopped(st.status) && (stopped = st.status)
+            if warm !== nothing && (st === nothing || !_solved(st.status)) && stopped === :none &&
+               time() < clock.deadline
+                # a warm-started refinement that throws or does not converge (seen once with Ipopt,
+                # Error_In_Step_Computation near the optimum, depending on rounding): once more from
+                # the primal values of the previous solution only
+                ts += @elapsed st = try
+                    _run_solver(nlp, o, nothing, clock)
+                catch e
+                    stagefail(e)
+                end
+                st === nothing || (it += st.iter)
+                st !== nothing && _stopped(st.status) && (stopped = st.status)
+                retried = true
+            end
+            timings[:solver] += ts
+            timings[:forward] += nlp.timers[:forward]
+            timings[:backward] += nlp.timers[:backward]
+            passes[:forward] += nlp.passes[:forward]
+            passes[:backward] += nlp.passes[:backward]
+        end
+        total += it
+        if warm !== nothing && (failed || st === nothing || !_solved(st.status))
+            # a refinement stage that fails or does not converge, also from the primal values:
+            # the previous stage, converged with Δ > refine_tol, is returned, so `refined` is false.
+            # The timings, passes and total iterations count the failed stage; `counters` are those of the stage returned.
+            failed || st === nothing ||
+                push!(notes, "substeps = :auto: the refinement stage s = $s ended $(st.status); the stage " *
+                             "s = $(prev.s) is returned, not refined")
+            push!(history, (substeps = s, status = failed || st === nothing ? :failed : st.status, iterations = it,
+                            Δ = NaN, retried = retried))
+            (; nlp, st, rep, s, U, v, ranwarm) = prev
+            doublings -= 1
+            stagefailed = true
+            break
+        end
+        ranwarm = warm !== nothing && !retried
+        drift = max(drift, nlp.drift_max[])
+        U = reshape(st.x[1:m*N] .* repeat(nlp.κu, N), m, N)
+        v = st.x[m*N+1:end] .* nlp.κv
+        rep = o.verify ? verification(nlp.P, U, v; dense_max_verify = o.dense_max_verify) : nothing
+        rep === nothing || (timings[:verification] += rep.time)
+        nlp.tables_valid[] = false          # verification ran on the propagator of the model
+        push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = rep === nothing ? NaN : rep.Δ,
+                        retried = retried))
+        # no refinement after an unconverged stage: its duals are no start, and Δ of an
+        # unconverged solve says little. With g_target, also while the model is at the target and the reference is not
+        if o.substeps === :auto && o.verify && _solved(st.status) && doublings < o.max_doublings &&
+           (rep.Δ > o.refine_tol || rep.g_model <= _target(o) < rep.g_exact)
+            if time() < clock.deadline
+                prev = (; nlp, st, rep, s, U, v, ranwarm)
+                s *= 2
+                doublings += 1
+                warm = (x = st.x, y = st.y, zL = st.zL, zU = st.zU, dual = st.dual)
+                continue
+            end
+            # max_time spent: no new stage
+            stopped = :max_time
+            push!(notes, "substeps = :auto: max_time = $(o.max_time) s spent; the refinement stage s = $(2s) is not " *
+                         "started (the result is not refined)")
+        end
+        break
+    end
+    # the model values at the solution, from the cache of the last model
+    x = st.x
+    e = _forward!(nlp, x)
+    nc = nlp.nc
+    c = reshape(e.c[1:nc*N], nc, N)
+    d = [collect(Float64, e.c[nc*N+first(r)-1:nc*N+last(r)-1]) for r in nlp.OD.rows[2:end]]
+    h = e.c[nc*N+nlp.nd+1:end]
+    active = count(i -> abs(e.c[i] - nlp.meta.ucon[i]) <= 1e-6 || abs(e.c[i] - nlp.meta.lcon[i]) <= 1e-6, 1:nc*N)
+    refined = rep === nothing ? nothing : rep.Δ <= o.refine_tol
+    if refined === false && !stagefailed && stopped === :none      # a failed or stopped stage has said so
+        # only the :auto loop promises Δ ≤ refine_tol; with a fixed s the solve stands, Δ is reported
+        push!(notes, o.substeps === :auto ?
+            "substeps = :auto: Δ = $(rep.Δ) above refine_tol = $(o.refine_tol) after $(doublings) doublings (s = $s); " *
+            "the result is not refined (raise max_doublings, or refine_tol)" :
+            "substeps = $s (fixed): Δ = $(rep.Δ) above refine_tol = $(o.refine_tol) (reported in `refined`" *
+            (o.g_target === nothing ? "; `converged` follows the solver)" : ")"))
+    elseif refined === false && !stagefailed && stopped === :user_stop
+        push!(notes, _user_stop_note(rep, o))
+    end
+    an = nlp.P.analysis
+    cand = an.candidates[an.selected]
+    layout = cand.family.kind === :dense ? "dense (L = 1)" : "L = $(cand.L), $(cand.family.kind), candidate $(an.selected)"
+    status = stopped === :none ? st.status : stopped
+    if o.g_target !== nothing && _solved(status)
+        # at the target by the reference (by the model without verification), whatever ended the solver
+        gref = rep === nothing ? e.f : rep.g_exact
+        status = gref <= _target(o) ? :target : :target_missed
+        status === :target_missed &&
+            push!(notes, "g_target = $(o.g_target) is missed: g = $gref" * (e.f <= _target(o) ?
+                  " by the verification, $(e.f) for the model with s = $s substeps (raise substeps, or max_doublings)" :
+                  ", where the solver converged (a local minimum: try another seed, multistart, or a longer duration)"))
+    end
+    ro = _resolved_options(prob, o, nlp, explicit; s, warm = ranwarm, init_value = get(st, :init_value, nothing))
+    return SolveResult(Matrix(U), collect(v), e.f, Matrix(c), d, collect(h), rep, s, history, status,
+                       _solved(status) && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
+                       st.dual, st.primal,
+                       (y = st.y, zL = st.zL, zU = st.zU), active, timings, deepcopy(nlp.counters), passes,
+                       refined, drift, an, layout, ro)
+end
+
+# the problem with other columns (option `columns`)
+function _with_columns(prob::quProblem, columns)
+    return quProblem(prob.model; N = prob.N, tf = prob.tf, g = prob.g, points = prob.points,
+                    c = prob.c, clo = prob.c === nothing ? nothing : prob.clo, cup = prob.c === nothing ? nothing : prob.cup,
+                    h = prob.h, hlo = prob.h === nothing ? nothing : prob.hlo, hup = prob.h === nothing ? nothing : prob.hup,
+                    ulo = prob.ulo, uup = prob.uup, vlo = prob.vlo, vup = prob.vup, columns)
+end
+
+_user_stop_note(rep, o::SolveOptions) =
+    "stopped by the callback: Δ = $(rep.Δ) above refine_tol = $(o.refine_tol), and the result is not refined (the option " *
+    "g_target stops at a value of g and refines)"
+
+# The iterations, times and passes of `first` added to `r`, `hist` before r's history: the combined result
+function _combined(r::SolveResult, first::AbstractVector{SolveResult}, hist::AbstractVector)
+    for p in first, k in keys(p.timings)
+        r.timings[k] = get(r.timings, k, 0.0) + p.timings[k]
+    end
+    for p in first, k in keys(p.passes)
+        r.passes[k] = get(r.passes, k, 0) + p.passes[k]
+    end
+    return _with(r; history = vcat(hist, r.history),
+                 total_iterations = r.total_iterations + sum((p.total_iterations for p in first); init = 0))
+end
+
+# a solve stopped by the user or by max_time: the result kept says so, and is not converged (the
+# rule of _solve, where a converged stage whose refinement is not started is :max_time too)
+_mark_stopped(r::SolveResult, stop::Symbol) = stop === :none ? r : _with(r; status = stop, converged = false)
+_stop_of(rs...) = (i = findfirst(r -> _stopped(r.status), rs); i === nothing ? :none : rs[i].status)
+
+# retry = :multistart: for a retryable problem (a built-in infidelity, no constraint; any other problem is solved as
+# with retry = :none), the solve as asked; if it ends unconverged with g > retry_tol (with g_target: if it misses the
+# target, converged or not), a multistart solve from the
+# seeded starts, and the better of the two by _attempt_rank. The result is the one kept, with the iterations, times
+# and passes of both, and a history entry (retry, kept) before the entries of both. Variables v (a time-scaled
+# model, for instance) are allowed: the cost is still an infidelity that goes to zero
+_retryable(prob::quProblem) = (prob.g isa GateInfidelity || prob.g isa StateTransfer) && isempty(prob.points) &&
+    prob.c === nothing && prob.h === nothing
+
+# whether the retry applies to the solve of `prob` under `o`, and the rule (SolveResult.options, autotune)
+function _retry_rule(prob::quProblem, o::SolveOptions, explicit)
+    o.retry === :none && return :none, "given"
+    o.max_iter < o.retry_after && return :none, "off: max_iter < retry_after (a deliberate cap)"
+    o.multistart > 1 && return :none, "off: multistart > 1 is given"
+    _retryable(prob) || return :none, "off: the cost is not a built-in infidelity without constraints"
+    return :multistart, _src(:retry, explicit, "a multistart from the seeded starts if the solve " *
+                             (o.g_target === nothing ? "ends unconverged with g > retry_tol" : "misses g_target"))
+end
+
+# the stall window of the first solve of the retry (MadNLP), so that the retry starts early: retry_after, unless
+# stall_window > 0; the option and its rule, empty when nothing is changed. By the value, not by whether it was given:
+# the options of a run record, which hold the default 0, replay the same solve
+function _retry_stall(o::SolveOptions)
+    (o.solver !== :madnlp || o.stall_window > 0) && return (;), (;)
+    return (; stall_window = o.retry_after), (; stall_window = "the first solve of the retry stops on a stall over retry_after")
+end
+
+function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
+    retry, rule = _retry_rule(prob, o, keys(kwargs))
+    # a max_iter below retry_after is a deliberate cap (warm-up and probe calls, short tests): no retry
+    # and a multistart asked by the user is not repeated; the retry, its stall stop and its threshold retry_tol assume
+    # an infidelity that goes to zero: only a built-in gate or state-transfer infidelity with no point, c or h
+    # constraint is retried. A minimum time or a population is solved as asked.
+    retry === :none &&
+        return _with_options(solve(prob; kwargs..., _clock = clock, _notes = notes, retry = :none), (; retry), (; retry = rule))
+    stall, srule = _retry_stall(o)
+    n1, n2 = String[], String[]                        # the warnings of each solve: those of the one kept are shown
+    r1 = _with_options(solve(prob; kwargs..., _clock = clock, _notes = n1, retry = :none, stall...), (; retry), (; retry = rule, srule...))
+    done = r1.converged || r1.g <= something(o.g_target, o.retry_tol) || _stopped(r1.status)
+    if done || time() >= clock.deadline                                      # no time left for the retry
+        append!(notes, n1)
+        return done ? r1 : _mark_stopped(r1, :max_time)
+    end
+    r2 = solve(prob; kwargs..., _clock = clock, _notes = n2, retry = :none, u0 = nothing, v0 = nothing, multistart = o.retry_multistart)
+    rank(r) = _attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol)
+    kept = rank(r2) < rank(r1) ? 2 : 1
+    r, other = kept == 2 ? (r2, r1) : (r1, r2)
+    append!(notes, kept == 2 ? n2 : n1)
+    hist = NamedTuple[(retry = :multistart, kept = kept, g = (r1.g, r2.g), status = (r1.status, r2.status))]
+    hist = vcat(hist, kept == 2 ? r1.history : NamedTuple[])
+    r = _combined(r, [other], hist)
+    kept == 1 && append!(r.history, other.history)
+    ranrule = rule == "given" ? rule : rule * "; the retry was run and kept"      # the history says it in both cases
+    r = kept == 2 ? _with_options(r, (; retry), (; retry = ranrule)) : r
+    return _mark_stopped(r, _stop_of(r2))
+end
+
+# multistart: probes from the seeded starts, multistart_iter iterations each (s = 1 or the given substeps, no
+# verification), stopped at the first feasible probe below multistart_tol; the best probe (converged, then
+# feasible by g, then infeasible by the violation) is continued with a small barrier under the other options (a probe at
+# g_target is the last one, and its continuation only verifies and refines it, see _start_at_target). The result
+# is the continuation's, with the probes' iterations, times and passes added and one history entry per probe before its
+# own. Once max_time is spent or the user stops, no new probe or continuation starts and the best probe is returned, verified if asked.
+function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
+    sp = o.substeps === :auto ? 1 : o.substeps
+    probes = SolveResult[]
+    stop = :none
+    for k in 0:o.multistart-1
+        k > 0 && time() >= clock.deadline && (stop = :max_time; break)
+        r = solve(prob; kwargs..., _clock = clock, _notes = String[], multistart = 1, seed = o.seed + k, max_iter = o.multistart_iter,
+                  substeps = sp, verify = false)
+        push!(probes, r)
+        _stopped(r.status) && (stop = r.status; break)
+        r.status === :target && break
+        r.g < o.multistart_tol && r.primal_infeasibility <= o.tol && break
+    end
+    # the best probe: converged, then feasible by g, then infeasible by the violation
+    best = probes[argmin([_attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol) for r in probes])]
+    hist = NamedTuple[(probe = o.seed + k - 1, status = p.status, iterations = p.total_iterations, g = p.g)
+                      for (k, p) in enumerate(probes)]
+    vals = (; multistart = o.multistart, multistart_iter = o.multistart_iter, seed = o.seed, u0 = nothing, v0 = nothing)
+    rule = "probes of multistart_iter iterations from the seeded starts, the best continued with barrier = :monotone, mu_init = 1e-6"
+    if stop === :none && time() >= clock.deadline
+        stop = :max_time
+    end
+    if stop !== :none
+        r = _combined(best, [p for p in probes if p !== best], hist)
+        if o.verify
+            pr = o.columns === nothing ? prob : _with_columns(prob, o.columns)
+            r.timings[:preprocessing] += @elapsed P =
+                _stage_model(pr, o, r.u, r.v, r.substeps, nothing, _gpu_knobs(o, keys(kwargs))).P
+            rep = verification(P, r.u, r.v; dense_max_verify = o.dense_max_verify)
+            r.timings[:verification] += rep.time
+            r = _with(r; verification = rep, refined = rep.Δ <= o.refine_tol)
+            r.refined || stop !== :user_stop || push!(notes, _user_stop_note(rep, o))
+        end
+        # the probe ran with max_iter = multistart_iter, no verification: the options say the caller's
+        vals = merge(vals, (; max_iter = o.max_iter, verify = o.verify))
+        return _mark_stopped(_with_options(r, vals, (; multistart = rule * "; stopped before the continuation (the result is the best probe)")), stop)
+    end
+    r = solve(prob; kwargs..., _clock = clock, _notes = notes, multistart = 1, u0 = best.u, v0 = best.v, barrier = :monotone, mu_init = 1e-6)
+    # the best probe was at g_target and no solver ran after it: its multipliers and optimality
+    r.total_iterations == 0 && r.solver_status === :start_at_target &&
+        (r = _with(r; multipliers = best.multipliers, optimality = best.optimality))
+    r = _with_options(_combined(r, probes, hist), vals,
+                      (; multistart = rule, barrier = "the continuation of the best probe", mu_init = "the continuation of the best probe"))
+    return _mark_stopped(r, _stop_of(r))
+end
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The resolved options (SolveResult.options, autotune)
+
+# filled by the CUDA extension: the GPU choices of a propagator (gpu_resolved)
+const _GPU_RESOLVE = Ref{Function}(P -> nothing)
+
+_brief(x) = x === nothing || x isa Symbol || x isa Number ? x :
+            x isa AbstractVector && length(x) <= 16 ? collect(x) : (; given = string(typeof(x)), size = size(x))
+
+# the rule behind a choice: "given" for an option the caller set, else the rule
+_src(k, explicit, rule) = k in explicit ? "given" : rule
+
+"""
+    _resolved_options(prob, o, nlp, explicit; s, warm, init_value) -> ResolvedOptions
+
+The options of the solve of `prob` under `o` on the model `nlp` (its last stage), every `:auto` replaced by what
+was chosen: one entry per field of `SolveOptions` (in its order), then `n`, `ncol`, `column_blocks`, `forward_kernel`,
+`forward_rows`, `backward_shape`, `gpu_device`, `gpu_internal`, and `rules`, the rule behind each choice
+(`"given"` for an option the caller set). `explicit`: the options the caller set; `s`: the final substeps;
+`warm`: whether the stage returned was warm-started; `init_value`: MadNLP's `init_value`.
+"""
+function _resolved_options(prob::quProblem, o::SolveOptions, nlp, explicit; s::Integer, warm::Bool, init_value)
+    P = nlp.P
+    an = P.analysis
+    cand = an.candidates[an.selected]
+    madnlp = o.solver === :madnlp
+    cpu = o.device === :cpu
+    g = cpu ? nothing : _GPU_RESOLVE[](P)
+    ipo = _passthrough(o.ipopt_options, :ipopt_options, IPOPT_SET_BY_QUOC)
+    kern(launched) = cpu ? :cpu : launched === nothing ? :none : launched.kernel
+    fwd = g === nothing ? nothing : g.forward
+    bwd = g === nothing ? nothing : g.backward
+    DT = P.dtables
+    knob(k, ref) = DT === nothing ? nothing : _knob(DT, k, ref)
+    vals = Dict{Symbol,Any}(k => getfield(o, k) for k in fieldnames(SolveOptions))
+    vals[:substeps] = Int(s)
+    vals[:columns] = _brief(o.columns)
+    vals[:u0] = _brief(o.u0)
+    vals[:v0] = _brief(o.v0)
+    vals[:vscale] = _brief(o.vscale)
+    vals[:functional_backend] = sprint(show, o.functional_backend)
+    vals[:callback] = o.callback === nothing ? nothing : :given
+    vals[:layout] = (; candidate = an.selected, L = cand.L, family = cand.family.kind)
+    vals[:class_order] = o.class_order === nothing ? nothing : collect(Int, o.class_order)
+    vals[:threaded] = length(P.blocks) > 1
+    vals[:backward_kernel] = kern(bwd)
+    vals[:lbfgs_init_value] = madnlp ? init_value : nothing
+    vals[:linear_solver] = madnlp ? (o.linear_solver === :auto ? (nlp.meta.ncon == 0 ? :ldl : :mumps) : o.linear_solver) :
+                           Symbol(get(ipo, :linear_solver, "mumps"))
+    vals[:barrier] = madnlp ? (warm ? (o.barrier === :loqo ? :loqo : :monotone) : o.barrier) :
+                     Symbol(get(ipo, :mu_strategy, "monotone"))
+    vals[:mu_init] = madnlp && warm ? _WARM_MU_INIT : o.mu_init
+    vals[:gpu_threads_forward] = fwd === nothing ? nothing : fwd.threads
+    vals[:gpu_threads_backward] = bwd === nothing || bwd.kernel !== :k2b ? nothing : bwd.threads
+    vals[:k2a_skip_max_D] = g === nothing ? nothing : knob(:k2a_skip_max_D, K2A_SKIP_MAX_D[])
+    gpurule(k, rule) = cpu ? "device = :cpu: not used" : _src(k, explicit, rule)
+    rules = (;
+        solver = _src(:solver, explicit, "default"),
+        substeps = o.substeps === :auto ? "s = 1, doubled while Δ > refine_tol, up to max_doublings, warm-started" : "given",
+        composition = _src(:composition, explicit, "default: BM4, of order 4"),
+        device = "the user's choice",
+        layout = o.layout === :auto ? "the cheapest candidate by the cost model, tie-break $(an.tiebreak)" : "given",
+        threaded = o.threaded === :auto ? "blocks of columns when they pay (more than one thread, ncol ≥ 4, n ncol large enough)" : "given",
+        forward_kernel = cpu ? "device = :cpu: the CPU passes" : !FORWARD_2B_ON[] ? "forced to :k2a by FORWARD_2B_ON" :
+                         ":k2b when the column fits in shared memory, D ≤ 16 and the phase angles are bounded, else :k2a",
+        backward_kernel = cpu ? "device = :cpu: the CPU passes" :
+                          o.backward_kernel === :auto ? ":k2b when every block has a path and the columns and accumulators fit, else :k2a" : "given",
+        gpu_threads_forward = gpurule(:gpu_threads_forward, "k2b_threads(n, Dmax) for :k2b; the workgroup size for :k2a"),
+        gpu_threads_backward = gpurule(:gpu_threads_backward, "k2b_bwd_threads, k2b_bwd_threads_shared, k2b_bwd_threads_owner"),
+        k2a_skip_max_D = gpurule(:k2a_skip_max_D, "drift-only sums skipped for D ≤ 12 on the warp kernel"),
+        lbfgs_history = _src(:lbfgs_history, explicit, "default: 100"),
+        lbfgs_init = _src(:lbfgs_init, explicit, "default: :scalar2"),
+        lbfgs_init_value = !madnlp ? "Ipopt: not used" : o.lbfgs_init_value === :auto ? "B0 = I on MadNLP's scaled problem at the start" : "given",
+        linear_solver = !madnlp ? "Ipopt: its default unless ipopt_options sets it" :
+                        o.linear_solver === :auto ? "LDLSolver with bounds only, MUMPS with constraints" : "given",
+        barrier = !madnlp ? "Ipopt: its mu_strategy (monotone unless ipopt_options sets it)" :
+                  warm ? "the warm-started refinement stage" : _src(:barrier, explicit, "default: the quality function"),
+        mu_init = madnlp && warm ? "the warm-started refinement stage" : _src(:mu_init, explicit, "default: 0.1"),
+        retry = _src(:retry, explicit, "where it applies: a multistart from the seeded starts after an unconverged solve"),
+        stall_window = _src(:stall_window, explicit, "default: off"),
+        multistart = _src(:multistart, explicit, "default: off"),
+        max_time = _src(:max_time, explicit, "default: no limit"))
+    n, k = size(P.E)
+    # the GPU settings that are not options, as used (for the run records)
+    internal = g === nothing ? nothing :
+        (; g.forward_rows_min_D, g.backward_shared_min_D, g.backward_owner_min_D, g.k2a_workgroup,
+         k2a_cols_per_item = knob(:k2a_cols_per_item, BWD_CPW[]),
+         k2a_warp_kernel = knob(:k2a_warp_kernel, BWD_GATE_GPU_ON[]) && BWD_GATE_GPU[] !== nothing,
+         g.k2a_warp_threads, g.k2a_warp_cols)
+    extra = (; n, ncol = k, column_blocks = length(P.blocks), forward_kernel = kern(fwd),
+             forward_rows = fwd === nothing || fwd.kernel !== :k2b ? nothing : fwd.rows,
+             backward_shape = bwd === nothing || bwd.kernel !== :k2b ? nothing : (; bwd.DMIN, bwd.DOWN, bwd.VS),
+             gpu_device = g === nothing ? nothing : g.device, gpu_internal = internal, rules)
+    return ResolvedOptions(merge(NamedTuple{fieldnames(SolveOptions)}(Tuple(vals[k] for k in fieldnames(SolveOptions))), extra))
+end
+
+"""
+    autotune(prob; device = :cpu, options...) -> ResolvedOptions
+
+The options `solve(prob; device, options...)` would use for this problem on this host and device, without solving:
+the preprocessing of the first stage is built (the layer analysis and its layout, the
+blocks of columns, the gate tables and, with `device = :gpu`, the device tables), one gradient is evaluated at the
+start (as the solver's first evaluation, on the device: the forward and backward kernels are selected and launched
+by their rules), and every `:auto` is resolved. The options given override the defaults, as in `solve`. The result
+has the fields of `SolveResult.options`: one per option of `SolveOptions`, then `n`, `ncol`, `column_blocks`,
+`forward_kernel`, `forward_rows`, `backward_shape`, `gpu_device`, `gpu_internal` (the settings of the kernels that are
+not options) and `rules` (the rule behind each choice); it is read as a `NamedTuple`
+(`a.barrier`, `a.rules.barrier`) and displayed as a table of the choices.
+
+What depends on the solve itself is resolved for its first stage: `substeps = :auto` gives `1` (the loop doubles it
+while `Δ > refine_tol`; `SolveResult.options.substeps` is the final one), a warm-started stage changes MadNLP's
+barrier (`:monotone` from `mu_init = 1e-6`, see the option `barrier`), and with `multistart > 1` the barrier given is
+that of the continuation of the best probe.
+"""
+function autotune(prob::quProblem; device::Symbol = :cpu, kwargs...)
+    o = solve_options(; device, kwargs...)
+    _check_device(prob, o)
+    explicit = keys(kwargs)
+    retry, rrule = _retry_rule(prob, o, explicit)
+    pr = o.columns === nothing ? prob : _with_columns(prob, o.columns)
+    # the options of the solve that runs first: the retry's first solve stops on a stall (MadNLP), a multistart
+    # continues with the monotone barrier from a small parameter
+    ol = _set(o; retry = :none)
+    stall, srule = retry === :multistart ? _retry_stall(o) : ((;), (;))
+    ol = _set(ol; stall...)
+    o.multistart > 1 && (ol = _set(ol; barrier = :monotone, mu_init = 1e-6))
+    U, v = initial_guess(pr; u0 = o.u0, v0 = o.v0, seed = o.seed)
+    s = o.substeps === :auto ? 1 : Int(o.substeps)
+    nlp = _stage_model(pr, ol, U, v, s, nothing, _gpu_knobs(ol, explicit))
+    x0 = copy(nlp.meta.x0)
+    iv = ol.solver === :madnlp ? _lbfgs_init_value(nlp, ol, x0) : nothing
+    _backward!(nlp, x0)                       # one gradient at the start: the kernels selected and launched
+    ro = _resolved_options(pr, ol, nlp, explicit; s, warm = false, init_value = iv)
+    ro = _merge_options(ro, (; retry), (; retry = rrule, srule...))
+    if o.multistart > 1
+        rule = "probes of multistart_iter iterations from the seeded starts, the best continued with barrier = :monotone, mu_init = 1e-6"
+        ro = _merge_options(ro, (; multistart = o.multistart, u0 = nothing, v0 = nothing),
+                            (; multistart = rule, barrier = "the continuation of the best probe",
+                             mu_init = "the continuation of the best probe"))
+    end
+    return ro
+end

@@ -1,0 +1,9 @@
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
+docs/build/
+Manifest*.toml
+LocalPreferences.toml
+# the pinned environment is committed whole
+!test/gpu/Manifest.toml
+!test/gpu/LocalPreferences.toml
