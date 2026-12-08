@@ -17,7 +17,7 @@ where each $P_k$ acts on one or two sites and the coefficients $a_k$ are smooth 
 
 ## Installation
 
-quOC.jl needs Julia 1.10 or later and is not registered yet. One of its dependencies, [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), is in the registry of control-toolbox, to be added once. From a clone of this repository:
+quOC.jl needs Julia 1.10 or later and is not registered yet. One of its dependencies, OptimalControlModels.jl, is in the registry of control-toolbox, to be added once. From a clone of this repository:
 
 ```sh
 julia -e 'using Pkg; Pkg.Registry.add([RegistrySpec(name = "General"), RegistrySpec(url = "https://github.com/control-toolbox/ct-registry")])'
@@ -33,24 +33,28 @@ A CNOT gate on two coupled qubits, with two bounded controls on each:
 ```julia
 using quOC
 
-X, Y, Z = spin_ops(2)                                  # Pauli matrices / 2
-terms = [Term([1, 2], kron(Z, Z), true),               # sites, matrix, true for a term without control
-         Term([1], X, false), Term([1], Y, false),
-         Term([2], X, false), Term([2], Y, false)]
-model = quHamiltonian([2, 2], terms, (u, v) -> [1.0, u[1], u[2], u[3], u[4]]; m = 4, q = 0)      # 4 controls, no parameter
+CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
+qu = @def begin
+    t ∈ [0, 10], time
+    U ∈ L(C² ⊗ C²), state
+    u ∈ R⁴, control
+    (X, Y, Z) = spin_matrices, operators               # Pauli matrices / 2
+    U̇(t) == -im * (Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    -ones(4) ≤ u(t) ≤ ones(4)
+    gate_infidelity(U(10), CNOT) → min
+end
 
-CNOT = ComplexF64[1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
-prob = quProblem(model; N = 50, tf = 10.0, g = GateInfidelity(CNOT), ulo = fill(-1.0, 4), uup = fill(1.0, 4))
-
-r = solve(prob)
-r.status, r.g                                          # the status and the infidelity; r.u has the controls
+r = solve(qu; N = 50)                                  # 50 intervals
+r.status, r.g                                          # the status and the infidelity; r.t and r.u have the grid and the controls
 ```
 
-With `using CUDA`, `solve(prob; device = :gpu)` runs the propagation on the GPU, which pays off from a dimension of about 50 to 100. The GPU code is tested on the A100 and the H100, with the CUDA 13.0 runtime.
+The problem is written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), whose names quOC.jl exports again.
+
+With `using CUDA`, `solve(qu; device = :gpu)` runs the propagation on the GPU, which pays off from a dimension of about 50 to 100. The GPU code is tested on the A100 and the H100, with the CUDA 13.0 runtime.
 
 - `examples/cnot.jl`: the same gate with a parameter and constraints.
 - `examples/tutorial.jl`: a longer tour, with minimum time, a larger chain and the options.
-- `?quOC.SolveOptions` describes the options of `solve`, and `option_table()` gives them as data. `autotune(prob; device = :cpu)` shows those it would choose for a problem, and why.
+- `?quOC.SolveOptions` describes the options of `solve`, and `option_table()` gives them as data. `autotune(qu; device = :cpu)` shows those it would choose for a problem, and why.
 
 ## Limits
 
