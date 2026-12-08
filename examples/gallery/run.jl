@@ -27,6 +27,10 @@ end
 function run(name)
     M = definition(name)
     qu, options = Base.invokelatest(() -> (M.qu, M.options))
+    Base.invokelatest(run, name, qu, options)        # the functions of the model have just been defined
+end
+
+function run(name, qu, options)
     solve(qu; options..., device = DEVICE, max_iter = 3, substeps = 1, verify = false)
     r = solve(qu; options..., device = DEVICE)
     time = r.timings[:preprocessing] + r.timings[:solver]
@@ -38,7 +42,6 @@ function run(name)
     end
     print(name, " ", DEVICE, "\n", read(joinpath(OUT, "$name-$DEVICE.toml"), String), "\n")
     r.converged || @warn "$name does not converge on $DEVICE" r.status
-    DEVICE === :cpu || name == "large-register" || return
     svg_plot(joinpath(OUT, name * ".svg"), [("u$i", r.t, r.u[i, :], true) for i in axes(r.u, 1)];
              title = "Controls", xlabel = "t", ylabel = "u", ylims = (-1.2, 1.2))
 end

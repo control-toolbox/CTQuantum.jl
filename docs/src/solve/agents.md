@@ -1,0 +1,68 @@
+# [With an agent](@id solve-agents)
+
+This page is for a program, or a language model, that writes and calls quOC.jl on its own. It is a summary that can be given as it is in a prompt, with [Defining a problem](@ref problem) and [Options](@ref solve-options).
+
+## The contract
+
+1. The only entry point is `solve(qu; N = 250, options...)`. `qu` is a model written with `@def`; everything else is a keyword.
+2. All the options are in `option_table()`, as data: name, default, values allowed, group, description. A wrong name or value is an `ArgumentError` that says what is allowed. No option is needed for a first call.
+3. A call always ends with a `SolveResult` or with an error. A solve that fails is not an error: read `status`.
+4. **Success is `r.converged && r.verification.g_exact ≤ target`**, with the target you need. With `g_target`, `r.converged` is enough.
+5. `print_level = 0` by default: nothing is printed except warnings.
+
+```@example agents
+using quOC
+first(option_table(), 2)
+```
+
+## A loop that works
+
+1. Write the model. If `solve` refuses it, the error lists what to change.
+2. `autotune(qu; N, device)` shows the choices without solving: an error in the model or in an option appears here, at a low cost.
+3. First call: `solve(qu; N, g_target, max_time)`. Always give `max_time`, in seconds, and `g_target` when the infidelity needed is known.
+4. Read `r.status`, and act:
+
+| `status` | Next call |
+| --- | --- |
+| `:target` | Done |
+| `:converged` | Done if `g_exact` is low enough, otherwise as `:target_missed` |
+| `:target_missed` | Another `seed`, then `multistart = 8`, then a longer duration with more intervals |
+| `:max_time`, `:max_iter` | If the cost was still falling, continue with `u0 = r.u, v0 = r.v, mu_init = 1e-5, bound_mult_init = 1e-4` and the same `N`; otherwise as `:target_missed` |
+| `:stalled` | As `:target_missed` |
+| other | `barrier = :monotone`, then `solver = :ipopt` |
+
+5. Change one option at a time, and compare `r.options`, where every `:auto` is replaced by the value used.
+
+```@example agents
+CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
+qu = @def begin
+    t ∈ [0, 10], time
+    U ∈ L(C² ⊗ C²), state
+    u ∈ R⁴, control
+    (X, Y, Z) = spin_matrices, operators
+    U̇(t) == -im * (Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    -ones(4) ≤ u(t) ≤ ones(4)
+    gate_infidelity(U(10), CNOT) → min
+end
+
+r = solve(qu; N = 50, g_target = 1e-8, max_time = 300)
+(; r.converged, r.status, cost = r.verification.g_exact, iterations = r.total_iterations)
+```
+
+## Following and recording
+
+`callback` is called at each iteration with `(; iteration, objective, inf_pr, inf_du, mu, time)`, and stops the solve when it returns `true`:
+
+```julia
+solve(qu; callback = s -> (s.iteration % 50 == 0 && println(s.iteration, " ", s.objective); false))
+```
+
+`record = "runs"` writes a JSON file per call in the folder `runs`: the versions, the machine, the statements of the model, every option, the start and the outcome. `record_tag` adds your own information, for instance the purpose of the run.
+
+## Common mistakes
+
+1. To ask for a gate when one state matters: the cost of a solve is proportional to the number of columns.
+2. To use `device = :gpu` on a small system: below a dimension of about 50, the CPU is faster.
+3. To forget that `spin_matrices` gives the Pauli matrices *divided by 2*, and that site 1 is the slowest index of the basis.
+4. To read `r.g` alone: `r.verification.g_exact` is the value to report.
+5. To give `u0` with another number of intervals than `N`.

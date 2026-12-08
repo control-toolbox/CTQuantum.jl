@@ -1,0 +1,143 @@
+# [Tutorial](@id tutorial)
+
+For a reader who knows quantum control but not quOC.jl. This page solves a first gate, checks it, adds constraints, looks for the shortest duration, and ends with a chain of qubits.
+
+## A first gate
+
+The system is a pair of qubits with a fixed coupling and two controls on each qubit,
+
+```math
+H(u) = J\,Z_1 Z_2 + u_1 X_1 + u_2 Y_1 + u_3 X_2 + u_4 Y_2, \qquad \lvert u_i \rvert \le 1,
+```
+
+where ``X``, ``Y``, ``Z`` are the spin operators, that is, the Pauli matrices divided by 2. The units are those of ``J = 1``, with ``\hbar = 1``. The target is a CNOT, up to a global phase. We write the problem in a function, to change the duration later.
+
+```@example tutorial
+using quOC, Plots
+
+CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
+J = 1.0
+
+cnot(tf) = @def begin
+    t ∈ [0, tf], time
+    U ∈ L(C² ⊗ C²), state
+    u ∈ R⁴, control
+    (X, Y, Z) = spin_matrices, operators
+    U̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    -ones(4) ≤ u(t) ≤ ones(4)
+    gate_infidelity(U(tf), CNOT) → min
+end
+
+r = solve(cnot(10); N = 50)
+```
+
+The first two lines are the ones to read first. The solver converged, and the cost `g`, here the infidelity ``1 - \lvert \mathrm{Tr}(V^* U) \rvert^2 / 16`` between the target ``V`` and the gate ``U`` obtained, is zero up to rounding. Almost all the time of a first call is compilation.
+
+The controls are constant on each of the `N` intervals. `r.u` has one row per control and one column per interval, and `r.t` the `N + 1` instants of the grid.
+
+```@example tutorial
+controls(r) = plot(r.t, [r.u r.u[:, end]]'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" "u₄"], xlabel = "t", ylims = (-1.2, 1.2))
+controls(r)
+```
+
+## Checking the result
+
+On each interval, `solve` multiplies small gates, one per group of terms, instead of computing the exponential of the whole Hamiltonian. This is fast, but approximate. The solver therefore minimises the infidelity of a *model* of the propagator, and can bring it to zero while the true one is not. Five long intervals with a single step in each show it:
+
+```@example tutorial
+coarse = solve(cnot(10); N = 5, substeps = 1)
+(coarse.converged, coarse.refined, coarse.g, coarse.verification.g_exact)
+```
+
+The third number is the infidelity of the model, the last one that of the same controls under an exact propagation. It is computed by the *verification* that ends every solve, and it is the number to quote.
+
+You do not have to choose the number of steps. By default `solve` starts with one per interval, verifies, and doubles it until the gap is below `refine_tol`, which is ``10^{-8}``:
+
+```@example tutorial
+auto = solve(cnot(10); N = 5)
+(auto.substeps, auto.refined, auto.verification.g_exact)
+```
+
+`propagate` and `propagate_exact` give the state at all the instants, for instance to draw a population:
+
+```@example tutorial
+e = propagate_exact(cnot(10), r)
+plot(e.t, [abs2(U[4, 3]) for U in e.q]; label = "from |10⟩ to |11⟩", xlabel = "t")
+```
+
+## Constraints
+
+Suppose that the amplitude of the drive of each qubit is limited, ``u_1^2 + u_2^2 \le 1`` and ``u_3^2 + u_4^2 \le 1``. `@update` adds a line to a model, here with the label `amplitudes`:
+
+```@example tutorial
+limit(qu) = @update qu [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ ones(2), amplitudes
+
+limited = solve(limit(cnot(10)); N = 50)
+(limited.converged, limited.g, maximum(limited.constraints[:amplitudes]))
+```
+
+## Minimum time
+
+Now the duration is an unknown. It is declared as a variable, the cost is this variable, and the infidelity moves to a constraint at the final time.
+
+```@example tutorial
+fastest = @def begin
+    tf ∈ R, variable
+    t ∈ [0, tf], time
+    U ∈ L(C² ⊗ C²), state
+    u ∈ R⁴, control
+    (X, Y, Z) = spin_matrices, operators
+    U̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    -ones(4) ≤ u(t) ≤ ones(4)
+    [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ ones(2), amplitudes
+    gate_infidelity(U(tf), CNOT) ≤ 1e-3, target
+    1 ≤ tf ≤ 12
+    tf → min
+end
+nothing # hide
+```
+
+Minimum time is harder than a fixed duration, because the cost and the constraint pull against each other. Two habits help: start from controls that already reach the gate, and try both solvers.
+
+```@example tutorial
+start = solve(limit(cnot(8)); N = 50, u0 = limited.u)
+quick = [solve(fastest; N = 50, solver, u0 = start.u, v0 = 8.0) for solver in (:madnlp, :ipopt)]
+[(r.options.solver, r.status, r.g, only(r.constraints[:target])) for r in quick]
+```
+
+The two solvers can end at different durations from the same start. Each is a *local* minimum: the shorter one is an upper bound on the least duration, not a proof that nothing shorter exists.
+
+```@example tutorial
+controls(argmin(r -> r.g, filter(r -> r.converged, quick)))
+```
+
+Each pair of controls turns at full amplitude almost all the time.
+
+## A chain of qubits
+
+The sums over the sites describe a chain of any length. The target is a controlled-Z on every bond at once.
+
+```@example tutorial
+using LinearAlgebra
+
+function chain(p; tf = 20)
+    bit(k, a) = (k >> (p - a)) & 1                  # the state of qubit a in the basis state k (qubit 1 first)
+    V = Diagonal([(-1)^sum(bit(k, a) * bit(k, a + 1) for a in 1:p-1) for k in 0:2^p-1])
+    return @def begin
+        t ∈ [0, tf], time
+        U ∈ L(C^fill(2, p)), state
+        u ∈ R^(2p), control
+        (X, Y, Z) = spin_matrices, operators
+        U̇(t) == -im * (∑(J*Z[a]*Z[a+1] for a in 1:p-1) + ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)) * U(t)
+        -ones(2p) ≤ u(t) ≤ ones(2p)
+        gate_infidelity(U(tf), V) → min
+    end
+end
+
+r = solve(chain(4); N = 100, seed = 2, g_target = 1e-8)
+(r.status, r.verification.g_exact, r.total_iterations)
+```
+
+By default the solver stops on its optimality conditions, not on the infidelity, and it can spend many iterations on a gate that is already good enough. `g_target` gives the infidelity you need, and the solve stops there, with the status `:target`. `seed` chooses the random start.
+
+For longer chains, see the [GPU](@ref solve-gpu) page. If a solve does not give what you expect, see [When a solve fails](@ref solve-failures).

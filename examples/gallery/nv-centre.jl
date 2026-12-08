@@ -22,6 +22,7 @@ end
 s = range(0, 1; length = 250)
 known = [sinpi.(2s)'; cospi.(4s)'] ./ 3
 V = only(propagate(nv(Matrix(I, 12, 12)), known; trajectory = false).q)
+V = V ./ norm.(eachcol(V))'                  # the columns of a target have norm 1, up to rounding
 qu = nv(V)
 
 options = (; N = 250)

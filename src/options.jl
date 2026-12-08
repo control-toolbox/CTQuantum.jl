@@ -334,39 +334,53 @@ function _options_doc()
     return String(take!(io))
 end
 
-# the options as a Markdown page, for the documentation
+# the options as a page of the documentation: a table to find an option, then one section per group
+const _GROUP_IDS = Dict("discretisation" => "discretisation", "device/kernels" => "device", "NLP solver" => "solver",
+                        "robustness" => "robustness", "start" => "start", "output" => "output")
 function _options_page()
     io = IOBuffer()
     print(io, """
-    **The options of `solve`**
+    # [Options](@id solve-options)
 
-    *Generated from `option_table()` (`src/options.jl`) by `quOC._options_page()`; do not edit by hand.
-    $(length(OPTION_SPECS)) options. The cases (B0 to B5) are the models of `quOC.Benchmarks`.*
+    The $(length(OPTION_SPECS)) options of `solve`, besides the number of intervals `N`. All are keywords, also accepted by
+    `autotune`. None is needed for a first call. This page is made from `option_table()`, which gives the same list as data.
 
-    ## Tuning, for a user agent
+    An unknown name or a value that is not allowed is an error that says what is allowed. `:auto` means that `solve` chooses;
+    `r.options` has the choice made, and `r.options.rules` its reason.
 
-    1. Start from the defaults: `autotune(qu; device)` returns the options `solve` would use on this host and
-       device, every `:auto` resolved, with a `rules` entry naming the rule behind each choice, without solving.
-    2. Probe cheaply: a fixed `substeps` with `verify = false`, a small `max_iter` (below `retry_after`, 500 by default, which also
-       disables `retry`), a `max_time`, a `g_target` to stop at the value of `g` you need, and a `callback` that logs
-       the iterations.
-    3. Change one option at a time, guided by its "When to change" below, and compare runs on `SolveResult.options`
-       (the options as resolved) and the solver time.
-    4. Record what is kept: `record = true` (or a directory) writes a run record with every option, the resolved ones,
-       the problem, the start and the outcome; `record_tag` labels it.
-    5. Options of MadNLP or Ipopt that quOC does not expose go through `madnlp_options` or `ipopt_options`; the keys
-       quOC sets itself, and the quOC option to use instead, are `solver_reserved_options(:madnlp)` and
-       `solver_reserved_options(:ipopt)`.
+    ## The options to know first
 
-    The GPU options are ignored with `device = :cpu`. A GPU option left to its default leaves the choice to the
-    process-wide default of the extension (its `Ref`, set by benches and tests); an option given explicitly
-    overrides it.
+    | Option | When |
+    | --- | --- |
+    | `g_target` | The infidelity needed is known: the solve stops there, and `converged` means that it is reached |
+    | `max_time` | Always, when trying things: a limit in seconds |
+    | `device` | `:gpu` for a gate from a dimension of about 50, after `using CUDA` |
+    | `seed`, `multistart` | The cost stays too high: other starts |
+    | `u0`, `v0` | Controls and variable to start from |
+    | `solver`, `barrier` | Another path to the solution: `:ipopt`, or `:monotone` |
+    | `record` | Keep a file with the model, the options and the outcome |
+
+    ## Tuning
+
+    1. `autotune(qu; N, device)` shows what would be used, without solving.
+    2. For a short trial: `substeps = 1, verify = false`, a small `max_iter` (below `retry_after` it also disables `retry`) and a `max_time`.
+    3. Change one option at a time, and compare `r.options`, `r.total_iterations` and `r.timings`.
+    4. The options of MadNLP and Ipopt that are not below go through `madnlp_options` and `ipopt_options`.
+       `solver_reserved_options(:madnlp)` lists those that quOC.jl sets itself, with the option to use instead.
+
+    The descriptions give measurements on the benchmark problems of the repository: B0 and B1 are NV centres of dimension 4 and
+    12, B2 transmons, B4 an NV centre with `p - 1` nuclear spins (dimension `3 * 2^(p-1)`), B5(a) a Heisenberg chain of `p`
+    qubits, B5(b) a chain of `p` sites with four levels.
     """)
     for g in OPTION_GROUPS
-        print(io, "\n## ", uppercasefirst(g), "\n\n| Option | Default | Allowed | Description |\n| --- | --- | --- | --- |\n")
-        for s in OPTION_SPECS
-            s.group == g || continue
-            print(io, "| `", s.name, "` | ", _fmt_default(s.default), " | ", _fmt_allowed(s.allowed), " | ", s.doc, " |\n")
+        specs = filter(s -> s.group == g, OPTION_SPECS)
+        title = g == "device/kernels" ? "Device and kernels" : uppercasefirst(g)
+        print(io, "\n## [", title, "](@id solve-options-", _GROUP_IDS[g], ")\n\n| Option | Default | Allowed |\n| --- | --- | --- |\n")
+        for s in specs
+            print(io, "| `", s.name, "` | ", _fmt_default(s.default), " | ", _fmt_allowed(s.allowed), " |\n")
+        end
+        for s in specs
+            print(io, "\n### `", s.name, "`\n\n", replace(s.doc, "When to change:" => "\n\n*When to change:*", "Resolved:" => "\n\n*In `r.options`:*"), "\n")
         end
     end
     return String(take!(io))

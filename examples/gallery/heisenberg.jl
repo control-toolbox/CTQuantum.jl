@@ -22,6 +22,7 @@ chain(V) = @def begin
 end
 
 V = only(propagate(chain(Matrix(I, 2^p, 2^p)), target_controls(2p, 250); trajectory = false).q)
+V = V ./ norm.(eachcol(V))'                  # the columns of a target have norm 1, up to rounding
 qu = chain(V)
 
 options = (; N = 250, g_target = 1e-8)

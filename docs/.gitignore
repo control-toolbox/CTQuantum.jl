@@ -1,0 +1,9 @@
+build/
+node_modules/
+package-lock.json
+Manifest.toml
+# made by make.jl
+src/examples/*.md
+!src/examples/gallery.md
+src/solve/options.md
+src/public/
