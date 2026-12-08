@@ -86,8 +86,11 @@ end
     @test s.status === :target && s.g >= target && s.options.g_target == target && s.total_iterations <= r.total_iterations
     @test autotune(qu; N, g_target = target).g_target == target
     # the history of a multistart
-    h = solve(qu; N, multistart = 2, multistart_iter = 20).history
-    @test all(x -> x.g >= 0, filter(x -> haskey(x, :probe), h))
+    h = filter(x -> haskey(x, :probe), solve(qu; N, multistart = 3, multistart_iter = 20).history)
+    @test length(h) == 3 && all(x -> x.g >= 0, h)                 # every start is tried
+    @test_throws "maximised" solve(qu; N, stall_window = 10)
+    # a target out of reach: the warning has the signs of the model
+    @test_logs (:warn, r"g_target = 2.0 is missed: g = 0") match_mode = :any solve(qu; N, g_target = 2.0)
 end
 
 @testset "free final time" begin
@@ -109,6 +112,9 @@ end
     @test_throws "v0" autotune(free; N = 20)
     @test_throws ArgumentError solve(free; N = 20, v0 = 0.5)           # before the initial time
     @test_throws DimensionMismatch solve(free; N = 20, v0 = [4.0, 5.0])
+    # a result whose final time is not after the initial one is returned
+    s = solve(free; N = 20, v0 = 5.0, max_iter = 1, substeps = 1, verify = false)
+    @test quOC._model_result(free, quOC._with(s; v = [1 - 1e-8])).t[end] < 1
     r = solve(free; N = 20, v0 = 5.0)
     @test r.converged
     @test r.g ≈ 1 + T atol = 1e-5
@@ -128,6 +134,20 @@ end
     last = propagate(qu, u; substeps = 8, trajectory = false)
     @test last.t == [4.0] && only(last.q) ≈ p.q[end]
     @test_throws DimensionMismatch propagate(qu, u[1:1, :])
+    # the propagation of a result is that of its solve
+    r = solve(qu; N = 12, composition = :strang, substeps = 2, dense_max = 0, max_iter = 5)
+    @test gate_infidelity(propagate(qu, r).q[end], CNOT) ≈ r.g atol = 1e-12
+    @test abs(gate_infidelity(propagate_exact(qu, r).q[end], CNOT) - r.g) > 1e-9
+    # no warning about the cost, which a propagation does not use
+    constant = @def begin
+        t ∈ [0, 1], time
+        U ∈ L(C²), state
+        u ∈ R, control
+        (X, Y, Z) = spin_matrices, operators
+        U̇(t) == -im * (Z₁ + u(t)*X₁) * U(t)
+        expectation(U(1), [0 0; 0 1]) → min
+    end
+    @test_logs propagate(constant, ones(1, 4))
     @test_throws ArgumentError solve(qu; N = 0)
 end
 

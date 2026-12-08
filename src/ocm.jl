@@ -62,11 +62,12 @@ function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true)
     c, clo, cup = _block(qu, :input, (f!, n) -> _InputFunction(f!, n, t0, U, V))
     h, hlo, hup = _block(qu, :static, (f!, n) -> _StaticFunction(f!, n, V))
     prob = quProblem(model; N, tf, g = _cost(qu, S, V), points, c, clo, cup, h, hlo, hup, ulo, uup, vlo, vup,
-                     columns = _initial_columns(OCMQuantum.initial_state(qu)), check = false)
+                     columns = _initial_columns(OCMQuantum.initial_state(qu)),
+                     maximised = OCM.criterion(qu) === :max, check = false)
     # the functions are checked at a final time after t0, also when its only bound is t0
     v = _reference_point(vlo, vup)
     free && (i = OCM.final_time_index(qu); v[i] > t0 || (v[i] = t0 + 1))
-    check_problem(prob; v0 = v)
+    check_problem(prob; v0 = v, warn)
     return prob
 end
 

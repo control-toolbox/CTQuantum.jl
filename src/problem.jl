@@ -64,13 +64,14 @@ struct quProblem{Mo<:quHamiltonian,G,C,Hf,Cols}
     vlo::Vector{Float64}
     vup::Vector{Float64}
     columns::Cols
+    maximised::Bool               # g is the opposite of a cost to maximise: see the multistart and the warnings of solve
 end
 
 function quProblem(model::quHamiltonian; N::Integer, tf::Real, g, points = PointCondition[],
                   c = nothing, clo = nothing, cup = nothing,
                   h = nothing, hlo = nothing, hup = nothing,
                   ulo = nothing, uup = nothing, vlo = nothing, vup = nothing,
-                  columns = :all, check::Bool = true)
+                  columns = :all, maximised::Bool = false, check::Bool = true)
     N >= 1 || throw(ArgumentError("N = $N: at least one interval"))
     isfinite(tf) && tf > 0 || throw(ArgumentError("tf = $tf: must be finite and positive"))
     m, q = model.m, model.q
@@ -85,7 +86,7 @@ function quProblem(model::quHamiltonian; N::Integer, tf::Real, g, points = Point
         0 < pt.tau <= tf || throw(ArgumentError("point constraint $i: tau = $(pt.tau) not in (0, tf] = (0, $tf]"))
     end
     cols = _columns(columns, dimension(model))
-    prob = quProblem(model, Int(N), Float64(tf), g, pts, c, cl, cu, h, hl, hu, ul, uu, vl, vu, cols)
+    prob = quProblem(model, Int(N), Float64(tf), g, pts, c, cl, cu, h, hl, hu, ul, uu, vl, vu, cols, maximised)
     check && check_problem(prob)
     return prob
 end
@@ -192,7 +193,7 @@ _reference_point(lo, up) = [isfinite(l) && isfinite(r) ? (l + r) / 2 : isfinite(
                             for (l, r) in zip(lo, up)]
 
 """
-    check_problem(prob; v0)
+    check_problem(prob; v0, warn = true)
 
 Evaluates the user functions once, at `u_0`, `v_0` (by default, midpoint of the bounds, or the
 finite bound, or zero) and `Q = E`: `coef` returns `K` finite reals and its drift
@@ -200,7 +201,7 @@ coefficients do not change at three random controls inside the bounds (the check
 `v_0`); `g` returns a finite real; `c`, `h` and each `d_i` return finite real
 vectors of the length of their bounds.
 """
-function check_problem(prob::quProblem; v0 = _reference_point(prob.vlo, prob.vup))
+function check_problem(prob::quProblem; v0 = _reference_point(prob.vlo, prob.vup), warn::Bool = true)
     u0 = _reference_point(prob.ulo, prob.uup)
     E = initial_states(prob)
     # the drift check again, at v_0
@@ -215,13 +216,13 @@ function check_problem(prob::quProblem; v0 = _reference_point(prob.vlo, prob.vup
     end
     # a population over a complete set of columns is constant: Tr(Q'PQ)/n = Tr(P)/n for a
     # unitary Q
-    if size(E, 2) == size(E, 1)
+    if warn && size(E, 2) == size(E, 1)
         prob.g isa Population &&
-            @warn "the cost is a Population with ncol = n: it is constant (Tr P / n) for every control; " *
-                  "use fewer columns, or GateFunctional / StateTransfer"
+            @warn "the cost is an expectation over a complete set of states: it is constant (Tr P / n) for every control; " *
+                  "propagate fewer states, or use gate_infidelity or transfer_infidelity"
         for (i, pt) in enumerate(prob.points)
             pt.d isa Population &&
-                @warn "point constraint $i is a Population with ncol = n: it is constant (Tr P / n) for every control"
+                @warn "the constraint $i on the state is an expectation over a complete set of states: it is constant (Tr P / n) for every control"
         end
     end
     return nothing

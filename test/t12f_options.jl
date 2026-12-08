@@ -38,7 +38,7 @@ end
         extra = s.name === :verify ? (; substeps = 1) : (;)        # substeps = :auto needs verify
         @test solve_options(; extra..., s.name => a) isa SolveOptions
     end
-    @test length(t) == 50
+    @test length(t) == 49
 end
 
 @testset "checks of the new options" begin
@@ -57,7 +57,7 @@ end
 @testset "solver options passed through, and the collisions" begin
     # a key that quOC sets is an error naming the quOC option
     e = try solve_options(; madnlp_options = (; tol = 1e-9)) catch err; err end
-    @test e isa ArgumentError && occursin("tol", e.msg) && occursin("solve_problem(prob; tol", e.msg)
+    @test e isa ArgumentError && occursin("tol", e.msg) && occursin("solve(qu; tol", e.msg)
     e = try solve_options(; madnlp_options = Dict("quasi_newton_options" => nothing)) catch err; err end
     @test e isa ArgumentError && occursin("lbfgs_history", e.msg)
     e = try solve_options(; solver = :ipopt, ipopt_options = (; limited_memory_max_history = 5)) catch err; err end
