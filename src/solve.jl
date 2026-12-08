@@ -560,10 +560,11 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
     if o.g_target !== nothing && _solved(status)
         # at the target by the reference (by the model without verification), whatever ended the solver
         gref = rep === nothing ? e.f : rep.g_exact
+        shown(x) = prob.maximised ? -x : x
         status = gref <= _target(o) ? :target : :target_missed
         status === :target_missed &&
-            push!(notes, "g_target = $(o.g_target) is missed: g = $gref" * (e.f <= _target(o) ?
-                  " by the verification, $(e.f) for the model with s = $s substeps (raise substeps, or max_doublings)" :
+            push!(notes, "g_target = $(shown(o.g_target)) is missed: g = $(shown(gref))" * (e.f <= _target(o) ?
+                  " by the verification, $(shown(e.f)) for the model with s = $s substeps (raise substeps, or max_doublings)" :
                   ", where the solver converged (a local minimum: try another seed, multistart, or a longer duration)"))
     end
     ro = _resolved_options(prob, o, nlp, explicit; s, warm = ranwarm, init_value = get(st, :init_value, nothing))
@@ -670,7 +671,8 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
         push!(probes, r)
         _stopped(r.status) && (stop = r.status; break)
         r.status === :target && break
-        r.g < o.multistart_tol && r.primal_infeasibility <= o.tol && break
+        # the threshold is for a cost that goes to zero: the opposite of a cost to maximise is always below it
+        !prob.maximised && r.g < o.multistart_tol && r.primal_infeasibility <= o.tol && break
     end
     # the best probe: converged, then feasible by g, then infeasible by the violation
     best = probes[argmin([_attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol) for r in probes])]

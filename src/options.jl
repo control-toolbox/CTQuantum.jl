@@ -212,7 +212,8 @@ const OPTION_SPECS = [
     _spec(:multistart_iter, 200, ("an integer ≥ 1",), "robustness",
           "The iterations of a multistart probe."),
     _spec(:multistart_tol, 1e-6, ("a number > 0",), "robustness",
-          "The objective below which a feasible probe ends the probing."),
+          "The objective below which a feasible probe ends the probing. Not used for a cost to maximise, where only `g_target` " *
+          "ends it."),
     _spec(:retry, :multistart, (:multistart, :none), "robustness",
           "`:multistart` (the default): only for a cost that is a minimised `gate_infidelity` or " *
           "`transfer_infidelity` with no constraint other than bounds; when the solve ends unconverged with " *
@@ -232,7 +233,7 @@ const OPTION_SPECS = [
           "`k > 0` (MadNLP): stop the solve with status `:stalled` once the objective has not fallen below half its " *
           "value `k` iterations earlier and is above `1e-6`. When to " *
           "change: to cut a stalled run short (a few hundred iterations); with Ipopt use `callback`. A positive " *
-          "value holds for every solve of `retry`, the first one included. Resolved: `retry_after` on the first solve of a retry with MadNLP when `0`."),
+          "value holds for every solve of `retry`, the first one included. Only for a cost to minimise. Resolved: `retry_after` on the first solve of a retry with MadNLP when `0`."),
     _spec(:vscale, 1.0, ("a number > 0", "a vector of length q"), "NLP solver",
           "The scale of the variables `v`. When to change: to bring the variables to order 1; no measurement."),
     _spec(:u0, nothing, (nothing, "an m × N matrix or a vector"), "start",

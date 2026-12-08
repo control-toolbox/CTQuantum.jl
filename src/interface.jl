@@ -20,6 +20,8 @@ function _problem_options(qu::quModel, prob::quProblem, options)
         end
     end
     if _maximised(qu)
+        get(kw, :stall_window, 0) == 0 ||
+            throw(ArgumentError("stall_window is for a cost to minimise that goes to zero, and this one is maximised: use callback"))
         t, f = get(kw, :g_target, nothing), get(kw, :callback, nothing)
         t isa Real && (kw[:g_target] = -t)
         f === nothing || !hasmethod(f, Tuple{NamedTuple}) || (kw[:callback] = s -> f(merge(s, (; objective = -s.objective))))
@@ -32,7 +34,10 @@ _model_options(qu, ro::ResolvedOptions) =
     _maximised(qu) && ro.g_target !== nothing ? _merge_options(ro, (; g_target = -ro.g_target)) : ro
 
 function _model_result(qu::quModel, r::SolveResult)
-    r = _with(r; t = time_grid(qu, r.v, size(r.u, 2)), constraints = labelled_constraints(qu, r.c, r.d, r.h),
+    # not `time_grid`, which refuses a final time that is not after t0: a solve that fails can end there
+    N, t0, tf = size(r.u, 2), Float64(OCM.initial_time(qu, r.v)), Float64(OCM.final_time(qu, r.v))
+    t = isfinite(tf) ? collect(range(t0, tf; length = N + 1)) : fill(NaN, N + 1)
+    r = _with(r; t, constraints = labelled_constraints(qu, r.c, r.d, r.h),
               options = _model_options(qu, r.options))
     _maximised(qu) || return r
     opposite(x) = map(-, x)                          # a number, or one per attempt
@@ -131,14 +136,17 @@ The state of the model `qu` under the controls `u`, constant on each interval of
 per interval, and gives the number `N` of intervals. With `trajectory = false`, `t` and `q` have the final time only, which
 saves memory on a large problem.
 
-The propagation is that of `solve`, with `substeps` steps of splitting per interval (by default those of the result, when a
-result is given). See `propagate_exact` for a reference without splitting.
+The propagation is that of `solve`, with `substeps` steps of splitting per interval. When a result is given, its steps, its
+composition and its layers are used, unless keywords say otherwise. See `propagate_exact` for a reference without splitting.
 """
 function propagate(qu::quModel, u, v = Float64[]; trajectory::Bool = true, substeps::Integer = 4, kwargs...)
     prob, U, w, t = _propagation(qu, u, v, trajectory)
-    return _trajectory(qu, propagate(prob, U, w; substeps, kwargs...), t, trajectory)
+    return _trajectory(qu, propagate(prob, U, w; substeps, v_measure = w, kwargs...), t, trajectory)
 end
-propagate(qu::quModel, r::SolveResult; substeps::Integer = r.substeps, kwargs...) = propagate(qu, r.u, r.v; substeps, kwargs...)
+function propagate(qu::quModel, r::SolveResult; kwargs...)
+    o = r.options                                    # the same layers and composition as in the solve
+    return propagate(qu, r.u, r.v; r.substeps, o.composition, o.grouping, o.dense_max, layout = o.layout.candidate, o.class_order, kwargs...)
+end
 
 """
     propagate_exact(qu, u, v = Float64[]; trajectory = true) -> (; t, q)
