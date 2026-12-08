@@ -1,0 +1,28 @@
+# # A gate on an NV centre
+#
+# The electron spin of a nitrogen-vacancy centre has dimension 3, and it is coupled to two nuclear spins 1/2. The controls
+# act on the electron only. The sites have different dimensions: `spin_matrices` gives each one the matrices of its own.
+#
+# The target gate is the one given by known controls, so that it can be reached exactly. `propagate` computes it.
+
+using quOC, LinearAlgebra
+
+γ, ω, α, β = 1.0, 0.1, [0.4, 0.3], [0.2, 0.15]
+
+nv(V) = @def begin
+    t ∈ [0, 50], time
+    U ∈ L(C³ ⊗ C² ⊗ C²), state
+    u ∈ R², control
+    (X, Y, Z) = spin_matrices, operators
+    U̇(t) == -im * (γ*Z₁^2 + ∑(ω*Z[k] + α[k-1]*Z[1]*Z[k] + β[k-1]*Z[1]*X[k] for k in 2:3) + u₁(t)*X₁ + u₂(t)*Y₁) * U(t)
+    -ones(2) ≤ u(t) ≤ ones(2)
+    gate_infidelity(U(50), V) → min
+end
+
+s = range(0, 1; length = 250)
+known = [sinpi.(2s)'; cospi.(4s)'] ./ 3
+V = only(propagate(nv(Matrix(I, 12, 12)), known; trajectory = false).q)
+qu = nv(V)
+
+options = (; N = 250)
+r = solve(qu; options...)
