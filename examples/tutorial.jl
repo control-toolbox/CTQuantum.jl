@@ -61,7 +61,7 @@ limited = solve(with_amplitudes(cnot()); N = 50)
 
 section("3. Minimum time")
 
-start = solve(with_amplitudes(cnot(; tf = 8.0)); N = 50, u0 = limited.u)
+start = solve(with_amplitudes(cnot(; tf = 8.0)); N = 50, u0 = limited.u, g_target = 1e-8)
 @show start.converged start.g maximum(start.constraints[:amplitudes])
 
 fastest = @def begin
