@@ -11,6 +11,9 @@ end
     @test U[[1, 2, 20], [1, 500, 1000]] ≈ [-0.2603876326661267 -0.07050858217555048 -0.2603449835508536;
                                           -0.04170797632840728 0.20363813227975852 -0.04328265142402345;
                                           -0.2818608348296007 0.17607440632549476 -0.28163541133973635] rtol = 1e-13
+    # every coefficient, also those that no stored run uses
+    file = joinpath(@__DIR__, "..", "bench", "target_controls.tsv")
+    @test quOC._fnv1a(Vector{UInt8}(join(readlines(file), "\n"))) == "decb203ca2c7a0a9"
     @test Targets.target_controls(2, 1000) == U[1:2, :]          # the same controls for every case
     @test_throws ErrorException Targets.target_controls(41, 1000)
     # the stored runs used the seed 11, whose numbers are those of these versions of Julia

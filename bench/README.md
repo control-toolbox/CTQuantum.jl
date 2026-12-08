@@ -19,6 +19,8 @@ The models are in `src/Benchmarks.jl`, with dimensionless coefficients. Each pro
 
 A target computed again differs slightly, by $10^{-12}$ to $10^{-10}$, with the machine and the number of threads, which can change the path of the solver. `targets.sha256` has the checksums of the targets used for the stored runs. The files themselves (49 MB) are not in the repository; with a copy of them, set `QUOC_TARGETS` to its folder.
 
+The start of a run is drawn from its seed, whose numbers may change with a future version of Julia. Each record holds the controls of its start: compare them before comparing runs made with different versions.
+
 The dataset also has older runs on B1 (an NV centre with two nuclear spins) and B2(a) (one transmon), which `run.jl` does not offer, and runs with 20 or 40 intervals.
 
 ## Adding a run to the dataset
