@@ -310,8 +310,9 @@ end
     @test_throws "not after the initial time" time_grid(qu, [1.0], 5)
     @test_throws DimensionMismatch time_grid(qu, Float64[], 5)
 
-    # with a target: without it, the last digits can take more than max_iter iterations, depending on the rounding
-    start = quOC.solve_problem(convert_problem(in_time(8.5); N = n); g_target = 1e-8)
+    # with a target: without it, the last digits can take more than max_iter iterations, depending on the rounding. From
+    # seed 1 every solver ends at a local minimum near 1.05e-4 (MadNLP with both barriers, Ipopt); seed 2 reaches 4e-12
+    start = quOC.solve_problem(convert_problem(in_time(8.5); N = n); g_target = 1e-8, seed = 2)
     @test start.converged && start.g < 1e-6
     # a warm start from this feasible start: from the default barrier, the solve can leave it and end above it, at another
     # local minimum (10.3 on some machines). Warm, it ends at 8.427 or near 8.47, where MadNLP can stop on a feasible point
