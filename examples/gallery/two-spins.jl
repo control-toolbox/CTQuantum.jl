@@ -14,7 +14,8 @@ qu = @def begin
     U ∈ L(C² ⊗ C²), state
     u ∈ R², control
     (X, Y, Z) = spin_matrices, operators    # Pauli matrices / 2
-    U̇(t) == -im * (ω*Z₂ + A*Z₁*Z₂ + B*Z₁*X₂ + u₁(t)*X₁ + u₂(t)*Y₁) * U(t)
+    H = ω*Z₂ + A*Z₁*Z₂ + B*Z₁*X₂ + u₁(t)*X₁ + u₂(t)*Y₁
+    U̇(t) == -im * H * U(t)
     u₁(t)^2 + u₂(t)^2 ≤ 1, amplitude
     gate_infidelity(U(60), CNOT) → min
 end

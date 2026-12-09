@@ -9,8 +9,9 @@ const DEVICE = Symbol(ARGS[1])
 DEVICE in (:cpu, :gpu) || error("the device is cpu or gpu, not $DEVICE")
 DEVICE === :gpu && @eval using CUDA
 include(joinpath(@__DIR__, "..", "plots.jl"))
-const NAMES = length(ARGS) > 1 ? ARGS[2:end] : ["two-spins", "nv-centre", "transmons", "detuning", "large-register", "heisenberg"]
+const NAMES = length(ARGS) > 1 ? ARGS[2:end] : ["two-spins", "minimum-time", "nv-centre", "detuning", "transmons", "cavity", "heisenberg", "ground-state", "large-register"]
 const OUT = mkpath(get(ENV, "QUOC_GALLERY_DIR", joinpath(@__DIR__, "..", "..", "docs", "results")))
+const DISKS = ("two-spins", "cavity")          # two controls in a disk: their amplitude is drawn too
 hardware() = DEVICE === :gpu ? CUDA.name(CUDA.device()) : "$(strip(Sys.cpu_info()[1].model)), $(Threads.nthreads()) threads"
 
 function definition(name)
@@ -36,13 +37,17 @@ function run(name, qu, options)
     time = r.timings[:preprocessing] + r.timings[:solver]
     v = r.verification
     open(joinpath(OUT, "$name-$DEVICE.toml"), "w") do io
-        @printf(io, "hardware = \"%s\"\nstatus = \"%s\"\nconverged = %s\ncost = %.3e\nchecked = %.3e\niterations = %d\nsubsteps = %d\ntime = %.1f\nverification = %.1f\n",
+        @printf(io, "hardware = \"%s\"\nstatus = \"%s\"\nconverged = %s\ncost = %.9e\nchecked = %.9e\niterations = %d\nsubsteps = %d\ntime = %.1f\nverification = %.1f\n",
                 hardware(), r.status, r.converged, r.g, v.g_exact, r.total_iterations, r.substeps, time, v.time)
         println(io, "v = [", join(r.v, ", "), "]\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in r.constraints), ", "), "}")
     end
+    write(joinpath(OUT, "$name-model.txt"), sprint(show, MIME("text/plain"), qu))
     print(name, " ", DEVICE, "\n", read(joinpath(OUT, "$name-$DEVICE.toml"), String), "\n")
     r.converged || @warn "$name does not converge on $DEVICE" r.status
-    svg_plot(joinpath(OUT, name * ".svg"), [("u$i", r.t, r.u[i, :], true) for i in axes(r.u, 1)];
-             title = "Controls", xlabel = "t", ylabel = "u", ylims = (-1.2, 1.2))
+    for (k, I) in enumerate(Iterators.partition(axes(r.u, 1), 4))          # at most four controls on a figure
+        series = Any[("u$i", r.t, r.u[i, :], true) for i in I]
+        name in DISKS && push!(series, ("|u|", r.t, hypot.(r.u[1, :], r.u[2, :]), true))
+        svg_plot(joinpath(OUT, k == 1 ? "$name.svg" : "$name-$k.svg"), series; title = "Controls", xlabel = "t", ylabel = "u", ylims = (-1.2, 1.2))
+    end
 end
 foreach(run, NAMES)

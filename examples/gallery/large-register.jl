@@ -19,7 +19,8 @@ register(V) = @def begin
     U ∈ L(C^d), state
     u ∈ R², control
     (X, Y, Z) = spin_matrices, operators
-    U̇(t) == -im * (γ*Z₁^2 + ∑(ω*Z[k] + α[k-1]*Z[1]*Z[k] + β[k-1]*Z[1]*X[k] for k in 2:p) + u₁(t)*X₁ + u₂(t)*Y₁) * U(t)
+    H₀ = γ*Z₁^2 + ∑(ω*Z[k] + α[k-1]*Z[1]*Z[k] + β[k-1]*Z[1]*X[k] for k in 2:p)
+    U̇(t) == -im * (H₀ + u₁(t)*X₁ + u₂(t)*Y₁) * U(t)
     -ones(2) ≤ u(t) ≤ ones(2)
     gate_infidelity(U(50), V) → min
 end

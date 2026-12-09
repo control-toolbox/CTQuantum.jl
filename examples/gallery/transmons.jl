@@ -18,8 +18,9 @@ qu = @def begin
     u ∈ R⁴, control
     a = ladder_matrix, operator
     ψ(0) == level(0, 0)
-    ψ̇(t) == -im * (∑(Δ*a[k]'*a[k] + η*a[k]'^2*a[k]^2 for k in 1:2) + J*(a₁'*a₂ + a₁*a₂') +
-                   ∑(u[2k-1](t)*(a[k] + a[k]')/2 + u[2k](t)*im*(a[k]' - a[k])/2 for k in 1:2)) * ψ(t)
+    H₀ = ∑(Δ*a[k]'*a[k] + η*a[k]'^2*a[k]^2 for k in 1:2) + J*(a₁'*a₂ + a₁*a₂')
+    drive = ∑(u[2k-1](t)*(a[k] + a[k]')/2 + u[2k](t)*im*(a[k]' - a[k])/2 for k in 1:2)
+    ψ̇(t) == -im * (H₀ + drive) * ψ(t)
     -ones(4) ≤ u(t) ≤ ones(4)
     expectation(ψ(10), P) ≤ 1e-3, leakage
     transfer_infidelity(ψ(20), bell) → min

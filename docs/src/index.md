@@ -5,11 +5,7 @@ layout: home
 hero:
   name: quOC.jl
   text: Quantum optimal control in Julia
-  tagline: Write the quantum system as on paper, and compute controls that reach a gate or a state, on CPU and GPU.
-  image:
-    light: /logo.svg
-    dark: /logo-dark.svg
-    alt: quOC.jl logo
+  tagline: Write the quantum system as on paper with OptimalControlModels.Quantum, and compute its controls on CPU and GPU.
   actions:
     - theme: brand
       text: Get started
@@ -22,8 +18,8 @@ hero:
       link: https://github.com/control-toolbox/quOC.jl
 
 features:
-  - title: Close to the mathematics
-    details: Sites, operators, Hamiltonian, constraints and cost are written with the <code>@def</code> macro of OptimalControlModels.jl.
+  - title: A modeller for quantum control
+    details: Sites, operators, Hamiltonian, constraints and cost are written as formulas, with the <code>@def</code> macro of OptimalControlModels.Quantum.
     link: /problem
   - title: Constraints
     details: Bounds and nonlinear constraints on the controls, constraints on the state at given times, parameters, free final time.
@@ -45,7 +41,7 @@ features:
 
 ## Basic usage
 
-A CNOT gate on two coupled qubits, with two bounded controls on each:
+The problem is a *model*, written with `@def` from [OptimalControlModels.Quantum](@ref problem): the sites, the operators, the Hamiltonian, the constraints and the cost, as on paper. Here, a CNOT gate on two coupled qubits, where the amplitude of the two controls of each qubit is limited:
 
 ```@example main
 using quOC
@@ -56,11 +52,17 @@ qu = @def begin
     U ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators
-    U̇(t) == -im * (Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
-    -ones(4) ≤ u(t) ≤ ones(4)
+    H = Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂
+    U̇(t) == -im * H * U(t)
+    u₁(t)^2 + u₂(t)^2 ≤ 1, disk₁
+    u₃(t)^2 + u₄(t)^2 ≤ 1, disk₂
     gate_infidelity(U(10), CNOT) → min
 end
+```
 
+No matrix of the whole system is written, nor formed: `Z₁*Z₂` is a term on two sites, and `solve` uses this structure.
+
+```@example main
 r = solve(qu; N = 50)
 (r.converged, r.g)
 ```
@@ -77,7 +79,7 @@ plot(r.t, [r.u r.u[:, end]]'; seriestype = :steppost, label = ["u₁" "u₂" "u�
 | Page | What's there |
 | :--- | :--- |
 | [Tutorial](@ref tutorial) | A first gate, how to check it, constraints, minimum time, a larger chain. |
-| [Examples](@ref examples-gallery) | Six complete problems, with their results on a GPU. |
+| [Examples](@ref examples-gallery) | Nine complete problems: gates, states, an energy, a minimum time, with their results on a GPU. |
 | [Defining a problem](@ref problem) | All that can be written in a model for quOC.jl, and what cannot. |
 | [Solve](@ref solve-overview) | How `solve` works, [all its options](@ref solve-options), the [GPU](@ref solve-gpu), [what to do when it fails](@ref solve-failures), and [how to call it from an agent](@ref solve-agents). |
 | [Reference](@ref method) | The method in short, and the [API](@ref api). |

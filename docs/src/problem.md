@@ -1,6 +1,13 @@
 # [Defining a problem](@id problem)
 
-A problem is a quantum model of [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), whose names are exported by quOC.jl. This page has what is needed for `solve`; the documentation of that package has the whole syntax, and a functional interface that builds the same models without a macro.
+quOC.jl has no format of its own for a problem: it solves the quantum models of [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), from its submodule `OptimalControlModels.Quantum`. The physics is written once, as formulas, and the model can be displayed, modified and inspected before it is solved. `using quOC` gives all the names needed.
+
+1. **Sites**, not one large space: `C³ ⊗ C² ⊗ C²` is a spin 1 and two qubits.
+2. **Operators with a name and a site**: `Z₁*X₂`, `a[k]'*a[k]`, and sums over the sites. No Kronecker product is written.
+3. **A Hamiltonian as on paper**: the modeller splits it into terms on one or two sites, and finds which ones are driven. `solve` works on these terms, and the matrix of the whole system is never formed.
+4. **Costs and constraints as formulas**: infidelities, energies, times, limits on the amplitude of a drive.
+
+This page has what is needed for `solve`; the documentation of the modeller has its whole syntax.
 
 quOC.jl solves, for a closed quantum system,
 
@@ -24,13 +31,19 @@ qu = @def begin
     U ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators
-    U̇(t) == -im * (J*Z₁*Z₂ + δ*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    H₀ = J*Z₁*Z₂ + δ*Z₂
+    H = H₀ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂
+    U̇(t) == -im * H * U(t)
     -Ω*ones(4) ≤ u(t) ≤ Ω*ones(4)
     -0.5 ≤ δ ≤ 0.5
     [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ Ω^2*ones(2), amplitudes
     gate_infidelity(U(10), CNOT) → min
 end
+```
 
+Julia displays the model as it was understood, with the terms of the Hamiltonian and their sites. Read it before a long solve. `H₀` and `H` are only names for parts of a formula, and there can be as many as useful.
+
+```@example problem
 r = solve(qu; N = 50)
 (r.converged, r.g, r.v, maximum(r.constraints[:amplitudes]))
 ```
@@ -58,7 +71,8 @@ The names of the operators are declared first, then used with the index of a sit
 | --- | --- |
 | `(X, Y, Z) = spin_matrices, operators` | Spin operators of each site, of its own dimension: the Pauli matrices divided by 2 for a qubit |
 | `a = ladder_matrix, operator` | The annihilation operator, truncated at the dimension of the site; `a[k]'` is its adjoint |
-| `n = (d -> ...), operator` | Any function of the dimension of the site that returns a matrix |
+| `n = number, operator` | An operator of your own, here with `number(d) = ladder_matrix(d)'*ladder_matrix(d)`: any function of the dimension of the site that returns a matrix |
+| `W = M, operator` | A matrix `M`, on one site, `W[a]`, or on two, `W[a, b]` |
 
 1. Units: ``\hbar = 1``, so that the coefficients are angular frequencies. The Hamiltonian is given in the rotating frame, and does not depend explicitly on the time.
 2. A term acts on one or two sites. `∑(... for k in 1:p)` writes sums, also of products on neighbouring sites.
@@ -74,7 +88,7 @@ The cost is a function of the final state and of the variable, to minimise (`→
 | `gate_infidelity(U(tf), V)` | ``1 - \lvert\mathrm{Tr}(V^* U)\rvert^2 / k^2`` | A gate, up to a global phase |
 | `gate_infidelity(U(tf), V; phase = :fixed)` | ``1 - \mathrm{Re}\,\mathrm{Tr}(V^* U) / k`` | A gate, with its phase |
 | `transfer_infidelity(ψ(tf), φ)` | ``1 - \frac 1k \sum_c \lvert\langle\varphi_c, \psi_c\rangle\rvert^2`` | A state, or several |
-| `expectation(ψ(tf), P)` | ``\frac 1k \sum_c \langle\psi_c, P\,\psi_c\rangle`` | A population, an energy |
+| `expectation(ψ(tf), P)` | ``\frac 1k \sum_c \langle\psi_c, P\,\psi_c\rangle`` | A population, an energy. `P` is a matrix, or a formula with the operators of the model: `∑(Z[a]*Z[a+1] for a in 1:p-1)` |
 | `tf` | the variable | Minimum time |
 | any other expression | as written | Your own cost, which may depend on the variable |
 
@@ -90,7 +104,9 @@ Each line can end with a label, as `, amplitudes` above, by which the result giv
 | --- | --- | --- |
 | `-ones(2) ≤ u(t) ≤ ones(2)` | Bounds on the control | On every interval |
 | `-0.5 ≤ δ ≤ 0.5` | Bounds on the variable | Once |
-| `u₁(t)^2 + u₂(t)^2 ≤ 1, disk` | A function of the control and of the variable | On every interval |
+| `u₁(t)^2 + u₂(t)^2 ≤ 1, disk` | A disk: the amplitude of a drive with two quadratures | On every interval |
+| `[u[2a-1](t)^2 + u[2a](t)^2 for a in 1:p] ≤ ones(p), disks` | One disk per site, in one line | On every interval |
+| `u₁(t)*u₂(t) + δ ≤ 1` | Any function of the control and of the variable | On every interval |
 | `δ^2 + φ^2 ≤ 9, ball` | A function of the variable | Once |
 | `expectation(ψ(5), P) ≤ 0.1, leakage` | A function of the state at a given time, or at the final time | At the nearest instant of the grid |
 | `ψ(10) == φ` | The state itself, with its phase | At this time |
@@ -110,6 +126,30 @@ tf → min
 ```
 
 The grid follows it, with the same number of intervals. `solve` starts from the middle of the bounds, or from `v0`; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
+
+## Changing and inspecting a model
+
+`@update` makes a new model from another one: add a line, or write one again with `replace`. The operators keep their names.
+
+```@example problem
+weaker = @update qu begin
+    [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ 0.25*ones(2), amplitudes, replace
+end
+solve(weaker; N = 50).g
+```
+
+The model also answers questions, which helps to check it, or to compare a result with the exact matrices on a small case:
+
+```@example problem
+(site_dimensions(qu), locality(qu), [(term.sites, is_drift(term)) for term in hamiltonian_terms(qu)])
+```
+
+```@example problem
+using LinearAlgebra
+eigvals(Hermitian(Matrix(hamiltonian_matrix(qu, 0.0, zeros(4), 0.0))))      # without control, δ = 0
+```
+
+The same models can be built without a macro, with functions such as `quantum_state!` and `hamiltonian_term!`, for instance when a program generates them.
 
 ## [What is refused](@id problem-limits)
 

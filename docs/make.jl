@@ -18,6 +18,17 @@ Base.showable(::MIME"image/png", ::Plots.Plot) = false
 # the page of the options, from `option_table()`
 write(joinpath(SRC, "solve", "options.md"), quOC._options_page())
 
+# the figures of an example: NAME.svg, NAME-2.svg, ...
+figures(name) = filter(f -> isfile(joinpath(RESULTS, f)), ["$name.svg"; ["$name-$k.svg" for k in 2:9]])
+# a small cost as a power of ten, a time or an energy with its digits
+cost(x) = abs(x) < 1e-2 ? @sprintf("%.1e", x) : @sprintf("%.5g", x)
+
+# the model as Julia displays it
+function model(name)
+    file = joinpath(RESULTS, "$name-model.txt")
+    return isfile(file) ? "\n## The model\n\nWhat Julia displays for `qu`: the sites, and the terms of the Hamiltonian found by the modeller, each on its own sites.\n\n```text\n$(read(file, String))\n```\n" : ""
+end
+
 # the pages of the gallery: the script, then its results on each device
 duration(t) = t < 120 ? @sprintf("%.1f s", t) : t < 7200 ? @sprintf("%.0f min", t / 60) : @sprintf("%.1f h", t / 3600)
 function results(name)
@@ -26,29 +37,27 @@ function results(name)
     io = IOBuffer()
     println(io, "\n## Results\n\n| `device` | Machine | Status | Cost | Cost checked | Iterations | Time |\n| --- | --- | --- | --- | --- | --- | --- |")
     for (d, r) in rows
-        @printf(io, "| `:%s` | %s | `:%s` | %.1e | %.1e | %d | %s |\n", d, r["hardware"], r["status"], r["cost"], r["checked"], r["iterations"], duration(r["time"]))
+        @printf(io, "| `:%s` | %s | `:%s` | %s | %s | %d | %s |\n", d, r["hardware"], r["status"], cost(r["cost"]), cost(r["checked"]), r["iterations"], duration(r["time"]))
     end
     println(io, "\nOn the GPU, the calls are `using CUDA`, then `solve(qu; options..., device = :gpu)`. The cost checked is `r.verification.g_exact`, ",
             "computed by a more accurate propagation of the controls found. The time is that of a second call, so without the compilation, and it does not include this check. ",
             "Another machine can follow another path: rounding differs, and these problems have many solutions.")
     isempty(last(rows)[2]["v"]) || println(io, "\nThe variable found: `r.v = [", join(round.(last(rows)[2]["v"]; digits = 3), ", "), "]`.")
-    isfile(joinpath(RESULTS, "$name.svg")) || return String(take!(io))
-    println(io, "\n![The controls found, constant on each interval of the grid.]($name.svg)")
+    isempty(figures(name)) && return String(take!(io))
+    foreach(svg -> println(io, "\n![The controls found, constant on each interval of the grid.]($svg)"), figures(name))
     println(io, "\n*The controls found, in the units of the model: they are constant on each interval of the grid.*")
     return String(take!(io))
 end
 const PUBLIC = joinpath(SRC, "public")
 mkpath(joinpath(PUBLIC, "gallery"))
-const GALLERY = ["two-spins", "nv-centre", "transmons", "detuning", "large-register", "heisenberg"]
+const GALLERY = ["two-spins", "minimum-time", "nv-centre", "detuning", "transmons", "cavity", "heisenberg", "ground-state", "large-register"]
 for name in GALLERY
     file = joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")
     Literate.markdown(file, joinpath(SRC, "examples"); name, execute = false, flavor = Literate.CommonMarkFlavor(), credit = false,
-                      postprocess = s -> s * results(name))
-    svg = joinpath(RESULTS, name * ".svg")
-    isfile(svg) && foreach(dir -> cp(svg, joinpath(dir, name * ".svg"); force = true), (joinpath(PUBLIC, "gallery"), joinpath(SRC, "examples")))
-end
-for logo in ("logo.svg", "logo-dark.svg")
-    cp(joinpath(SRC, "assets", logo), joinpath(PUBLIC, logo); force = true)
+                      postprocess = s -> s * model(name) * results(name))
+    for svg in figures(name), dir in (joinpath(PUBLIC, "gallery"), joinpath(SRC, "examples"))
+        cp(joinpath(RESULTS, svg), joinpath(dir, svg); force = true)
+    end
 end
 
 # No deployment while the repository is private: the site is built, and the CI keeps it as an artifact of the run

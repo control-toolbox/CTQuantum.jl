@@ -15,15 +15,16 @@ chain(V) = @def begin
     U ∈ L(C^fill(2, p)), state
     u ∈ R^(2p), control
     (X, Y, Z) = spin_matrices, operators
-    U̇(t) == -im * (∑(X[a]*X[a+1] + Y[a]*Y[a+1] + Z[a]*Z[a+1] for a in 1:p-1) +
-                   ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)) * U(t)
+    coupling = ∑(X[a]*X[a+1] + Y[a]*Y[a+1] + Z[a]*Z[a+1] for a in 1:p-1)
+    drive = ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)
+    U̇(t) == -im * (coupling + drive) * U(t)
     -ones(2p) ≤ u(t) ≤ ones(2p)
     gate_infidelity(U(50), V) → min
 end
 
-V = only(propagate(chain(Matrix(I, 2^p, 2^p)), target_controls(2p, 250); trajectory = false).q)
+V = only(propagate(chain(Matrix(I, 2^p, 2^p)), target_controls(2p, 1000); trajectory = false).q)
 V = V ./ norm.(eachcol(V))'                  # the columns of a target have norm 1, up to rounding
 qu = chain(V)
 
-options = (; N = 250, g_target = 1e-8)
+options = (; N = 1000, g_target = 1e-8)
 r = solve(qu; options...)
