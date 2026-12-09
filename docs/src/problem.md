@@ -94,6 +94,25 @@ The cost is a function of the final state and of the variable, to minimise (`→
 
 The first four have derivatives written by hand. Those of your own cost come from automatic differentiation: it works on the CPU and on the GPU, but the evaluation of the cost itself is on the CPU.
 
+For instance, to split the population of two qubits equally between ``|01\rangle`` and ``|10\rangle``, whatever the phases, write the cost with the entries of the state:
+
+```@example problem
+split = @def begin
+    t ∈ [0, 6], time
+    ψ ∈ C² ⊗ C², state
+    u ∈ R⁴, control
+    (X, Y, Z) = spin_matrices, operators
+    ψ(0) == [1, 0, 0, 0]
+    ψ̇(t) == -im * (Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * ψ(t)
+    -ones(4) ≤ u(t) ≤ ones(4)
+    (abs2(ψ₂(6)) - 0.5)^2 + (abs2(ψ₃(6)) - 0.5)^2 → min
+end
+r = solve(split; N = 60)
+(r.converged, r.g, abs2.(propagate_exact(split, r).q[end]))
+```
+
+Its gradient comes from [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl), the default of the option `functional_backend`, which takes any backend of [ADTypes.jl](https://github.com/SciML/ADTypes.jl): `functional_backend = AutoForwardDiff()`, after `using ADTypes, ForwardDiff`, compiles much faster on a small cost (seconds instead of minutes for the first solve above). The cost must be written with functions that the backend can differentiate.
+
 The columns of a target must have norm 1 up to rounding. After a long computation, divide them by their norm: `V ./= norm.(eachcol(V))'`.
 
 ## Constraints
