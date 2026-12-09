@@ -159,8 +159,8 @@ const OPTION_SPECS = [
           "(`nothing` with Ipopt)."),
     _spec(:barrier, :auto, (:auto, :quality_function, :monotone, :loqo), "NLP solver",
           "MadNLP's barrier update: `:monotone` (MadNLP's default), the adaptive quality function, `:loqo`. `:auto` " *
-          "takes `:monotone` for a minimum time or a constraint at the final time, and for a gate (every column of the " *
-          "propagator, whatever the cost) with bounds only and `n <= 192`, and the quality function otherwise. In minimum " *
+          "takes `:monotone` for a minimum time (a free final time) or a constraint at the final time, and for a gate " *
+          "(an infidelity on every column of the propagator, whether written as a gate or a transfer) with bounds only and `n <= 192`, and the quality function otherwise. In minimum " *
           "time (CPU, 8 problems with constraints, both versions of Julia), `:monotone` converged 16 of 16 times on one " *
           "qubit from random starts in a median of 94 iterations, the quality function 8 of 16 (MUMPS) and 13 of 16 (LDL) in " *
           "890 to 1410; from a given start the quality function failed 3 of 16 times, `:monotone` never. With a fixed time " *
@@ -178,7 +178,7 @@ const OPTION_SPECS = [
           "stage returned."),
     _spec(:linear_solver, :auto, (:auto, :ldl, :mumps), "NLP solver",
           "MadNLP's linear solver. `:auto`: `LDLSolver`, also with constraints (a departure from MadNLP's default, " *
-          "MUMPS). When to change: `:mumps` only for comparisons. With constraints (CPU, 8 problems), `LDLSolver` took " *
+          "MUMPS), and MUMPS when `madnlp_options` sets options of MUMPS only. When to change: `:mumps` only for comparisons. With constraints (CPU, 8 problems), `LDLSolver` took " *
           "the same iterations as MUMPS with a fixed time, in 2 to 4 times less time, and converged as often or more " *
           "often in minimum time, except the tutorial's with `:monotone` (8 against 10 of 10). `LDLSolver` costs 14 to 18 times less per iteration outside the passes (B5(a) `p = 4`, " *
           "CPU: 236 s against 3964 s with the quality function); on the A100, B5(b) `p = 4` 635 s " *
@@ -188,7 +188,7 @@ const OPTION_SPECS = [
           "solver used."),
     _spec(:mu_init, 0.1, ("a number > 0",), "NLP solver",
           "The initial barrier parameter (MadNLP's barrier update; Ipopt's `mu_init`); `1e-6` for a warm-started " *
-          "refinement stage with MadNLP, and, when it is not given, for a first solve with MadNLP and `barrier = :auto` " *
+          "refinement stage with MadNLP, and, when it is `0.1` (the default), for a first solve with MadNLP and `barrier = :auto` " *
           "in minimum time (or with a constraint at the final time) from a `u0` that satisfies the constraints: a warm " *
           "start. From such a start (one qubit, 16 runs) it converged in 25 iterations against 85 for `:monotone` from " *
           "`0.1`, and never ended above its start. When to change: small values (`1e-5` or less) from a " *

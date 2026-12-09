@@ -318,9 +318,12 @@ end
     # local minimum (10.3 on some machines). Warm, it ends at 8.427 or near 8.47, where MadNLP can stop on a feasible point
     # with infeasible_problem_detected: the test checks the decrease and the feasibility, and the active constraint when converged
     # the default options take it: barrier = :auto gives :monotone in minimum time, and mu_init = 1e-6 from a feasible u0
-    a = autotune(p; u0 = start.u, v0 = [8.5])
+    a = quOC.autotune(p; u0 = start.u, v0 = [8.5])
     @test a.barrier === :monotone && a.mu_init == 1e-6 && occursin("feasible u0", a.rules.mu_init)
-    @test autotune(p).mu_init == 0.1 && autotune(p; u0 = start.u, v0 = [8.5], mu_init = 0.01).mu_init == 0.01
+    @test quOC.autotune(p).mu_init == 0.1 && quOC.autotune(p; u0 = start.u, v0 = [8.5], mu_init = 0.01).mu_init == 0.01
+    # decided by the value: the options of the record, all given, repeat the run
+    @test quOC.autotune(p; u0 = start.u, v0 = [8.5], mu_init = 0.1).mu_init == 1e-6
+    @test quOC.autotune(p; u0 = start.u, v0 = [8.5], barrier = :monotone).mu_init == 0.1
     r = quOC.solve_problem(p; u0 = start.u, v0 = [8.5])
     @test r.options.barrier === :monotone && (r.options.mu_init == 1e-6 || r.options.substeps > 1)
     @test r.converged || r.status === :infeasible_problem_detected
