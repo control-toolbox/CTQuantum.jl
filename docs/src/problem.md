@@ -163,6 +163,8 @@ The same models can be built without a macro, with functions such as `quantum_st
 2. a Hamiltonian, a cost or a constraint that depends explicitly on the time;
 3. an integral cost;
 4. a constraint on the state at all times, or on the initial and final states together;
-5. a free initial time.
+5. a free initial time;
+6. a free final time together with a constraint on the state at a fixed time before it;
+7. initial states that are not orthonormal.
 
 The time grid is uniform, the systems are closed, and the computations are in double precision.

@@ -7,7 +7,7 @@ This page is for a program, or a language model, that writes and calls quOC.jl o
 1. The only entry point is `solve(qu; N = 250, options...)`. `qu` is a model written with `@def`; everything else is a keyword.
 2. All the options are in `option_table()`, as data: name, default, values allowed, group, description. A wrong name or value is an `ArgumentError` that says what is allowed. No option is needed for a first call.
 3. A call always ends with a `SolveResult` or with an error. A solve that fails is not an error: read `status`.
-4. **Success is `r.converged && r.verification.g_exact ≤ target`**, with the target you need. With `g_target`, `r.converged` is enough.
+4. **Success is `r.converged && r.verification.g_exact ≤ target`**, with the target you need, or `≥ target` for a cost to maximise. With `g_target`, `r.converged` is enough.
 5. `print_level = 0` by default: nothing is printed except warnings.
 
 ```@example agents
@@ -26,7 +26,7 @@ first(option_table(), 2)
 | --- | --- |
 | `:target` | Done |
 | `:converged` | Done if `g_exact` is low enough, otherwise as `:target_missed` |
-| `:target_missed` | Another `seed`, then `multistart = 8`, then a longer duration with more intervals |
+| `:target_missed` | If `r.g` reaches the target but `g_exact` does not, the propagation is not accurate enough: more `substeps`, or a larger `max_doublings`. Otherwise another `seed`, then `multistart = 8`, then a longer duration with more intervals |
 | `:max_time`, `:max_iter` | If the cost was still falling, continue with `u0 = r.u, v0 = r.v, mu_init = 1e-5, bound_mult_init = 1e-4` and the same `N`; otherwise as `:target_missed` |
 | `:stalled` | As `:target_missed` |
 | other | `barrier = :monotone`, then `solver = :ipopt` |

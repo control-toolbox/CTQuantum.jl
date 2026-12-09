@@ -32,7 +32,10 @@ function run(name)
 end
 
 function run(name, qu, options)
-    solve(qu; options..., device = DEVICE, max_iter = 3, substeps = 1, verify = false)
+    # both kinds of first solve are compiled: without and with the stop on a stall, which comes with the retry of MadNLP
+    short = (; device = DEVICE, max_iter = 3, substeps = 1, verify = false)
+    solve(qu; options..., short...)
+    get(options, :solver, :madnlp) === :madnlp && solve(qu; options..., short..., stall_window = 500)
     r = solve(qu; options..., device = DEVICE)
     time = r.timings[:preprocessing] + r.timings[:solver]
     v = r.verification
@@ -47,7 +50,7 @@ function run(name, qu, options)
     for (k, I) in enumerate(Iterators.partition(axes(r.u, 1), 4))          # at most four controls on a figure
         series = Any[("u$i", r.t, r.u[i, :], true) for i in I]
         name in DISKS && push!(series, ("|u|", r.t, hypot.(r.u[1, :], r.u[2, :]), true))
-        svg_plot(joinpath(OUT, k == 1 ? "$name.svg" : "$name-$k.svg"), series; title = "Controls", xlabel = "t", ylabel = "u", ylims = (-1.2, 1.2))
+        svg_plot(joinpath(OUT, "$name-$DEVICE-$k.svg"), series; title = "Controls", xlabel = "t", ylabel = "u", ylims = (-1.2, 1.2))
     end
 end
 foreach(run, NAMES)

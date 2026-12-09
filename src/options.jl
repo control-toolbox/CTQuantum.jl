@@ -381,7 +381,7 @@ function _options_page()
             print(io, "| `", s.name, "` | ", _fmt_default(s.default), " | ", _fmt_allowed(s.allowed), " |\n")
         end
         for s in specs
-            print(io, "\n### `", s.name, "`\n\n", replace(s.doc, "When to change:" => "\n\n*When to change:*", "Resolved:" => "\n\n*In `r.options`:*"), "\n")
+            print(io, "\n### `", s.name, "`\n\n", replace(s.doc, r"When to change( \(.*?\))?:" => m -> "\n\n*$m*", "Resolved:" => "\n\n*In `r.options`:*"), "\n")
         end
     end
     return String(take!(io))
@@ -470,6 +470,11 @@ function solve_options(; kwargs...)
     names = fieldnames(SolveOptions)
     for k in keys(kwargs)
         k in names || throw(ArgumentError("unknown option `$k`; the options are $(join(names, ", ")) (option_table() describes them)"))
+    end
+    # a value of a wrong type, such as a string in place of a symbol: the same kind of error as for a wrong value
+    for (k, x) in pairs(kwargs)
+        ok = try convert(fieldtype(SolveOptions, k), x); true catch; false end
+        ok || throw(ArgumentError("$k = $(repr(x)): not a value of this option; allowed: $(_fmt_allowed(only(s for s in OPTION_SPECS if s.name === k).allowed))"))
     end
     o = SolveOptions(; kwargs...)
     o.solver in (:madnlp, :ipopt) || throw(ArgumentError("solver must be :madnlp or :ipopt, got :$(o.solver)"))

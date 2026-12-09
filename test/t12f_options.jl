@@ -54,6 +54,13 @@ end
     end
 end
 
+@testset "a value of a wrong type says what is allowed" begin
+    for (k, x) in ((:solver, "ipopt"), (:device, "gpu"), (:seed, 1.5), (:max_iter, "many"), (:verify, :yes))
+        e = try solve_options(; k => x) catch err; err end
+        @test e isa ArgumentError && startswith(e.msg, "$k = ") && occursin("allowed", e.msg)
+    end
+end
+
 @testset "solver options passed through, and the collisions" begin
     # a key that quOC sets is an error naming the quOC option
     e = try solve_options(; madnlp_options = (; tol = 1e-9)) catch err; err end

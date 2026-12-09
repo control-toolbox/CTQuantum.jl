@@ -1,7 +1,7 @@
 # The documentation, from the root of the repository:
 #
-#     julia --project=docs -e 'using Pkg; Pkg.instantiate()'
-#     julia --project=docs docs/make.jl
+#     julia --startup-file=no --project=docs -e 'using Pkg; Pkg.instantiate()'
+#     julia --startup-file=no --project=docs docs/make.jl
 #
 # The site is in docs/build/1; to read it: python3 docs/serve.py, then http://localhost:8000. The pages on `solve` and the tutorial run their code. The examples of the gallery do not: they
 # need a GPU or a long time. Their results are in docs/results, written by examples/gallery/run.jl.
@@ -18,8 +18,11 @@ Base.showable(::MIME"image/png", ::Plots.Plot) = false
 # the page of the options, from `option_table()`
 write(joinpath(SRC, "solve", "options.md"), quOC._options_page())
 
-# the figures of an example: NAME.svg, NAME-2.svg, ...
-figures(name) = filter(f -> isfile(joinpath(RESULTS, f)), ["$name.svg"; ["$name-$k.svg" for k in 2:9]])
+# the devices on which an example was run, and the figures of the last one, whose variable is shown too: the figure
+# NAME-DEVICE-k.svg of the results is NAME-k.svg on the site, and NAME.svg is the first one
+devices(name) = [d for d in ("cpu", "gpu") if isfile(joinpath(RESULTS, "$name-$d.toml"))]
+figures(name) = isempty(devices(name)) ? Pair{String,String}[] :
+    [f => (k == 1 ? "$name.svg" : "$name-$k.svg") for k in 1:9 for f in ("$name-$(last(devices(name)))-$k.svg",) if isfile(joinpath(RESULTS, f))]
 # a small cost as a power of ten, a time or an energy with its digits
 cost(x) = abs(x) < 1e-2 ? @sprintf("%.1e", x) : @sprintf("%.5g", x)
 
@@ -32,7 +35,7 @@ end
 # the pages of the gallery: the script, then its results on each device
 duration(t) = t < 120 ? @sprintf("%.1f s", t) : t < 7200 ? @sprintf("%.0f min", t / 60) : @sprintf("%.1f h", t / 3600)
 function results(name)
-    rows = [d => TOML.parsefile(joinpath(RESULTS, "$name-$d.toml")) for d in ("cpu", "gpu") if isfile(joinpath(RESULTS, "$name-$d.toml"))]
+    rows = [d => TOML.parsefile(joinpath(RESULTS, "$name-$d.toml")) for d in devices(name)]
     isempty(rows) && return "\n## Results\n\n*To come: this example has not been run yet.*\n"
     io = IOBuffer()
     println(io, "\n## Results\n\n| `device` | Machine | Status | Cost | Cost checked | Iterations | Time |\n| --- | --- | --- | --- | --- | --- | --- |")
@@ -44,7 +47,7 @@ function results(name)
             "Another machine can follow another path: rounding differs, and these problems have many solutions.")
     isempty(last(rows)[2]["v"]) || println(io, "\nThe variable found: `r.v = [", join(round.(last(rows)[2]["v"]; digits = 3), ", "), "]`.")
     isempty(figures(name)) && return String(take!(io))
-    foreach(svg -> println(io, "\n![The controls found, constant on each interval of the grid.]($svg)"), figures(name))
+    foreach(f -> println(io, "\n![The controls found, constant on each interval of the grid.]($(last(f)))"), figures(name))
     println(io, "\n*The controls found, in the units of the model: they are constant on each interval of the grid.*")
     return String(take!(io))
 end
@@ -55,8 +58,8 @@ for name in GALLERY
     file = joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")
     Literate.markdown(file, joinpath(SRC, "examples"); name, execute = false, flavor = Literate.CommonMarkFlavor(), credit = false,
                       postprocess = s -> s * model(name) * results(name))
-    for svg in figures(name), dir in (joinpath(PUBLIC, "gallery"), joinpath(SRC, "examples"))
-        cp(joinpath(RESULTS, svg), joinpath(dir, svg); force = true)
+    for (file, svg) in figures(name), dir in (joinpath(PUBLIC, "gallery"), joinpath(SRC, "examples"))
+        cp(joinpath(RESULTS, file), joinpath(dir, svg); force = true)
     end
 end
 
