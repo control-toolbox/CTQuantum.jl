@@ -3,9 +3,9 @@ status = "converged"
 converged = true
 cost = 2.982244837e+00
 checked = 2.982244837e+00
-iterations = 514
+iterations = 491
 substeps = 1
-time = 20.3
+time = 17.5
 verification = 0.9
-v = [2.982244837348173]
-constraints = {disks = 1.0000000084687144, target = 0.0010000099997037326}
+v = [2.982244837348312]
+constraints = {variable_1 = 2.982244837348312, disks = 1.0000000084687126, target = 0.0010000099997043987}

@@ -1,11 +1,11 @@
 hardware = "NVIDIA H100 NVL"
 status = "converged"
 converged = true
-cost = 5.440092821e-15
-checked = 7.660538870e-15
-iterations = 99
+cost = -1.998401444e-15
+checked = 9.214851104e-15
+iterations = 101
 substeps = 1
-time = 3.6
-verification = 1.1
+time = 1.4
+verification = 0.9
 v = []
-constraints = {leakage = 0.00010710719999599712}
+constraints = {leakage = 0.0001071256137556439, control_1 = 0.3317923068905049}
