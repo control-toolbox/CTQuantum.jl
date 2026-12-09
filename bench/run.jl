@@ -1,10 +1,10 @@
-# One benchmark solve with quOC, recorded for the dataset:
+# One benchmark solve with quOC, with its record:
 #
 #     julia --startup-file=no --project -t 16 bench/run.jl <case> <gate|transfer> <cpu|gpu> [option=value ...]
 #
 # for example `bench/run.jl B4_p6 gate cpu barrier=monotone seed=2`. The cases are in cases.jl; the options are those of
 # `solve` (option_table()), and tol = 1e-8, max_iter = 3000 unless given. On a GPU, use --project=test/gpu.
-# The record goes to bench/dataset/runs, or to the folder QUOC_RECORD_DIR; then rebuild the table (dataset/build.jl).
+# The record goes to bench/runs (not tracked), or to the folder QUOC_RECORD_DIR.
 using Printf
 include("cases.jl")
 
@@ -38,7 +38,7 @@ tag = (; benchmark = c.name, p = something(c.p, ""), problem = PROBLEM, target =
 # a short solve first, so that the times do not include the compilation
 solve_problem(prob; OPTIONS..., device = DEVICE, max_iter = 2, multistart_iter = 2, substeps = 1, verify = false)
 r = solve_problem(prob; OPTIONS..., device = DEVICE, record_tag = tag,
-          record = get(ENV, "QUOC_RECORD_DIR", joinpath(@__DIR__, "dataset", "runs")))
+          record = get(ENV, "QUOC_RECORD_DIR", joinpath(@__DIR__, "runs")))
 @printf("%s %s, n = %d, %s, target %s: %s, infidelity %.4e (exact flow %.4e), %d iterations, %.1f s\n", CASE, PROBLEM, c.n,
         DEVICE, c.origin, r.status, r.g, exact_infidelity(c, r.u, PROBLEM), r.total_iterations,
         r.timings[:preprocessing] + r.timings[:solver])

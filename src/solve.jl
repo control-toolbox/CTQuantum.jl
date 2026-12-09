@@ -74,7 +74,7 @@ function _lbfgs_init_value(nlp::quNLPModel, o::SolveOptions, x0::AbstractVector)
 end
 
 # barrier = :auto: the monotone update for the gates of a small system without constraints, the quality function
-# for the rest. The runs behind the limit are in bench/dataset
+# for the rest. The measurements behind the limit are in the text of the option (OPTION_SPECS)
 const MONOTONE_MAX_N = 192
 _auto_barrier(prob::quProblem) = prob.g isa GateFunctional && isempty(prob.points) && prob.c === nothing &&
     prob.h === nothing && dimension(prob.model) <= MONOTONE_MAX_N ? :monotone : :quality_function

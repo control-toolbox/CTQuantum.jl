@@ -1,6 +1,7 @@
 # The run record of solve: the option and its checks, one JSON file per solve in the
 # directory asked for, its sections and the caller's tag, and the arrays of the side file, read back to the bit.
 using quOC, Test, Random
+import JSON
 using quOC: solve_options, quProblem, GateFunctional, propagate_exact, solve_problem
 import quOC.Benchmarks as B
 
@@ -34,6 +35,15 @@ import quOC.Benchmarks as B
         u = reshape(reinterpret(Float64, bytes[off+1:off+8*2*N]), 2, N)
         @test u == r.u
     end
+    # the fields that the table of the runs reads (it is built outside the repository): keep them, or change it too
+    x = JSON.parse(s)
+    @test x["resolved"]["linear_solver"] == "ldl" && x["start"]["from_seed"] === true && x["tag"]["note"] == "test"
+    @test x["outcome"]["total_iterations"] == r.total_iterations && x["outcome"]["status"] == string(r.status)
+    @test x["outcome"]["converged"] == r.converged && x["outcome"]["history"] isa AbstractVector
+    @test haskey(x["outcome"]["timings"], "preprocessing") && haskey(x["outcome"]["timings"], "solver")
+    @test all(haskey(x["options"], k) for k in ("solver", "barrier", "device", "seed", "retry"))
+    @test all(haskey(x["machine"], k) for k in ("gpu", "cpu", "julia_threads")) && haskey(x["versions"], "quOC_commit")
+    @test prod(x["problem"]["dims"]) == 4 && x["problem"]["m"] == 2 && x["problem"]["N"] == N
     # two solves, two records; the inner solves of retry and multistart are not recorded
     solve_problem(prob; kw..., record = d, multistart = 2, multistart_iter = 1)
     @test length(filter(endswith(".json"), readdir(d))) == 2

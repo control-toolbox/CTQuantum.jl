@@ -16,7 +16,7 @@ end
     @test quOC._fnv1a(Vector{UInt8}(join(readlines(file), "\n"))) == "decb203ca2c7a0a9"
     @test Targets.target_controls(2, 1000) == U[1:2, :]          # the same controls for every case
     @test_throws ErrorException Targets.target_controls(41, 1000)
-    # the stored runs used the seed 11, whose numbers are those of these versions of Julia
+    # the recorded runs used the seed 11, whose numbers are those of these versions of Julia
     if VERSION < v"1.14-"
         for model in (quOC.Benchmarks.b4(3), quOC.Benchmarks.b5a(10))
             prob = quProblem(model; N = 1000, tf = 50.0, g = (v, Q) -> 0.0, ulo = fill(-1.0, model.m), uup = fill(1.0, model.m), check = false)

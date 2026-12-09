@@ -11,7 +11,7 @@ include("target_controls.jl")
 
 const N, TF = 1000, 50.0
 
-# the model of a case, its name in the dataset and its size p (nothing for B2(c))
+# the model of a case, its name in the records and its size p (nothing for B2(c))
 function case_model(case)
     case == "B2c" && return B.b2c(), "B2(c)", nothing
     m = match(r"^(B4|B5a|B5b|B2b)_p(\d+)$", case)

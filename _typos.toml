@@ -21,5 +21,4 @@ extend-exclude = [
     "*.json",
     "*.svg",
     "*.toml",
-    "bench/dataset/*.tsv",
 ]
