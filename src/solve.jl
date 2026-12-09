@@ -693,8 +693,8 @@ function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
 end
 
 # multistart: probes from the seeded starts, multistart_iter iterations each (s = 1 or the given substeps, no
-# verification), stopped at the first feasible probe below multistart_tol; the best probe (feasible by g,
-# feasible by g, then infeasible by the violation) is continued with a small barrier under the other options (a probe at
+# verification), stopped at the first feasible probe below multistart_tol; the best probe (feasible
+# by g, converged or not, then infeasible by the violation) is continued with a small barrier under the other options (a probe at
 # g_target is the last one, and its continuation only verifies and refines it, see _start_at_target). The result
 # is the continuation's, with the probes' iterations, times and passes added and one history entry per probe before its
 # own. Once max_time is spent or the user stops, no new probe or continuation starts and the best probe is returned, verified if asked.
