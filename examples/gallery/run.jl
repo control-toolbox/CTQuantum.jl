@@ -11,7 +11,7 @@ DEVICE === :gpu && @eval using CUDA
 include(joinpath(@__DIR__, "..", "plots.jl"))
 const NAMES = length(ARGS) > 1 ? ARGS[2:end] : ["two-spins", "minimum-time", "nv-centre", "detuning", "transmons", "cavity", "heisenberg", "ground-state", "large-register", "multi-nvc"]
 const OUT = mkpath(get(ENV, "QUOC_GALLERY_DIR", joinpath(@__DIR__, "..", "..", "docs", "results")))
-const DISKS = ("two-spins", "cavity")          # two controls in a disk: their amplitude is drawn too
+const DISKS = ("two-spins", "cavity", "multi-nvc")        # two controls in a disk: their amplitude is drawn too
 hardware() = DEVICE === :gpu ? CUDA.name(CUDA.device()) : "$(strip(Sys.cpu_info()[1].model)), $(Threads.nthreads()) threads"
 
 function definition(name)
@@ -33,9 +33,10 @@ end
 
 function run(name, qu, options)
     # both kinds of first solve are compiled: without and with the stop on a stall, which comes with the retry of MadNLP
+    # (where the retry applies: stall_window is refused elsewhere)
     short = (; device = DEVICE, max_iter = 3, substeps = 1, verify = false)
     solve(qu; options..., short...)
-    get(options, :solver, :madnlp) === :madnlp && solve(qu; options..., short..., stall_window = 500)
+    autotune(qu; options..., device = DEVICE).retry === :multistart && solve(qu; options..., short..., stall_window = 500)
     r = solve(qu; options..., device = DEVICE)
     time = r.timings[:preprocessing] + r.timings[:solver]
     v = r.verification

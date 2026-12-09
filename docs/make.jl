@@ -53,7 +53,7 @@ function results(name)
 end
 const PUBLIC = joinpath(SRC, "public")
 mkpath(joinpath(PUBLIC, "gallery"))
-const GALLERY = ["two-spins", "minimum-time", "nv-centre", "detuning", "transmons", "cavity", "heisenberg", "ground-state", "large-register"]
+const GALLERY = ["two-spins", "minimum-time", "nv-centre", "detuning", "transmons", "cavity", "heisenberg", "ground-state", "large-register", "multi-nvc"]
 for name in GALLERY
     file = joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")
     Literate.markdown(file, joinpath(SRC, "examples"); name, execute = false, flavor = Literate.CommonMarkFlavor(), credit = false,

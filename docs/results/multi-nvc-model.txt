@@ -1,0 +1,26 @@
+Quantum optimal control problem (autonomous)
+  time       t ∈ [t0, tf], t0 = 0.0, tf = 5.0
+  state      U(t) ∈ L(C³ ⊗ C² ⊗ C³ ⊗ C²)
+  control    u(t) ∈ R², components u₁, u₂
+  initial    U(t0) = identity
+  operators  X, Y, Z
+  objective  minimise gate infidelity of U(tf)
+  dynamics   dU/dt = -i H U, with 17 terms in H (13 drift)
+      :term_1   1.0 on site 1
+      :term_2   0.5 on site 1
+      :term_3   0.1 on site 2
+      :term_4   0.05 on site 2
+      :term_5   1.0 on site 3
+      :term_6   0.5 on site 3
+      :term_7   0.1 on site 4
+      :term_8   0.05 on site 4
+      :term_9   1.0 on sites (1, 2)
+      :term_10  1.0 on sites (1, 2)
+      :term_11  1.0 on sites (3, 4)
+      … and 6 more
+  constraints
+    control (2 rows)
+      :control_1  -0.5 ≤ u₁(t) ≤ 0.5
+      :control_1  -0.5 ≤ u₂(t) ≤ 0.5
+    input (1 row)
+      :amplitude  u₁(t)^2 + u₂(t)^2 ≤ 0.25

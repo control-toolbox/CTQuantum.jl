@@ -22,7 +22,7 @@ multi_nvc(V) = @def begin
          Apar*Z₃*Z₄ + Aperp*(X₃*X₄ + Y₃*Y₄) + A1*Z₁*Z₃
     H = H₀ + u₁(t)*(X₁ + X₃) + u₂(t)*(Y₁ + Y₃)
     U̇(t) == -im * H * U(t)
-    -Ω ≤ u(t) ≤ Ω
+    -Ω*ones(2) ≤ u(t) ≤ Ω*ones(2)
     u₁(t)^2 + u₂(t)^2 ≤ Ω^2, amplitude
     gate_infidelity(U(tf), V) → min
 end
