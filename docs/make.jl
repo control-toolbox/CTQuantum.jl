@@ -31,6 +31,7 @@ function results(name)
     println(io, "\nOn the GPU, the calls are `using CUDA`, then `solve(qu; options..., device = :gpu)`. The cost checked is `r.verification.g_exact`, ",
             "computed by a more accurate propagation of the controls found. The time is that of a second call, so without the compilation, and it does not include this check. ",
             "Another machine can follow another path: rounding differs, and these problems have many solutions.")
+    isempty(last(rows)[2]["v"]) || println(io, "\nThe variable found: `r.v = [", join(round.(last(rows)[2]["v"]; digits = 3), ", "), "]`.")
     isfile(joinpath(RESULTS, "$name.svg")) || return String(take!(io))
     println(io, "\n![The controls found, constant on each interval of the grid.]($name.svg)")
     println(io, "\n*The controls found, in the units of the model: they are constant on each interval of the grid.*")
