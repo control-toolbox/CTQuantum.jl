@@ -368,12 +368,16 @@ const _DEFAULT_MU_INIT = 0.1
 function _warm_start(prob::quProblem, o::SolveOptions, nlp)
     (o.solver === :madnlp && o.barrier === :auto && o.u0 !== nothing && o.mu_init == _DEFAULT_MU_INIT &&
      _final_constraint(prob)) || return false
+    nlp.meta.ncon == 0 && return false
+    return _feasible(nlp, nlp.meta.x0)
+end
+# whether the point x (of the scaled variables of nlp) meets the bounds and the constraints, to 1e-6 relative
+function _feasible(nlp, x)
     meta = nlp.meta
-    meta.ncon == 0 && return false
-    x = meta.x0
     tol(b) = 1e-6 * max(1.0, abs(b))
     inside(a, lo, up) = all(i -> lo[i] - tol(lo[i]) <= a[i] <= up[i] + tol(up[i]), eachindex(a))
     inside(x, meta.lvar, meta.uvar) || return false
+    meta.ncon == 0 && return true
     k = deepcopy(nlp.counters)               # an evaluation of the rule, not of the solver: the counters are kept
     c = NLPModels.cons(nlp, x)
     foreach(f -> setfield!(nlp.counters, f, getfield(k, f)), fieldnames(typeof(k)))
@@ -381,6 +385,22 @@ function _warm_start(prob::quProblem, o::SolveOptions, nlp)
 end
 const _WARM_START_RULE = "a feasible u0 in minimum time (or with a constraint at the final time): the warm start, from 1e-6 " *
                          "(MadNLP, barrier = :auto)"
+# A false infeasibility: MadNLP 0.11 can stop with infeasible_problem_detected at a point that meets every
+# constraint, with its stationarity not met (seen in minimum time, from random and from feasible starts). From that
+# point, the warm start (:monotone, or :loqo when given, from mu_init = 1e-6) then converges, to a lower cost; at a true
+# infeasibility the point fails the test of _feasible and nothing is done. Returns the second solve, or nothing.
+const _FALSE_INFEASIBLE_RULE = "after infeasible_problem_detected at a point that meets the constraints: a second solve " *
+                               "from that point, warm-started (:monotone, mu_init = 1e-6)"
+function _second_solve(nlp::quNLPModel, o::SolveOptions, st, clock)
+    (o.solver === :madnlp && st !== nothing && st.status === :infeasible_problem_detected &&
+     time() < clock.deadline && _feasible(nlp, st.x)) || return nothing
+    copyto!(nlp.meta.x0, st.x)
+    ow = _set(o; barrier = o.barrier === :loqo ? :loqo : :monotone, mu_init = _WARM_MU_INIT)
+    return _run_solver(nlp, ow, nothing, clock)
+end
+# the second solve is kept when it converges, or ends at a feasible point at a cost no higher
+_keep_second(nlp, st, st2) = st2 !== nothing &&
+    (_solved(st2.status) || (_feasible(nlp, st2.x) && st2.f <= st.f))
 function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = nothing)
     user = o.callback === nothing && o.g_target === nothing ? nothing : _UserCallback(o, clock.t0)
     if o.solver === :madnlp
@@ -582,6 +602,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
     stopped = :none                         # :user_stop or :max_time once the solve is stopped
     ranwarm = false                         # whether the solve of the stage returned was warm-started
     warmstart = false                       # whether the first stage starts from a small barrier (_warm_start)
+    secondsolve = false                     # whether the first stage is the second solve of _second_solve
     f0 = nothing                            # the cost at the start (check_start)
     # a start that may be stationary: a seeded one, or zero controls; a u0 of the user's own is often a previous solution
     check_start &= o.u0 === nothing || all(iszero, o.u0)
@@ -617,6 +638,25 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
             end
             st === nothing || (it += st.iter)
             st !== nothing && _stopped(st.status) && (stopped = st.status)
+            # a false infeasibility of the first stage (_second_solve): once more from its point
+            if warm === nothing && stopped === :none
+                ts += @elapsed st2 = _second_solve(nlp, o, st, clock)
+                if st2 !== nothing
+                    it += st2.iter
+                    _stopped(st2.status) && (stopped = st2.status)
+                    push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = NaN, retried = false))
+                    if _keep_second(nlp, st, st2)
+                        push!(notes, "the solver stopped with infeasible_problem_detected at a point that meets the " *
+                                     "constraints; a second solve from it, warm-started, ended $(st2.status) and is returned")
+                        st = st2
+                        secondsolve = true
+                    else
+                        push!(notes, "the solver stopped with infeasible_problem_detected at a point that meets the " *
+                                     "constraints (to 1e-6), and is no minimum; a second solve from it ended $(st2.status); " *
+                                     "the point is returned (try u0 = r.u, v0 = r.v, or solver = :ipopt)")
+                    end
+                end
+            end
             if warm !== nothing && (st === nothing || !_solved(st.status)) && stopped === :none &&
                time() < clock.deadline
                 # a warm-started refinement that throws or does not converge (seen once with Ipopt,
@@ -718,6 +758,9 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
     end
     ro = _resolved_options(prob, o, nlp, explicit; s, warm = ranwarm, init_value = get(st, :init_value, nothing))
     warmstart && !ranwarm && (ro = _merge_options(ro, (; mu_init = _WARM_MU_INIT), (; mu_init = _WARM_START_RULE)))
+    secondsolve && !ranwarm &&
+        (ro = _merge_options(ro, (; barrier = o.barrier === :loqo ? :loqo : :monotone, mu_init = _WARM_MU_INIT),
+                             (; barrier = _FALSE_INFEASIBLE_RULE, mu_init = _FALSE_INFEASIBLE_RULE)))
     return SolveResult(collect(range(0, prob.tf; length = N + 1)), Matrix(U), collect(v), e.f, Dict{Symbol,Array{Float64}}(),
                        Matrix(c), d, collect(h), rep, s, history, status,
                        _solved(status) && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,

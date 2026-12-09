@@ -333,6 +333,22 @@ end
     q = integrate(qu, ts, r.u, r.v[1])
     @test ε / 10 < gate_infidelity(q, CNOT) <= ε * (1 + 1e-3)                        # feasible, and near the bound
     r.converged || @warn "OCM, minimum time: MadNLP stopped at a feasible point" status = r.status tf = r.v[1]
+
+    # a false infeasibility (_second_solve): from a feasible point that MadNLP declared infeasible (here the solution
+    # above, given as such), a second solve, warm-started, is run and kept; from an infeasible point (the seeded start,
+    # far from the target), or with Ipopt, nothing is done
+    o = quOC.solve_options()
+    clock = quOC._new_clock(o)
+    nlp = quOC._stage_model(p, o, r.u, r.v, 1, nothing, quOC._gpu_knobs(o, ()))
+    st = (status = :infeasible_problem_detected, x = copy(nlp.meta.x0), f = r.g, iter = 0)
+    @test quOC._feasible(nlp, st.x)
+    st2 = quOC._second_solve(nlp, o, st, clock)
+    @test st2 !== nothing && quOC._keep_second(nlp, st, st2) && st2.f <= r.g + 1e-6
+    @test quOC._second_solve(nlp, quOC.solve_options(solver = :ipopt), st, clock) === nothing
+    @test quOC._second_solve(nlp, o, (; st..., status = :max_iter), clock) === nothing
+    far = quOC._stage_model(p, o, quOC.initial_guess(p; seed = 1)..., 1, nothing, quOC._gpu_knobs(o, ()))
+    @test !quOC._feasible(far, far.meta.x0)
+    @test quOC._second_solve(far, o, (; st..., x = copy(far.meta.x0)), clock) === nothing
     r.converged && @test isapprox(gate_infidelity(q, CNOT), ε; rtol = 1e-3)         # the constraint is active
     @test isapprox(q, propagate_exact(p, r.u, r.v).qN; atol = 1e-6)
     @info "OCM, minimum time" duration = r.v[1] - SWITCH iterations = r.total_iterations status = r.status

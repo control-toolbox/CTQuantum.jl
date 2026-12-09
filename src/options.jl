@@ -191,7 +191,10 @@ const OPTION_SPECS = [
           "refinement stage with MadNLP, and, when it is `0.1` (the default), for a first solve with MadNLP and `barrier = :auto` " *
           "in minimum time (or with a constraint at the final time) from a `u0` that satisfies the constraints: a warm " *
           "start. From such a start (one qubit, 16 runs) it converged in 25 iterations against 85 for `:monotone` from " *
-          "`0.1`, and never ended above its start. When to change: small values (`1e-5` or less) from a " *
+          "`0.1`, and never ended above its start. Also `1e-6`, with `:monotone` (`:loqo` when given), for a second solve " *
+          "when MadNLP stops with `infeasible_problem_detected` at a point that meets the constraints (to 1e-6 relative): " *
+          "from 14 such points in minimum time (CPU, `n <= 8`), the second solve converged 14 times, to a time 0.3 to " *
+          "1.5 % shorter, and at a true infeasibility it is not run. When to change: small values (`1e-5` or less) from a " *
           "start close to a solution; on the B4 `p = 7` gate `1e-5` with `:monotone` converged (493 iterations), " *
           "the default did not."),
     _spec(:bound_mult_init, 1.0, ("a number > 0",), "NLP solver",
