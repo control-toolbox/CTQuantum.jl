@@ -26,6 +26,7 @@ quOC.jl solves quantum optimal control problems by direct shooting on the unitar
 - MadNLP is pinned to 0.11.0 for performance: do not change it without measuring the benchmarks again.
 - The environment `test/gpu` is committed with its `Manifest.toml`: do not update it as a side effect.
 - A change that affects speed is measured with `bench/run.jl` before and after, on the same machine. The records of the runs are kept outside this repository.
+- Every relevant finding made while solving a problem or a class of problems (a failure, a local minimum, a start or an option that changes the outcome) is analysed, and its runs are added to the dataset of the runs, kept outside this repository. The rules of `autotune` are improved from that dataset, step by step, and come here as code and as the texts of the options.
 - This repository has the code, its tests, its documentation and the script of its benchmarks. Internal notes, plans and comparisons with other tools do not go here: not in the files, nor in issues, pull requests, branch names or commit messages.
 - Use `--startup-file=no` when running Julia.
 - The public interface is made of the functions exported by `src/quOC.jl`, on the models of OptimalControlModels. The internal types (`quProblem`, `quHamiltonian`, `Term`, ...) are not exported: the tests import them by `test/internals.jl`.

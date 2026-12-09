@@ -1,5 +1,18 @@
 # quOC.jl
 
+The quOC.jl package is part of the [control-toolbox ecosystem](https://github.com/control-toolbox): it solves the quantum optimal control problems written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), in the family of [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl).
+
+| **Category** | **Badge** |
+|:----------------------|:----------|
+| **CI / Build** | [![Build Status](https://github.com/control-toolbox/quOC.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/control-toolbox/quOC.jl/actions/workflows/CI.yml?query=branch%3Amain) [![Documentation](https://github.com/control-toolbox/quOC.jl/actions/workflows/Documentation.yml/badge.svg?branch=main)](https://github.com/control-toolbox/quOC.jl/actions/workflows/Documentation.yml?query=branch%3Amain) |
+| **License** | [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/control-toolbox/quOC.jl/blob/main/LICENSE) |
+
+## About control-toolbox
+
+The **control-toolbox** ecosystem ([control-toolbox.org](https://control-toolbox.org)) brings together [Julia](https://julialang.org) packages for mathematical control and its applications. Its root package, [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl), models and solves optimal control problems defined by ordinary differential equations. [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl) holds the models of the ecosystem, among them the quantum models of its submodule `OptimalControlModels.Quantum`, and quOC.jl is the solver of the ecosystem for these quantum models.
+
+## About quOC.jl
+
 Quantum optimal control by direct shooting on the unitary group, on CPU and GPU, in Julia.
 
 quOC.jl computes piecewise constant controls $u$ and parameters $v$ that minimise a final cost, for instance a gate infidelity, for a closed quantum system
