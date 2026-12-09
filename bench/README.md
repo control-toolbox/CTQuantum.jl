@@ -2,8 +2,9 @@
 
 - `cases.jl`: the benchmark problems.
 - `target_controls.jl`, `target_controls.tsv`: the controls that define the target gates.
-- `run.jl`: one solve with quOC, recorded for the dataset.
-- `dataset/`: all the recorded runs, as one table. The rules of `autotune` were derived from it, and it is meant to grow.
+- `run.jl`: one solve with quOC, with its record.
+
+The records of the runs, and the table built from them, are kept outside this repository. The rules of `autotune` were derived from them; the text of each option gives the measurements behind its rule.
 
 ## The problems
 
@@ -21,24 +22,13 @@ A target computed again differs slightly, by $10^{-12}$ to $10^{-10}$, with the 
 
 The start of a run is drawn from its seed, whose numbers may change with a future version of Julia. Each record holds the controls of its start: compare them before comparing runs made with different versions.
 
-The dataset also has older runs on B1 (an NV centre with two nuclear spins) and B2(a) (one transmon), which `run.jl` does not offer, and runs with 20 or 40 intervals.
+## Running a case
 
-## Adding a run to the dataset
+The record of the run is written to `bench/runs/` (not tracked), or to the folder `QUOC_RECORD_DIR`:
 
-1. Run the case. The record is written to `dataset/runs/`:
-
-   ```sh
-   julia --startup-file=no --project -t 16 bench/run.jl B4_p6 gate cpu
-   julia --startup-file=no --project=test/gpu -t 16 bench/run.jl B4_p6 gate gpu barrier=monotone
-   ```
-
-2. Rebuild the table:
-
-   ```sh
-   julia --startup-file=no --project=bench/dataset -e 'using Pkg; Pkg.instantiate()'
-   julia --startup-file=no --project=bench/dataset bench/dataset/build.jl
-   ```
-
-3. Commit the record and the table, and open a pull request. A test checks that the table matches the records.
+```sh
+julia --startup-file=no --project -t 16 bench/run.jl B4_p6 gate cpu
+julia --startup-file=no --project=test/gpu -t 16 bench/run.jl B4_p6 gate gpu barrier=monotone
+```
 
 For a new problem, add its model to `src/Benchmarks.jl` and its name to `cases.jl`.

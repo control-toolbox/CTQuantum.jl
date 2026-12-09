@@ -62,7 +62,7 @@ The Hamiltonian does not depend explicitly on time, the time grid is uniform, th
 
 ## Benchmarks
 
-`bench/` has the benchmark problems and the dataset of all recorded runs: see [bench/README.md](bench/README.md).
+`bench/` has the benchmark problems and the script that runs them: see [bench/README.md](bench/README.md).
 
 ## Tests
 

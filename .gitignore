@@ -7,3 +7,4 @@ LocalPreferences.toml
 # the pinned environment is committed whole
 !test/gpu/Manifest.toml
 !test/gpu/LocalPreferences.toml
+bench/runs/
