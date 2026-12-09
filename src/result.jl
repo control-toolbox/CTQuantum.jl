@@ -107,7 +107,7 @@ Base.hash(a::ResolvedOptions, h::UInt) = hash(NamedTuple(a), hash(:ResolvedOptio
 Base.show(io::IO, a::ResolvedOptions) = print(io, "ResolvedOptions(", length(OPTION_SPECS), " options)")
 function Base.show(io::IO, ::MIME"text/plain", a::ResolvedOptions)
     gpu = a.device === :gpu
-    print(io, "quOC options: n = ", a.n, ", ", a.ncol, " columns, device ", repr(a.device),
+    print(io, "quOC options: n = ", a.n, ", ", a.ncol, a.ncol == 1 ? " column" : " columns", ", device ", repr(a.device),
           gpu ? "" : ", $(a.column_blocks) block(s) of columns")
     rows = NTuple{3,String}[]
     for s in OPTION_SPECS
