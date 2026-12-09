@@ -145,7 +145,7 @@ const OPTION_SPECS = [
     _spec(:lbfgs_history, 100, ("an integer ≥ 1",), "NLP solver",
           "The limited-memory history. When to change: keep 100; not below 60. Measured (B0 and " *
           "B1, MadNLP / Ipopt iterations): history 20 fails on the B1 gate and the B0 minimum time, which " *
-          "converge from 60 (B1 gate at 100: 441 / 867); with MadNLP and MUMPS the solver's own time grows with it, " *
+          "converge from 60; with MadNLP and MUMPS the solver's own time grows with it, " *
           "`linear_solver = :ldl` removes most of that cost."),
     _spec(:lbfgs_init, :scalar2, (:scalar1, :scalar2, :scalar3, :scalar4), "NLP solver",
           "The initial scaling of the limited-memory matrix. When to change: rarely; `:scalar1` (the " *
@@ -165,15 +165,15 @@ const OPTION_SPECS = [
           "qubit from random starts in a median of 94 iterations, the quality function 8 of 16 (MUMPS) and 13 of 16 (LDL) in " *
           "890 to 1410; from a given start the quality function failed 3 of 16 times, `:monotone` never. With a fixed time " *
           "and constraints both converged as often. On gates (H100, `N = 1000`, 8 starts, then 4 new ones), `:monotone` converged as often or more " *
-          "often, and faster: B4 `p = 4` (`n = 24`) 8 of 8 against 3 of 8, B4 `p = 6` (`n = 96`) 42 s against " *
-          "126 s, B4 `p = 7` (`n = 192`) 282 s against 538 s in total on the new starts; at `n = 384` both took the " *
+          "often, and faster: B4 `p = 4` (`n = 24`) 8 of 8 against 3 of 8, B4 `p = 6` (`n = 96`) about 3 times less time " *
+          "(mean 48 s against 143 s), B4 `p = 7` (`n = 192`) 282 s against 538 s in total on the new starts; at `n = 384` both took the " *
           "same time, hence the limit. One of the new starts of B4 `p = 3` failed under `:monotone` only. " *
           "A warm-started refinement stage uses `:monotone` from `mu_init = 1e-6`, except under `:loqo`, which " *
           "keeps its own update from the same `mu_init` (madsuite-org/MadNLP.jl#764). When to change (where the " *
-          "update chosen stalls): the other one. Away from gates, the quality function converged 13 of 18 large B4 " *
-          "and B5 problems against 3 of 16 for `:monotone`, but `:monotone` is better on B5(a) `p = 10` transfer " *
-          "(0.038 against 0.208). With `linear_solver = :ldl`, `:monotone` was faster on B5(a) `p = 4` (CPU, 32 s " *
-          "against 236 s) and slower on B5(b) `p = 4` and B2(b) `p = 5` (A100, 1294 against 635 s, 2994 against " *
+          "update chosen stalls): the other one. Away from gates, on the transfers of B4 and B5 with `n >= 96`, the quality " *
+          "function converged on 6 problems of 9, `:monotone` on 1 of 5. " *
+          "With `linear_solver = :ldl`, `:monotone` was faster on B5(a) `p = 4` (CPU, 34 s " *
+          "against 228 s) and slower on B5(b) `p = 4` and B2(b) `p = 5` (A100, 1294 against 635 s, 2994 against " *
           "1612 s). MadNLP only (Ipopt: its `mu_strategy`, through `ipopt_options`). Resolved: the update of the " *
           "stage returned."),
     _spec(:linear_solver, :auto, (:auto, :ldl, :mumps), "NLP solver",
@@ -181,7 +181,7 @@ const OPTION_SPECS = [
           "MUMPS), and MUMPS when `madnlp_options` sets options of MUMPS only. When to change: `:mumps` only for comparisons. With constraints (CPU, 8 problems), `LDLSolver` took " *
           "the same iterations as MUMPS with a fixed time, in 2 to 4 times less time, and converged as often or more " *
           "often in minimum time, except the tutorial's with `:monotone` (8 against 10 of 10). `LDLSolver` costs 14 to 18 times less per iteration outside the passes (B5(a) `p = 4`, " *
-          "CPU: 236 s against 3964 s with the quality function); on the A100, B5(b) `p = 4` 635 s " *
+          "CPU: about 230 s against 3400 to 5100 s with the quality function); on the A100, B5(b) `p = 4` 635 s " *
           "against 3476 s and B2(b) `p = 5` 1612 s against 4663 s (the later runs also have faster GPU kernels); " *
           "where the passes dominate it gains nothing (B5(b) `p = 5` CPU, monotone, 106738 s against 104765 s). " *
           "MadNLP only (Ipopt: MUMPS, its default, unless `ipopt_options` sets `linear_solver`). Resolved: the " *

@@ -15,14 +15,15 @@ r = solve(qu; N = 250, options...)
 
 ## How many intervals
 
-The default, 250, was chosen on problems of duration 50 whose coefficients are at most 3: from there on, more intervals gave the same infidelity at a higher cost, and fewer than 100 were not enough for some of them. A longer duration, or controls that must vary faster, need more. If the infidelity stays above what you expect, try twice as many.
+The default, 250, was chosen on problems of duration 50 whose coefficients are at most 3: from there on, more intervals gave the same infidelity at a higher cost, and fewer were not always enough: one of them did not converge with 100. A longer duration, or controls that must vary faster, need more. If the infidelity stays above what you expect, try twice as many.
 
 ## The result
 
 | Field | Content |
 | --- | --- |
-| `converged` | Whether the solver met its tolerance, or `g_target` is reached, and the result is refined |
+| `converged` | Whether the solver met its tolerance, or `g_target` is reached, and, with `substeps = :auto`, the result is refined |
 | `status` | The reason of the end, in the table below |
+| `solver_status` | The status of the solver itself, as MadNLP or Ipopt gives it |
 | `g` | The cost, with the sign of the model |
 | `t`, `u`, `v` | The grid (`N + 1` instants), the controls (one row per control, one column per interval), the variable |
 | `constraints` | The values of the constraints, by label |
@@ -36,12 +37,12 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 | `:converged` | The optimality conditions hold. It can be a local minimum: read `g` |
 | `:target` | `g_target` is reached, also by the check |
 | `:target_missed` | The solver converged above `g_target`, or only the model is below it |
-| `:max_iter`, `:max_time` | A limit was reached; the result is the best one so far |
+| `:max_iter`, `:max_time` | A limit was reached; the result is the last iterate of the solver, which need not be the best one it saw |
 | `:stalled` | The cost stopped decreasing (`stall_window`) |
 | `:user_stop` | The `callback` returned `true` |
-| other | The status of the solver, as `:restoration_failed` |
+| other | With MadNLP, its status, as `:restoration_failed` or `:infeasible_problem_detected`; with Ipopt, `:unknown` or `:infeasible`, and Ipopt's own status in `solver_status` |
 
-`converged` is also `false` when the solver converged and the discretisation could not be refined enough; `refined` is then `false`.
+With `substeps = :auto`, `converged` is also `false` when the solver converged and the discretisation could not be refined enough; `refined` is then `false`. With a fixed `substeps`, `converged` follows the solver (or `g_target`), and `refined` only reports whether the gap is below `refine_tol`.
 
 ## Looking at the choices
 
