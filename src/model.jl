@@ -152,16 +152,17 @@ function check_model(model::quHamiltonian)
 end
 
 """
-    check_drift(model, u0, v, rng)
+    check_drift(model, u0, v, rng; ulo, uup)
 
-`coef` returns `K` finite reals at `(u0, v)` and at three random controls, and the
+`coef` returns `K` finite reals at `(u0, v)` and at three random controls, inside the
+bounds `ulo`, `uup` (none by default), and the
 coefficient of every drift term is the same at all four to `1e-14` (relative).
 """
-function check_drift(model::quHamiltonian, u0, v, rng::AbstractRNG)
+function check_drift(model::quHamiltonian, u0, v, rng::AbstractRNG; ulo = fill(-Inf, model.m), uup = fill(Inf, model.m))
     drift = findall(t -> t.drift, model.terms)
     a0 = _coef_checked(model, u0, v)
     for _ in 1:3
-        a = _coef_checked(model, randn(rng, model.m), v)
+        a = _coef_checked(model, _random_point(rng, ulo, uup), v)
         for k in drift
             abs(a[k] - a0[k]) <= 1e-14 * max(abs(a0[k]), abs(a[k]), floatmin(Float64)) ||
                 throw(ArgumentError("term $k is flagged drift but its coefficient depends on the controls"))
@@ -169,6 +170,10 @@ function check_drift(model::quHamiltonian, u0, v, rng::AbstractRNG)
     end
     return nothing
 end
+
+# uniform inside finite bounds, otherwise at a random distance from the finite bound, or from zero
+_random_point(rng, lo, up) = Float64[isfinite(l) && isfinite(r) ? l + rand(rng) * (r - l) : isfinite(l) ? l + abs(randn(rng)) :
+                                     isfinite(r) ? r - abs(randn(rng)) : randn(rng) for (l, r) in zip(lo, up)]
 
 function _coef_checked(model::quHamiltonian, u, v)
     a = model.coef(u, v)
