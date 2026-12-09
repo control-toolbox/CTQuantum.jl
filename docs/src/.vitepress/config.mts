@@ -19,6 +19,7 @@ const baseTemp = {
 
 const nav = [
   { text: 'Home', link: '/index' },
+  { text: 'control-toolbox', link: 'https://control-toolbox.org' },
   { component: 'VersionPicker' }
 ]
 

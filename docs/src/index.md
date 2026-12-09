@@ -5,7 +5,7 @@ layout: home
 hero:
   name: quOC.jl
   text: Quantum optimal control in Julia
-  tagline: Write the quantum system as on paper with OptimalControlModels.Quantum, and compute its controls on CPU and GPU.
+  tagline: Part of the OptimalControl.jl ecosystem of control-toolbox. Write the quantum system as on paper with OptimalControlModels.Quantum, and compute its controls on CPU and GPU.
   actions:
     - theme: brand
       text: Get started
@@ -16,8 +16,14 @@ hero:
     - theme: alt
       text: GitHub
       link: https://github.com/control-toolbox/quOC.jl
+    - theme: alt
+      text: control-toolbox
+      link: https://control-toolbox.org
 
 features:
+  - title: Part of the control-toolbox ecosystem
+    details: quOC.jl belongs to the OptimalControl.jl ecosystem of control-toolbox.org. Its problems are the quantum models of OptimalControlModels.jl, written with the same <code>@def</code> syntax as every optimal control problem of the ecosystem.
+    link: https://control-toolbox.org
   - title: A modeller for quantum control
     details: Sites, operators, Hamiltonian, constraints and cost are written as formulas, with the <code>@def</code> macro of OptimalControlModels.Quantum.
     link: /problem
