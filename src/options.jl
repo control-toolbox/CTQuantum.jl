@@ -207,8 +207,9 @@ const OPTION_SPECS = [
           "which Ipopt would drop, is an error)."),
     _spec(:multistart, 1, ("an integer ≥ 1",), "robustness",
           "`1` (off); `K > 1`: probe the starts of seeds `seed`, ..., `seed + K - 1` for `multistart_iter` " *
-          "iterations each, stop probing at the first feasible probe with `g < multistart_tol`, and continue the best " *
-          "probe (converged, then feasible by the lower `g`, then infeasible by the lower primal infeasibility) " *
+          "iterations each (the variable drawn between its bounds after the first probe, unless `v0` is given), stop probing at " *
+          "the first feasible probe with `g < multistart_tol`, and continue the best " *
+          "probe (feasible by the lower `g`, converged or not, then infeasible by the lower primal infeasibility) " *
           "with a small barrier (MadNLP `:monotone`, `mu_init = 1e-6`) under the other options; the iterations " *
           "and times count the probes. Not with `u0`. When to change: where the start decides the basin " *
           "(it solves B4 `p = 4` and lowers the B5(a) `p = 10` transfer 4.6 times); about 1.6 times the cost where " *
@@ -216,14 +217,15 @@ const OPTION_SPECS = [
     _spec(:multistart_iter, 200, ("an integer ≥ 1",), "robustness",
           "The iterations of a multistart probe."),
     _spec(:multistart_tol, 1e-6, ("a number > 0",), "robustness",
-          "The objective below which a feasible probe ends the probing. Not used for a cost to maximise, where only `g_target` " *
-          "ends it."),
+          "The objective below which a feasible probe ends the probing. For a minimised `gate_infidelity` or " *
+          "`transfer_infidelity` only (any other cost, an energy for instance, can be below it at any probe), where " *
+          "only `g_target` ends it."),
     _spec(:retry, :multistart, (:multistart, :none), "robustness",
           "`:multistart` (the default): only for a cost that is a minimised `gate_infidelity` or " *
           "`transfer_infidelity` with no constraint other than bounds; when the solve ends unconverged with " *
-          "`g > retry_tol` (with `g_target`: when it misses the target, converged or not) and `max_iter ≥ retry_after` (a shorter `max_iter` is a deliberate cap, never retried, nor " *
+          "`g > retry_tol`, or converges at the cost of its start (a stationary start) above it (with `g_target`: when it misses the target, converged or not) and `max_iter ≥ retry_after` (a shorter `max_iter` is a deliberate cap, never retried, nor " *
           "is a solve with `multistart > 1`), solve again with `multistart = retry_multistart` from the seeded starts " *
-          "and keep the better (converged, then feasible by the lower `g`, then by the lower primal infeasibility); the iterations and times count both. When " *
+          "and keep the one with the lower `g`, converged or not; the iterations and times count both. When " *
           "to change: `:none` when a failed solve should fail fast; it costs nothing where the solve converges, 2 " *
           "to 2.7 times a failed solve on a trapped case (B5(a) `p = 6` gate), and turns B4 `p = 4` into a " *
           "converged solve. Resolved: `:multistart` where it applies, else `:none`."),
@@ -237,7 +239,8 @@ const OPTION_SPECS = [
           "`k > 0` (MadNLP): stop the solve with status `:stalled` once the objective has not fallen below half its " *
           "value `k` iterations earlier and is above `1e-6`. When to " *
           "change: to cut a stalled run short (a few hundred iterations); with Ipopt use `callback`. A positive " *
-          "value holds for every solve of `retry`, the first one included. Only for a cost to minimise. Resolved: `retry_after` on the first solve of a retry with MadNLP when `0`."),
+          "value holds for every solve of `retry`, the first one included. Only where `retry` applies (a cost that goes to zero; " *
+          "a minimum time, for instance, would stop at the first check), else an error. Resolved: `retry_after` on the first solve of a retry with MadNLP when `0`."),
     _spec(:vscale, 1.0, ("a number > 0", "a vector of length q"), "NLP solver",
           "The scale of the variables `v`. When to change: to bring the variables to order 1; no measurement."),
     _spec(:u0, nothing, (nothing, "an m × N matrix or a vector"), "start",

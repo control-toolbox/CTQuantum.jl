@@ -11,7 +11,7 @@ r = solve(qu; N = 250, options...)
 1. The model is checked and converted, and the Hamiltonian is split into layers of commuting terms.
 2. An interior point solver, MadNLP or Ipopt, minimises the cost over the controls and the variable, from a random smooth start or from `u0` and `v0`.
 3. The result is verified: the controls are propagated with more accuracy. If the gap is above `refine_tol`, the number of steps per interval is doubled and the solve goes on from where it was.
-4. If the cost is an infidelity, the only constraints are bounds, and the solver did not converge, other random starts are tried (`retry`).
+4. If the cost is an infidelity, the only constraints are bounds, and the solver did not converge (or converged where it started), other random starts are tried (`retry`), and the attempt with the lower cost is kept.
 
 ## How many intervals
 

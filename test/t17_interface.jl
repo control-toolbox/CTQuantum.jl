@@ -149,6 +149,47 @@ end
     end
     @test_logs propagate(constant, ones(1, 4))
     @test_throws ArgumentError solve(qu; N = 0)
+    @test_throws "unknown keyword" propagate(qu, u; nonsense = 1)
+end
+
+# the inputs and the starts: internal keywords are not options; the options of MadNLP with Ipopt are said to be unused; a
+# multistart on an energy runs every probe; a solve that converges where it started says so, and the retry runs
+@testset "inputs and starts" begin
+    qs = @def begin
+        t ∈ [0, 4], time
+        ψ ∈ C², state
+        u ∈ R², control
+        (X, Y, Z) = spin_matrices, operators
+        ψ(0) == [1, 0]
+        ψ̇(t) == -im * (Z₁ + u₁(t)*X₁ + u₂(t)*Y₁) * ψ(t)
+        -ones(2) ≤ u(t) ≤ ones(2)
+        transfer_infidelity(ψ(4), [0, 1]) → min
+    end
+    for k in (:_notes, :_model, :_clock, :_check_start)
+        @test_throws "unknown option" solve(qs; N = 8, k => nothing)
+        @test_throws "unknown option" autotune(qs; N = 8, k => nothing)
+    end
+    @test_logs (:warn, r"MadNLP only") match_mode = :any solve(qs; N = 8, solver = :ipopt, barrier = :monotone)
+    qe = @def begin
+        t ∈ [0, 4], time
+        ψ ∈ C², state
+        u ∈ R², control
+        (X, Y, Z) = spin_matrices, operators
+        ψ(0) == [1, 0]
+        ψ̇(t) == -im * (u₁(t)*X₁ + u₂(t)*Y₁) * ψ(t)
+        -ones(2) ≤ u(t) ≤ ones(2)
+        expectation(ψ(4), Z₁) → min
+    end
+    r = solve(qe; N = 8, multistart = 4)
+    @test count(h -> haskey(h, :probe), r.history) == 4 && r.g ≈ -0.5 atol = 1e-6
+    a = autotune(qs; N = 8, multistart = 3)
+    @test a.lbfgs_init_value === :auto && occursin("each probe", a.rules.lbfgs_init_value)
+    @test occursin("1 column,", repr("text/plain", a))
+    # u0 = 0: |0⟩ is an eigenstate of the drift, the gradient is zero, and the solver stops at once at infidelity 1
+    rz = @test_logs (:warn, r"converged at the cost of its start") match_mode = :any solve(qs; N = 8, u0 = zeros(2, 8), retry = :none)
+    @test rz.converged && rz.g ≈ 1
+    rr = solve(qs; N = 8, u0 = zeros(2, 8))
+    @test haskey(rr.history[1], :retry) && rr.g < 1e-6
 end
 
 @testset "record of a model" begin
