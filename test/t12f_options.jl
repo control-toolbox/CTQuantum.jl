@@ -168,6 +168,10 @@ end
                   c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [1.0])
     ac = autotune(pc; substeps = 1)
     @test ac.linear_solver === :mumps && ac.retry === :none && occursin("not a built-in infidelity", ac.rules.retry)
+    # the barrier: monotone for a gate without constraints, the quality function with constraints, the given one
+    @test a.barrier === :monotone && occursin("n = $(quOC.MONOTONE_MAX_N)", a.rules.barrier)
+    @test ac.barrier === :quality_function
+    @test autotune(prob; barrier = :loqo).barrier === :loqo && autotune(prob; barrier = :loqo).rules.barrier == "given"
     rc = solve_problem(pc; substeps = 1)
     @test rc.options == ac
     @test ac.ncol == 1 && ac.n == quOC.dimension(m)

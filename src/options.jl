@@ -156,17 +156,21 @@ const OPTION_SPECS = [
           "MadNLP 0.11.0 and throws on another MadNLP version. When to change: `1` gives MadNLP's own " *
           "first matrix, which stalls on the reproducer of that issue. Ignored with Ipopt. Resolved: the value passed " *
           "(`nothing` with Ipopt)."),
-    _spec(:barrier, :quality_function, (:quality_function, :monotone, :loqo), "NLP solver",
-          "MadNLP's barrier update: the adaptive quality function (a departure from MadNLP's default), " *
-          "`:monotone` (MadNLP's default), `:loqo`. A warm-started refinement stage uses `:monotone` from " *
-          "`mu_init = 1e-6`, except under `:loqo`, which keeps its own update from the same `mu_init` " *
-          "(madsuite-org/MadNLP.jl#764). When to change: try `:monotone` where the quality function " *
-          "stalls. The quality function converged 13 of 18 large B4 and B5 problems against 3 of 16 for `:monotone`, with no case " *
-          "converged by `:monotone` and not by it, but `:monotone` is better on B5(a) `p = 10` transfer (0.038 against " *
-          "0.208) and B4 `p = 4`. With `linear_solver = :ldl`, `:monotone` was faster on B5(a) `p = 4` " *
-          "(CPU, 32 s against 236 s) and slower on B5(b) `p = 4` and B2(b) `p = 5` (A100, 1294 against " *
-          "635 s, 2994 against 1612 s). MadNLP only (Ipopt: its `mu_strategy`, through `ipopt_options`). " *
-          "Resolved: the update of the stage returned."),
+    _spec(:barrier, :auto, (:auto, :quality_function, :monotone, :loqo), "NLP solver",
+          "MadNLP's barrier update: `:monotone` (MadNLP's default), the adaptive quality function, `:loqo`. `:auto` " *
+          "takes `:monotone` for a gate (`GateFunctional`) with bounds only and `n <= 192`, and the quality function " *
+          "otherwise. On gates (H100, `N = 1000`, 8 starts, then 4 new ones), `:monotone` converged as often or more " *
+          "often, and faster: B4 `p = 4` (`n = 24`) 8 of 8 against 3 of 8, B4 `p = 6` (`n = 96`) 42 s against " *
+          "126 s, B4 `p = 7` (`n = 192`) 282 s against 538 s in total on the new starts; at `n = 384` both took the " *
+          "same time, hence the limit. One of the new starts of B4 `p = 3` failed under `:monotone` only. " *
+          "A warm-started refinement stage uses `:monotone` from `mu_init = 1e-6`, except under `:loqo`, which " *
+          "keeps its own update from the same `mu_init` (madsuite-org/MadNLP.jl#764). When to change (where the " *
+          "update chosen stalls): the other one. Away from gates, the quality function converged 13 of 18 large B4 " *
+          "and B5 problems against 3 of 16 for `:monotone`, but `:monotone` is better on B5(a) `p = 10` transfer " *
+          "(0.038 against 0.208). With `linear_solver = :ldl`, `:monotone` was faster on B5(a) `p = 4` (CPU, 32 s " *
+          "against 236 s) and slower on B5(b) `p = 4` and B2(b) `p = 5` (A100, 1294 against 635 s, 2994 against " *
+          "1612 s). MadNLP only (Ipopt: its `mu_strategy`, through `ipopt_options`). Resolved: the update of the " *
+          "stage returned."),
     _spec(:linear_solver, :auto, (:auto, :ldl, :mumps), "NLP solver",
           "MadNLP's linear solver. `:auto`: `LDLSolver` when the NLP has bounds only, MUMPS (MadNLP's default) " *
           "when it has constraints (a departure from MadNLP's default). When to change: `:mumps` only " *
@@ -409,7 +413,7 @@ Base.@kwdef struct SolveOptions
     lbfgs_history::Int = 100
     lbfgs_init::Symbol = :scalar2
     lbfgs_init_value::Any = :auto
-    barrier::Symbol = :quality_function
+    barrier::Symbol = :auto
     linear_solver::Symbol = :auto
     mu_init::Float64 = 0.1
     bound_mult_init::Float64 = 1.0
@@ -501,8 +505,8 @@ function solve_options(; kwargs...)
         throw(ArgumentError("lbfgs_init_value must be :auto or a positive number, got $(o.lbfgs_init_value)"))
     o.linear_solver in (:auto, :ldl, :mumps) ||
         throw(ArgumentError("linear_solver must be :auto, :ldl or :mumps, got :$(o.linear_solver)"))
-    o.barrier in (:monotone, :quality_function, :loqo) ||
-        throw(ArgumentError("barrier must be :monotone, :quality_function or :loqo, got :$(o.barrier)"))
+    o.barrier in (:auto, :monotone, :quality_function, :loqo) ||
+        throw(ArgumentError("barrier must be :auto, :monotone, :quality_function or :loqo, got :$(o.barrier)"))
     isfinite(o.mu_init) && o.mu_init > 0 || throw(ArgumentError("mu_init must be positive, got $(o.mu_init)"))
     isfinite(o.bound_mult_init) && o.bound_mult_init > 0 ||
         throw(ArgumentError("bound_mult_init must be positive, got $(o.bound_mult_init)"))

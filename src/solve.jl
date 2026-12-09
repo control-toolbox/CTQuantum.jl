@@ -73,11 +73,18 @@ function _lbfgs_init_value(nlp::quNLPModel, o::SolveOptions, x0::AbstractVector)
     return 1 / (2ρ0)
 end
 
+# barrier = :auto: the monotone update for the gates of a small system without constraints, the quality function
+# for the rest. The runs behind the limit are in bench/dataset
+const MONOTONE_MAX_N = 192
+_auto_barrier(prob::quProblem) = prob.g isa GateFunctional && isempty(prob.points) && prob.c === nothing &&
+    prob.h === nothing && dimension(prob.model) <= MONOTONE_MAX_N ? :monotone : :quality_function
+_barrier(prob::quProblem, o::SolveOptions) = o.barrier === :auto ? _auto_barrier(prob) : o.barrier
+
 # MadNLP's barrier update: built as MadNLP builds its default
 # (mu_min = min(1e-4, tol) / (barrier_tol_factor + 1), barrier_tol_factor = 10), with mu_init
-function _madnlp_barrier(o::SolveOptions)
-    B = o.barrier === :monotone ? MadNLP.MonotoneUpdate : o.barrier === :quality_function ?
-        MadNLP.QualityFunctionUpdate : MadNLP.LOQOUpdate
+function _madnlp_barrier(o::SolveOptions, barrier::Symbol)
+    B = barrier === :monotone ? MadNLP.MonotoneUpdate : barrier === :quality_function ? MadNLP.QualityFunctionUpdate :
+        barrier === :loqo ? MadNLP.LOQOUpdate : throw(ArgumentError("barrier :$barrier is not resolved"))
     return B{Float64}(; mu_min = min(1e-4, o.tol) / 11, mu_init = o.mu_init)
 end
 # The barrier of a warm-started refinement stage: monotone, from a small barrier parameter, as the continuation
@@ -304,7 +311,7 @@ function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = 
                            quasi_newton_options = MadNLP.QuasiNewtonOptions(; max_history = o.lbfgs_history,
                                                                             init_strategy = _madnlp_init(o.lbfgs_init),
                                                                             init_value = iv),
-                           barrier = warm === nothing ? _madnlp_barrier(o) : _madnlp_warm_barrier(o),
+                           barrier = warm === nothing ? _madnlp_barrier(o, _barrier(nlp.prob, o)) : _madnlp_warm_barrier(o),
                            dual_initialized = warm !== nothing,
                            print_level = o.print_level == 0 ? MadNLP.ERROR : MadNLP.INFO)
         status = st.status == MadNLP.SOLVE_SUCCEEDED ? :converged :
@@ -754,7 +761,7 @@ function _resolved_options(prob::quProblem, o::SolveOptions, nlp, explicit; s::I
     vals[:lbfgs_init_value] = madnlp ? init_value : nothing
     vals[:linear_solver] = madnlp ? (o.linear_solver === :auto ? (nlp.meta.ncon == 0 ? :ldl : :mumps) : o.linear_solver) :
                            Symbol(get(ipo, :linear_solver, "mumps"))
-    vals[:barrier] = madnlp ? (warm ? (o.barrier === :loqo ? :loqo : :monotone) : o.barrier) :
+    vals[:barrier] = madnlp ? (warm ? (o.barrier === :loqo ? :loqo : :monotone) : _barrier(prob, o)) :
                      Symbol(get(ipo, :mu_strategy, "monotone"))
     vals[:mu_init] = madnlp && warm ? _WARM_MU_INIT : o.mu_init
     vals[:gpu_threads_forward] = fwd === nothing ? nothing : fwd.threads
@@ -781,7 +788,8 @@ function _resolved_options(prob::quProblem, o::SolveOptions, nlp, explicit; s::I
         linear_solver = !madnlp ? "Ipopt: its default unless ipopt_options sets it" :
                         o.linear_solver === :auto ? "LDLSolver with bounds only, MUMPS with constraints" : "given",
         barrier = !madnlp ? "Ipopt: its mu_strategy (monotone unless ipopt_options sets it)" :
-                  warm ? "the warm-started refinement stage" : _src(:barrier, explicit, "default: the quality function"),
+                  warm ? "the warm-started refinement stage" :
+                  o.barrier === :auto ? ":monotone for a gate without constraints up to n = $MONOTONE_MAX_N, else the quality function" : "given",
         mu_init = madnlp && warm ? "the warm-started refinement stage" : _src(:mu_init, explicit, "default: 0.1"),
         retry = _src(:retry, explicit, "where it applies: a multistart from the seeded starts after an unconverged solve"),
         stall_window = _src(:stall_window, explicit, "default: off"),

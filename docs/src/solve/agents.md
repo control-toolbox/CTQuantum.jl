@@ -29,7 +29,7 @@ first(option_table(), 2)
 | `:target_missed` | If `r.g` reaches the target but `g_exact` does not, the propagation is not accurate enough: more `substeps`, or a larger `max_doublings`. Otherwise another `seed`, then `multistart = 8`, then a longer duration with more intervals |
 | `:max_time`, `:max_iter` | If the cost was still falling, continue with `u0 = r.u, v0 = r.v, mu_init = 1e-5, bound_mult_init = 1e-4` and the same `N`; otherwise as `:target_missed` |
 | `:stalled` | As `:target_missed` |
-| other | `barrier = :monotone`, then `solver = :ipopt` |
+| other | the other barrier update than `r.options.barrier` (`:monotone` or `:quality_function`), then `solver = :ipopt` |
 
 5. Change one option at a time, and compare `r.options`, where every `:auto` is replaced by the value used.
 

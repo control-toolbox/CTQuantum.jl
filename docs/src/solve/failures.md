@@ -42,7 +42,7 @@ rescued.history
 2. If the status is `:max_iter` and the infidelity is already low enough, the gate is found: give your target as `g_target`.
 3. Try other starts: a few values of `seed`, or `multistart = 8`. There is no automatic retry for a problem with constraints other than bounds or with a cost of your own, nor, without `g_target`, after a solve that converged to a poor value.
 4. Give the system more time, and more intervals with it. Then shorten it step by step, with the last controls as `u0`.
-5. Try `barrier = :monotone`, then `solver = :ipopt`. None is better on every problem.
+5. Try the other barrier update than the one in `r.options.barrier` (`:monotone` or `:quality_function`), then `solver = :ipopt`. None is better on every problem.
 
 While you experiment, set `max_time`, in seconds, and `record = "runs"` to keep a file with the model, the options and the outcome of each run.
 

@@ -34,15 +34,17 @@ import quOC.Benchmarks as B
     @info "T12: the same with init_value = 1 (MadNLP's own B0)" r1.g
     @test r1.g > 0.9
 
-    # the barrier options: the default is the quality function; :monotone, MadNLP's
-    # own default, is built as MadNLP builds it; the other updates run on the same case
-    @test solve_options().barrier === :quality_function && solve_options().mu_init == 0.1
-    @test quOC._madnlp_barrier(solve_options()) isa quOC.MadNLP.QualityFunctionUpdate
+    # the barrier options: the default :auto is resolved by the problem (here a transfer: the quality function);
+    # :monotone, MadNLP's own default, is built as MadNLP builds it; the other updates run on the same case
+    @test solve_options().barrier === :auto && solve_options().mu_init == 0.1
+    @test quOC._barrier(prob, solve_options()) === :quality_function
+    @test quOC._madnlp_barrier(solve_options(), :quality_function) isa quOC.MadNLP.QualityFunctionUpdate
+    @test_throws ArgumentError quOC._madnlp_barrier(solve_options(), :auto)
     @test_throws ArgumentError solve_options(barrier = :adaptive)
     @test_throws ArgumentError solve_options(mu_init = 0.0)
-    bd, bm = quOC._madnlp_barrier(solve_options(barrier = :monotone)), quOC.MadNLP.MonotoneUpdate(1e-8, 10.0)
+    bd, bm = quOC._madnlp_barrier(solve_options(), :monotone), quOC.MadNLP.MonotoneUpdate(1e-8, 10.0)
     @test all(getfield(bd, k) == getfield(bm, k) for k in fieldnames(typeof(bm)))
-    @test quOC._madnlp_barrier(solve_options(barrier = :loqo, mu_init = 1e-5)).mu_init == 1e-5
+    @test quOC._madnlp_barrier(solve_options(mu_init = 1e-5), :loqo).mu_init == 1e-5
     rq = solve_problem(prob; kw..., barrier = :monotone)
     @info "T12: barrier = :monotone" rq.g
     @test isfinite(rq.g)
