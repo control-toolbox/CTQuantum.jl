@@ -401,12 +401,12 @@ status `:user_stop`), and `SolveResult.options` holds the options as resolved, e
 by what was chosen, with the rule behind each choice; `autotune(prob; device, options...)` gives
 the same without solving and `option_table()` lists every option.
 """
-function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _model = nothing, _check_start::Bool = true,
+function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _model = nothing, _note_start::Bool = true,
                        kwargs...)
     # `_clock` (internal): the start and the deadline of the outermost solve (option max_time), passed to the
     # inner solves of the retry and of multistart. `_notes` (internal): the warnings about the result, which an inner
     # solve leaves to the outermost one, so that only those about the result returned are shown. `_model` (internal): what
-    # the run record says of the model of OptimalControlModels. `_check_start` (internal): false for the continuation of
+    # the run record says of the model of OptimalControlModels. `_note_start` (internal): false for the continuation of
     # multistart, whose start is a solution already (no note when it converges where it started)
     o = solve_options(; kwargs...)
     _check_device(prob, o)
@@ -415,7 +415,7 @@ function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _mod
     notes = _notes === nothing ? String[] : _notes
     _notes === nothing && o.solver === :ipopt && (ign = intersect(keys(kwargs), _MADNLP_ONLY); !isempty(ign)) &&
         push!(notes, "solver = :ipopt: " * join(ign, ", ") * " (MadNLP only) not used; see ipopt_options for the options of Ipopt")
-    r = _solve(prob, o, clock, notes, _check_start; kwargs..., record = false)
+    r = _solve(prob, o, clock, notes, _note_start; kwargs..., record = false)
     _notes === nothing && foreach(n -> (@warn n), notes)
     o.record === false && return r
     U0, v0 = initial_guess(prob; u0 = o.u0, v0 = o.v0, seed = o.seed)
@@ -693,7 +693,7 @@ function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
 end
 
 # multistart: probes from the seeded starts, multistart_iter iterations each (s = 1 or the given substeps, no
-# verification), stopped at the first feasible probe below multistart_tol; the best probe (converged, then
+# verification), stopped at the first feasible probe below multistart_tol; the best probe (feasible by g,
 # feasible by g, then infeasible by the violation) is continued with a small barrier under the other options (a probe at
 # g_target is the last one, and its continuation only verifies and refines it, see _start_at_target). The result
 # is the continuation's, with the probes' iterations, times and passes added and one history entry per probe before its
@@ -715,7 +715,7 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
         # maximise can be below it at any probe)
         _infidelity(prob) && r.g < o.multistart_tol && r.primal_infeasibility <= o.tol && break
     end
-    # the best probe: converged, then feasible by g, then infeasible by the violation
+    # the best probe: feasible (converged or not) by g, then infeasible by the violation
     best = probes[argmin([_attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol) for r in probes])]
     hist = NamedTuple[(probe = o.seed + k - 1, status = p.status, iterations = p.total_iterations, g = p.g)
                       for (k, p) in enumerate(probes)]
@@ -738,7 +738,7 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
         vals = merge(vals, (; max_iter = o.max_iter, verify = o.verify))
         return _mark_stopped(_with_options(r, vals, (; multistart = rule * "; stopped before the continuation (the result is the best probe)")), stop)
     end
-    r = solve_problem(prob; kwargs..., _clock = clock, _notes = notes, _check_start = false, multistart = 1, u0 = best.u, v0 = best.v,
+    r = solve_problem(prob; kwargs..., _clock = clock, _notes = notes, _note_start = false, multistart = 1, u0 = best.u, v0 = best.v,
                       barrier = :monotone, mu_init = 1e-6)
     # the best probe was at g_target and no solver ran after it: its multipliers and optimality
     r.total_iterations == 0 && r.solver_status === :start_at_target &&

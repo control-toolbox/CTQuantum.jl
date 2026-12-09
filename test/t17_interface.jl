@@ -165,7 +165,7 @@ end
         -ones(2) ≤ u(t) ≤ ones(2)
         transfer_infidelity(ψ(4), [0, 1]) → min
     end
-    for k in (:_notes, :_model, :_clock, :_check_start)
+    for k in (:_notes, :_model, :_clock, :_note_start)
         @test_throws "unknown option" solve(qs; N = 8, k => nothing)
         @test_throws "unknown option" autotune(qs; N = 8, k => nothing)
     end
@@ -181,7 +181,7 @@ end
         expectation(ψ(4), Z₁) → min
     end
     r = solve(qe; N = 8, multistart = 4)
-    @test count(h -> haskey(h, :probe), r.history) == 4 && r.g ≈ -0.5 atol = 1e-6
+    @test count(h -> haskey(h, :probe), r.history) == 4 && isapprox(r.g, -0.5; atol = 1e-6)
     a = autotune(qs; N = 8, multistart = 3)
     @test a.lbfgs_init_value === :auto && occursin("each probe", a.rules.lbfgs_init_value)
     @test occursin("1 column,", repr("text/plain", a))

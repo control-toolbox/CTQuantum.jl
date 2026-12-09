@@ -78,9 +78,9 @@ end
         @test !any(h -> haskey(h, :retry), rp.history) && rp.u == solve_problem(p; kw..., retry = :none).u
     end
     @test quOC._retryable(prob) && !quOC._retryable(pmt) && !quOC._retryable(pcl)
-    # the rank of an attempt: converged, then feasible by g, then infeasible by the constraint violation
+    # the rank of an attempt: feasible (converged or not) by g, then infeasible by the constraint violation
     rank(st, pr, f) = quOC._attempt_rank((; status = st, primal = pr, f), 1e-8)
-    @test rank(:converged, 0.0, 1.0) < rank(:max_iter, 0.0, 0.5) < rank(:max_iter, 1e-3, 0.1) < rank(:max_iter, 0.8, 0.0)
+    @test rank(:max_iter, 0.0, 0.5) < rank(:converged, 0.0, 1.0) < rank(:max_iter, 1e-3, 0.1) < rank(:max_iter, 0.8, 0.0)
 end
 
 # stall_window (and retry_after, its use by retry): the stall test stops a MadNLP solve
