@@ -191,6 +191,11 @@ control_scales(prob::quProblem) = [(k = max(abs(l), abs(r)); isfinite(k) && k > 
 # else the finite bound, else zero.
 _reference_point(lo, up) = [isfinite(l) && isfinite(r) ? (l + r) / 2 : isfinite(l) ? l : isfinite(r) ? r : 0.0
                             for (l, r) in zip(lo, up)]
+# a point drawn uniformly between finite bounds, 5 % of their width away from each (a free final time is never at the
+# initial time, its lower bound at least), the reference point for a component with an infinite bound (the start of the
+# variable for the probes of multistart after the first)
+_drawn_variable(lo, up, rng) = [isfinite(l) && isfinite(r) ? l + (r - l) * (0.05 + 0.9 * rand(rng)) : p
+                                for (l, r, p) in zip(lo, up, _reference_point(lo, up))]
 
 """
     check_problem(prob; v0, warn = true)

@@ -6,8 +6,11 @@ const DEFAULT_N = 250
 
 _maximised(qu::quModel) = OCM.criterion(qu) === :max
 
-# the options of the model as options of the converted problem
+# the options of the model as options of the converted problem; the internal keywords of solve_problem are not options
 function _problem_options(qu::quModel, prob::quProblem, options)
+    for k in keys(options)
+        startswith(string(k), "_") && throw(ArgumentError("unknown option $k: option_table() lists the options"))
+    end
     kw = Dict{Symbol,Any}(pairs(options))
     haskey(kw, :v0) && kw[:v0] isa Real && (kw[:v0] = [Float64(kw[:v0])])
     if OCM.has_free_final_time(qu)
@@ -128,6 +131,11 @@ function _trajectory(qu::quModel, r, t, trajectory)
     return (; t, q = [OCMQuantum.initial_state(qu), map(state, r.qj)..., state(r.qN)])
 end
 
+# the keywords of `propagate` passed to the propagator (those of `Propagator`, but v_measure and gpu_knobs)
+const PROPAGATE_KEYWORDS = (:device, :composition, :layout, :class_order, :grouping, :dense_max, :dense_max_verify,
+                            :layout_intervals, :threaded, :backward_kernel, :checks, :columns, :merge, :nblocks, :backend,
+                            :workgroupsize, :verify_columns)
+
 """
     propagate(qu, u, v = Float64[]; trajectory = true, substeps = 4, device = :cpu, ...) -> (; t, q)
     propagate(qu, r::SolveResult; ...)
@@ -141,6 +149,10 @@ The propagation is that of `solve`, with `substeps` steps of splitting per inter
 composition and its layers are used, unless keywords say otherwise. See `propagate_exact` for a reference without splitting.
 """
 function propagate(qu::quModel, u, v = Float64[]; trajectory::Bool = true, substeps::Integer = 4, kwargs...)
+    for k in keys(kwargs)
+        k in PROPAGATE_KEYWORDS || throw(ArgumentError("unknown keyword $k of propagate; the keywords are trajectory, substeps, " *
+                                                       join(PROPAGATE_KEYWORDS, ", ")))
+    end
     prob, U, w, t = _propagation(qu, u, v, trajectory)
     return _trajectory(qu, propagate(prob, U, w; substeps, v_measure = w, kwargs...), t, trajectory)
 end

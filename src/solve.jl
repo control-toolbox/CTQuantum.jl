@@ -11,9 +11,10 @@ import NLPModelsIpopt
 
 The initial guess. Default controls: for each component, a sum of three
 low-frequency sinusoids (`sin` and `cos` of `2π k t/t_f`, `k = 1, 2, 3`, at the
-midpoints of the intervals) with Gaussian coefficients from `Xoshiro(seed)`,
-scaled to an amplitude of a third of `κ_{u,i}` (`control_scales`) and clipped into
-the bounds. Default `v`: the reference point of the bounds (their midpoint when
+midpoints of the intervals) with Gaussian coefficients from `Xoshiro(seed)`: when
+both bounds are finite, centred on their midpoint with an amplitude of a sixth of
+their width (inside the bounds); otherwise centred on zero with an amplitude of a
+third of `κ_{u,i}` (`control_scales`) and clipped into the bounds. Default `v`: the reference point of the bounds (their midpoint when
 both are finite). A given `u0` (`m × N` or the vector) or `v0` is used as it is.
 """
 function initial_guess(prob::quProblem; u0 = nothing, v0 = nothing, seed::Integer = 1)
@@ -26,7 +27,11 @@ function initial_guess(prob::quProblem; u0 = nothing, v0 = nothing, seed::Intege
         for i in 1:m
             a, b = randn(rng, 3), randn(rng, 3)
             w = [sum(a[k] * sinpi(2k * tj) + b[k] * cospi(2k * tj) for k in 1:3) for tj in t]
-            U[i, :] .= clamp.((κ[i] / 3) .* w ./ max(maximum(abs, w), eps()), prob.ulo[i], prob.uup[i])
+            lo, up = prob.ulo[i], prob.uup[i]
+            # both bounds finite: around their midpoint, so that bounds that do not contain zero still give one start per
+            # seed (for symmetric bounds, the same start as below: centre 0, amplitude κ/3)
+            c, a = isfinite(lo) && isfinite(up) ? ((lo + up) / 2, (up - lo) / 6) : (0.0, κ[i] / 3)
+            U[i, :] .= clamp.(c .+ a .* w ./ max(maximum(abs, w), eps()), lo, up)
         end
     else
         U = Matrix{Float64}(_control_matrix(u0, m, N))
@@ -208,14 +213,13 @@ function _madnlp_z(nlp, z; kwargs...)
     end
 end
 
-# The rank of an attempt, lowest first, for the retry and among the probes of multistart: a converged
-# attempt (or one at g_target) first, then a feasible one (primal infeasibility at most tol) by the lower objective, then an
-# infeasible one by the lower primal infeasibility (among infeasible attempts the objective says nothing: a
-# minimum time is lowest where the constraint is most violated); a NaN counts as Inf. r: anything with fields
-# status, primal and f.
+# The rank of an attempt, lowest first, for the retry and among the probes of multistart: a feasible attempt
+# (converged, at g_target, or with a primal infeasibility at most tol) by the lower objective, converged or not (a solve
+# can converge at a worse point than an unconverged one: a plateau, a stationary start), then an infeasible one by the
+# lower primal infeasibility (among infeasible attempts the objective says nothing: a minimum time is lowest where the
+# constraint is most violated); a NaN counts as Inf. r: anything with fields status, primal and f.
 _nan_inf(x) = isnan(x) ? Inf : x
-_attempt_rank(r, tol) = _solved(r.status) ? (0, _nan_inf(r.f)) :
-    r.primal <= tol ? (1, _nan_inf(r.f)) : (2, _nan_inf(r.primal))
+_attempt_rank(r, tol) = _solved(r.status) || r.primal <= tol ? (0, _nan_inf(r.f)) : (1, _nan_inf(r.primal))
 
 # one solve of the NLP by the solver of the options, from (x0, y0, zL0, zU0); without `clock`
 # (benches, tests), the clock starts now with the max_time of `o`
@@ -468,17 +472,22 @@ status `:user_stop`), and `SolveResult.options` holds the options as resolved, e
 by what was chosen, with the rule behind each choice; `autotune(prob; device, options...)` gives
 the same without solving and `option_table()` lists every option.
 """
-function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _model = nothing, kwargs...)
+function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _model = nothing, _note_start::Bool = true,
+                       kwargs...)
     # `_clock` (internal): the start and the deadline of the outermost solve (option max_time), passed to the
     # inner solves of the retry and of multistart. `_notes` (internal): the warnings about the result, which an inner
     # solve leaves to the outermost one, so that only those about the result returned are shown. `_model` (internal): what
-    # the run record says of the model of OptimalControlModels
+    # the run record says of the model of OptimalControlModels. `_note_start` (internal): false for the continuation of
+    # multistart, whose start is a solution already (no note when it converges where it started)
     o = solve_options(; kwargs...)
     _check_device(prob, o)
     _check_start(prob, o)
+    _check_stall(prob, o)
     clock = _clock === nothing ? _new_clock(o) : _clock
     notes = _notes === nothing ? String[] : _notes
-    r = _solve(prob, o, clock, notes; kwargs..., record = false)
+    _notes === nothing && o.solver === :ipopt && (ign = filter(k -> getfield(o, k) !== :auto, _MADNLP_ONLY); !isempty(ign)) &&
+        push!(notes, "solver = :ipopt: " * join(ign, ", ") * " (MadNLP only) not used; see ipopt_options for the options of Ipopt")
+    r = _solve(prob, o, clock, notes, _note_start; kwargs..., record = false)
     _notes === nothing && foreach(n -> (@warn n), notes)
     o.record === false && return r
     U0, v0 = initial_guess(prob; u0 = o.u0, v0 = o.v0, seed = o.seed)
@@ -505,7 +514,15 @@ _stage_model(prob, o::SolveOptions, U, v, s, y0, knobs) =
                 layout_intervals = o.layout_intervals, checks = o.checks, threaded = o.threaded,
                 v_measure = v, device = o.device, backward_kernel = o.backward_kernel, gpu_knobs = knobs)
 
-function _solve(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
+# the options of MadNLP that Ipopt ignores (stall_window is refused with Ipopt, by solve_options)
+const _MADNLP_ONLY = (:barrier, :linear_solver, :lbfgs_init_value)
+
+# a solve that converges at the cost of its start: its start is stationary (a plateau, zero controls), the result may be
+# no minimum; the retry treats such a solve as unconverged (_solve_retry looks for this note)
+const _STATIONARY_NOTE = "the solve converged at the cost of its start"
+_stationary(notes) = any(n -> startswith(n, _STATIONARY_NOTE), notes)
+
+function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Bool = true; kwargs...)
     o.retry === :multistart && return _solve_retry(prob, o, clock, notes; kwargs...)
     o.multistart > 1 && return _solve_multistart(prob, o, clock, notes; kwargs...)
     explicit = keys(kwargs)
@@ -525,6 +542,9 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
     stagefailed = false
     stopped = :none                         # :user_stop or :max_time once the solve is stopped
     ranwarm = false                         # whether the solve of the stage returned was warm-started
+    f0 = nothing                            # the cost at the start (check_start)
+    # a start that may be stationary: a seeded one, or zero controls; a u0 of the user's own is often a previous solution
+    check_start &= o.u0 === nothing || all(iszero, o.u0)
     while true
         # a refinement stage that throws, in its model or its solve, fails: the previous stage is returned
         # (below); an exception in the first stage propagates, and so does an interrupt or an out-of-memory error
@@ -543,6 +563,8 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
         it = 0                              # the iterations of this stage, its retry included
         if !failed
             nlp = nlp_s
+            # the cost at the start, from the cache of the model, where the solver finds it again
+            check_start && warm === nothing && f0 === nothing && (f0 = Float64(_forward!(nlp, nlp.meta.x0).f))
             ts = @elapsed st = try
                 _run_solver(nlp, o, warm, clock)
             catch e
@@ -646,6 +668,10 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
                   " by the verification, $(shown(e.f)) for the model with s = $s substeps (raise substeps, or max_doublings)" :
                   ", where the solver converged (a local minimum: try another seed, multistart, or a longer duration)"))
     end
+    if f0 !== nothing && status === :converged && e.f >= f0 - 1e-8 * max(1.0, abs(f0)) && !(_infidelity(prob) && e.f <= o.retry_tol)
+        push!(notes, _STATIONARY_NOTE * " ($(prob.maximised ? -e.f : e.f)): the start is stationary (a plateau, zero controls), " *
+                     "and the result may be no minimum; try another seed, u0" * (prob.model.q > 0 ? ", v0" : "") * " or multistart")
+    end
     ro = _resolved_options(prob, o, nlp, explicit; s, warm = ranwarm, init_value = get(st, :init_value, nothing))
     return SolveResult(collect(range(0, prob.tf; length = N + 1)), Matrix(U), collect(v), e.f, Dict{Symbol,Array{Float64}}(),
                        Matrix(c), d, collect(h), rep, s, history, status,
@@ -682,8 +708,14 @@ _stop_of(rs...) = (i = findfirst(r -> _stopped(r.status), rs); i === nothing ? :
 # seeded starts, and the better of the two by _attempt_rank. The result is the one kept, with the iterations, times
 # and passes of both, and a history entry (retry, kept) before the entries of both. Variables v (a time-scaled
 # model, for instance) are allowed: the cost is still an infidelity that goes to zero
-_retryable(prob::quProblem) = (prob.g isa GateFunctional || prob.g isa StateTransfer) && isempty(prob.points) &&
-    prob.c === nothing && prob.h === nothing
+_infidelity(prob::quProblem) = (prob.g isa GateFunctional || prob.g isa StateTransfer) && !prob.maximised
+_retryable(prob::quProblem) = _infidelity(prob) && isempty(prob.points) && prob.c === nothing && prob.h === nothing
+
+# stall_window assumes a cost that goes to zero, as the retry: refused where the retry does not apply (a minimum time stops
+# at the first check, a maximised or negative cost is never below half its value of k iterations earlier)
+_check_stall(prob::quProblem, o::SolveOptions) = o.stall_window == 0 || _retryable(prob) ||
+    throw(ArgumentError("stall_window is for a built-in infidelity to minimise with no constraint other than bounds " *
+                        "(a cost that goes to zero): use callback"))
 
 # whether the retry applies to the solve of `prob` under `o`, and the rule (SolveResult.options, autotune)
 function _retry_rule(prob::quProblem, o::SolveOptions, explicit)
@@ -714,10 +746,11 @@ function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
     stall, srule = _retry_stall(o)
     n1, n2 = String[], String[]                        # the warnings of each solve: those of the one kept are shown
     r1 = _with_options(solve_problem(prob; kwargs..., _clock = clock, _notes = n1, retry = :none, stall...), (; retry), (; retry = rule, srule...))
-    done = r1.converged || r1.g <= something(o.g_target, o.retry_tol) || _stopped(r1.status)
+    # a solve that converged where it started is retried (with g_target, a converged solve has reached it)
+    done = (r1.converged && !_stationary(n1)) || r1.g <= something(o.g_target, o.retry_tol) || _stopped(r1.status)
     if done || time() >= clock.deadline                                      # no time left for the retry
         append!(notes, n1)
-        return done ? r1 : _mark_stopped(r1, :max_time)
+        return done || r1.converged ? r1 : _mark_stopped(r1, :max_time)
     end
     r2 = solve_problem(prob; kwargs..., _clock = clock, _notes = n2, retry = :none, u0 = nothing, multistart = o.retry_multistart)
     rank(r) = _attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol)
@@ -734,8 +767,8 @@ function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
 end
 
 # multistart: probes from the seeded starts, multistart_iter iterations each (s = 1 or the given substeps, no
-# verification), stopped at the first feasible probe below multistart_tol; the best probe (converged, then
-# feasible by g, then infeasible by the violation) is continued with a small barrier under the other options (a probe at
+# verification), stopped at the first feasible probe below multistart_tol; the best probe (feasible
+# by g, converged or not, then infeasible by the violation) is continued with a small barrier under the other options (a probe at
 # g_target is the last one, and its continuation only verifies and refines it, see _start_at_target). The result
 # is the continuation's, with the probes' iterations, times and passes added and one history entry per probe before its
 # own. Once max_time is spent or the user stops, no new probe or continuation starts and the best probe is returned, verified if asked.
@@ -745,15 +778,18 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
     stop = :none
     for k in 0:o.multistart-1
         k > 0 && time() >= clock.deadline && (stop = :max_time; break)
-        r = solve_problem(prob; kwargs..., _clock = clock, _notes = String[], multistart = 1, seed = o.seed + k, max_iter = o.multistart_iter,
-                  substeps = sp, verify = false)
+        # the variable: from the seed as well after the first probe, when it is not given
+        vk = k > 0 && o.v0 === nothing ? (; v0 = _drawn_variable(prob.vlo, prob.vup, Xoshiro(o.seed + k))) : (;)
+        r = solve_problem(prob; kwargs..., vk..., _clock = clock, _notes = String[], multistart = 1, seed = o.seed + k,
+                          max_iter = o.multistart_iter, substeps = sp, verify = false)
         push!(probes, r)
         _stopped(r.status) && (stop = r.status; break)
         r.status === :target && break
-        # the threshold is for a cost that goes to zero: the opposite of a cost to maximise is always below it
-        !prob.maximised && r.g < o.multistart_tol && r.primal_infeasibility <= o.tol && break
+        # the threshold is for a cost that goes to zero: a built-in infidelity (an energy or the opposite of a cost to
+        # maximise can be below it at any probe)
+        _infidelity(prob) && r.g < o.multistart_tol && r.primal_infeasibility <= o.tol && break
     end
-    # the best probe: converged, then feasible by g, then infeasible by the violation
+    # the best probe: feasible (converged or not) by g, then infeasible by the violation
     best = probes[argmin([_attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol) for r in probes])]
     hist = NamedTuple[(probe = o.seed + k - 1, status = p.status, iterations = p.total_iterations, g = p.g)
                       for (k, p) in enumerate(probes)]
@@ -776,7 +812,8 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
         vals = merge(vals, (; max_iter = o.max_iter, verify = o.verify))
         return _mark_stopped(_with_options(r, vals, (; multistart = rule * "; stopped before the continuation (the result is the best probe)")), stop)
     end
-    r = solve_problem(prob; kwargs..., _clock = clock, _notes = notes, multistart = 1, u0 = best.u, v0 = best.v, barrier = :monotone, mu_init = 1e-6)
+    r = solve_problem(prob; kwargs..., _clock = clock, _notes = notes, _note_start = false, multistart = 1, u0 = best.u, v0 = best.v,
+                      barrier = :monotone, mu_init = 1e-6)
     # the best probe was at g_target and no solver ran after it: its multipliers and optimality
     r.total_iterations == 0 && r.solver_status === :start_at_target &&
         (r = _with(r; multipliers = best.multipliers, optimality = best.optimality))
@@ -903,6 +940,7 @@ function autotune(prob::quProblem; device = :cpu, kwargs...)
     o = solve_options(; device, kwargs...)
     _check_device(prob, o)
     _check_start(prob, o)
+    _check_stall(prob, o)
     explicit = keys(kwargs)
     retry, rrule = _retry_rule(prob, o, explicit)
     # the options of the solve that runs first: the retry's first solve stops on a stall (MadNLP), a multistart
@@ -924,6 +962,10 @@ function autotune(prob::quProblem; device = :cpu, kwargs...)
         ro = _merge_options(ro, (; multistart = o.multistart, u0 = nothing),
                             (; multistart = rule, barrier = "the continuation of the best probe",
                              mu_init = "the continuation of the best probe"))
+        # init_value is computed at the start of each probe and of the continuation, which a solve only knows
+        ol.solver === :madnlp && o.lbfgs_init_value === :auto &&
+            (ro = _merge_options(ro, (; lbfgs_init_value = :auto),
+                                 (; lbfgs_init_value = "B0 = I at the start of each probe and of the continuation")))
     end
     return ro
 end

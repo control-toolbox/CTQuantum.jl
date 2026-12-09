@@ -22,11 +22,12 @@ import quOC.Benchmarks as B
     @test solve_problem(prob; kw..., solver = :ipopt, bound_mult_init = 1e-4).u != solve_problem(prob; kw..., solver = :ipopt).u
 end
 
-# the retry keeps the attempt of the lower rank, the first on a tie: converged, then feasible, then the objective
+# the retry keeps the attempt of the lower rank, the first on a tie: feasible (converged or not) by the objective, then
+# infeasible by the violation
 @testset "the rank of an attempt" begin
     pick(r1, r2) = quOC._attempt_rank(r2, 1e-8) < quOC._attempt_rank(r1, 1e-8) ? 2 : 1
     st(status, f, primal = 0.0) = (; status, f, primal)
-    @test pick(st(:stalled, 1e-3), st(:converged, 2e-3)) == 2                       # converged beats a lower f
+    @test pick(st(:stalled, 1e-3), st(:converged, 2e-3)) == 1                       # a lower f beats converged
     @test pick(st(:max_iter, 1e-3, 1e-8), st(:max_iter, 1e-4, 1e-1)) == 1           # feasible beats a lower f
     @test pick(st(:max_iter, 1e-3, 1e-1), st(:max_iter, 1e-4, 1e-9)) == 2
     @test pick(st(:stalled, 1e-3), st(:max_iter, 1e-4)) == 2                        # same class: the lower f
