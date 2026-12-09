@@ -71,4 +71,11 @@ export const examples: Example[] = [
     introduces: 'the GPU, where it matters most.',
     facts: ['dimension 768', '2 controls', 'gate', 'GPU'],
   },
+  {
+    id: 'multi-nvc',
+    title: 'Two coupled NV centres',
+    story: 'Two electron spins, each with its nuclear spin, driven by the same pair of global controls.',
+    introduces: 'four sites of dimensions 3 and 2, controls shared by two sites, a coupling between the electrons.',
+    facts: ['dimension 36', '2 controls', 'gate', 'disk'],
+  },
 ]
