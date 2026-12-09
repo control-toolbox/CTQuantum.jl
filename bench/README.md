@@ -4,7 +4,7 @@
 - `target_controls.jl`, `target_controls.tsv`: the controls that define the target gates.
 - `run.jl`: one solve with quOC, with its record.
 
-The records of the runs, and the table built from them, are kept outside this repository. The rules of `autotune` were derived from them; the text of each option gives the measurements behind its rule.
+The records of the runs, and the table built from them, are kept outside this repository. The rules of `autotune` were derived from them; the text of an option gives the measurements behind its rule where it has them (`barrier`, `linear_solver`, `multistart`, for example).
 
 ## The problems
 
@@ -18,7 +18,7 @@ The records of the runs, and the table built from them, are kept outside this re
 
 The models are in `src/Benchmarks.jl`, with dimensionless coefficients. Each problem has 1000 intervals, a duration of 50 and controls between −1 and 1. The target gate is reached exactly by known smooth controls (`target_controls.tsv`), so the optimal infidelity is 0. In a `transfer` problem only the first column of the gate matters.
 
-A target computed again differs slightly, by $10^{-12}$ to $10^{-10}$, with the machine and the number of threads, which can change the path of the solver. `targets.sha256` has the checksums of the targets used for the stored runs. The files themselves (49 MB) are not in the repository; with a copy of them, set `QUOC_TARGETS` to its folder.
+A target computed again differs slightly, by $10^{-12}$ to $10^{-10}$, with the machine and the number of threads, which can change the path of the solver. `targets.sha256` has the checksums of the targets used for the recorded runs. The files themselves (49 MB) are not in the repository; with a copy of them, set `QUOC_TARGETS` to its folder.
 
 The start of a run is drawn from its seed, whose numbers may change with a future version of Julia. Each record holds the controls of its start: compare them before comparing runs made with different versions.
 

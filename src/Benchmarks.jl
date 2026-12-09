@@ -3,7 +3,7 @@
 
 Models of the benchmark cases (B0, B0-paper, B1, B2, B3, B4, B5(a), B5(b)),
 as `quHamiltonian`s. The coefficients, in `PARAMETERS`, are dimensionless and not physical values. They define
-the benchmark problems: the targets and all the stored runs of `bench/` depend on them, so they must not change.
+the benchmark problems: the targets and all the recorded runs of `bench/run.jl` depend on them, so they must not change.
 """
 module Benchmarks
 

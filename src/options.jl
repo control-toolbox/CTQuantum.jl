@@ -373,7 +373,8 @@ function _options_page()
     4. The options of MadNLP and Ipopt that are not below go through `madnlp_options` and `ipopt_options`.
        `solver_reserved_options(:madnlp)` lists those that quOC.jl sets itself, with the option to use instead.
 
-    The descriptions give measurements on the benchmark problems of the repository: B0 and B1 are NV centres of dimension 4 and
+    The descriptions give measurements on the benchmark problems of `quOC.Benchmarks`, from records kept outside the
+    repository (`bench/run.jl` runs B2(c), B4, B5(a), B5(b) and B2(b) again): B0 and B1 are NV centres of dimension 4 and
     12, B2 transmons, B4 an NV centre with `p - 1` nuclear spins (dimension `3 * 2^(p-1)`), B5(a) a Heisenberg chain of `p`
     qubits, B5(b) a chain of `p` sites with four levels.
     """)
