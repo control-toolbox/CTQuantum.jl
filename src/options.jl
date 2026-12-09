@@ -159,7 +159,7 @@ const OPTION_SPECS = [
     _spec(:barrier, :auto, (:auto, :quality_function, :monotone, :loqo), "NLP solver",
           "MadNLP's barrier update: `:monotone` (MadNLP's default), the adaptive quality function, `:loqo`. `:auto` " *
           "takes `:monotone` for a gate (`GateFunctional`) with bounds only and `n <= 192`, and the quality function " *
-          "otherwise. On gates (H100, `N = 1000`, 8 starts, then 4 new ones), `:monotone` converged as often or more " *
+          "otherwise (a rule measured on the H100 only). On gates (H100, `N = 1000`, 8 starts, then 4 new ones), `:monotone` converged as often or more " *
           "often, and faster: B4 `p = 4` (`n = 24`) 8 of 8 against 3 of 8, B4 `p = 6` (`n = 96`) 42 s against " *
           "126 s, B4 `p = 7` (`n = 192`) 282 s against 538 s in total on the new starts; at `n = 384` both took the " *
           "same time, hence the limit. One of the new starts of B4 `p = 3` failed under `:monotone` only. " *
@@ -362,7 +362,7 @@ function _options_page()
     | `device` | `:gpu` for a gate from a dimension of about 50, after `using CUDA` |
     | `seed`, `multistart` | The cost stays too high: other starts |
     | `u0`, `v0` | Controls and variable to start from |
-    | `solver`, `barrier` | Another path to the solution: `:ipopt`, or `:monotone` |
+    | `solver`, `barrier` | Another path to the solution: `:ipopt`, or the barrier update `:auto` did not take (`autotune` names it) |
     | `record` | Keep a file with the model, the options and the outcome |
 
     ## Tuning

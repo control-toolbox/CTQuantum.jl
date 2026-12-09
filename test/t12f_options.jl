@@ -170,7 +170,15 @@ end
     @test ac.linear_solver === :mumps && ac.retry === :none && occursin("not a built-in infidelity", ac.rules.retry)
     # the barrier: monotone for a gate without constraints, the quality function with constraints, the given one
     @test a.barrier === :monotone && occursin("n = $(quOC.MONOTONE_MAX_N)", a.rules.barrier)
-    @test ac.barrier === :quality_function
+    @test ac.barrier === :quality_function                                     # a transfer
+    gc = quProblem(m; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0],
+                   c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [1.0])
+    @test quOC._auto_barrier(gc) === :quality_function                          # a gate with constraints
+    m8 = B.b4(8)
+    @test quOC.dimension(m8) > quOC.MONOTONE_MAX_N
+    g8 = quProblem(m8; N, tf, g = GateFunctional(Matrix{ComplexF64}(I, quOC.dimension(m8), quOC.dimension(m8))),
+                   ulo = fill(-1.0, m8.m), uup = fill(1.0, m8.m))
+    @test quOC._auto_barrier(g8) === :quality_function                          # a large gate
     @test autotune(prob; barrier = :loqo).barrier === :loqo && autotune(prob; barrier = :loqo).rules.barrier == "given"
     rc = solve_problem(pc; substeps = 1)
     @test rc.options == ac
