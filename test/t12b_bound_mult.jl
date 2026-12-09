@@ -1,7 +1,7 @@
 # The bound-multiplier start: the option, the default path unchanged, the start used by MadNLP (without the option in
 # MadNLP 0.11: set after its initialisation) and by Ipopt; and the rank of an attempt.
 using quOC, Test, Random
-using quOC: solve_options, quProblem, GateInfidelity, propagate_exact, solve
+using quOC: solve_options, quProblem, GateFunctional, propagate_exact, solve_problem
 import quOC.Benchmarks as B
 
 @testset "bound-multiplier start" begin
@@ -11,15 +11,15 @@ import quOC.Benchmarks as B
     N, tf = 10, 5.0
     Ustar = 0.4 .* (2 .* rand(Xoshiro(121), model.m, N) .- 1)
     V = propagate_exact(quProblem(model; N, tf, g = (v, Q) -> 0.0), Ustar, Float64[]).qN
-    prob = quProblem(model; N, tf, g = GateInfidelity(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    prob = quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
     kw = (; threaded = false, substeps = 1, verify = false, max_iter = 15)
-    r0 = solve(prob; kw...)
-    @test solve(prob; kw..., bound_mult_init = 1.0).u == r0.u                 # z = 1: MadNLP's own start, the same path
-    rz = solve(prob; kw..., bound_mult_init = 1e-4)
+    r0 = solve_problem(prob; kw...)
+    @test solve_problem(prob; kw..., bound_mult_init = 1.0).u == r0.u                 # z = 1: MadNLP's own start, the same path
+    rz = solve_problem(prob; kw..., bound_mult_init = 1e-4)
     @test rz.u != r0.u                                                         # the start is used
-    @test solve(prob; kw..., bound_mult_init = 1e-4).u == rz.u                 # and deterministic
+    @test solve_problem(prob; kw..., bound_mult_init = 1e-4).u == rz.u                 # and deterministic
     # Ipopt: its own option
-    @test solve(prob; kw..., solver = :ipopt, bound_mult_init = 1e-4).u != solve(prob; kw..., solver = :ipopt).u
+    @test solve_problem(prob; kw..., solver = :ipopt, bound_mult_init = 1e-4).u != solve_problem(prob; kw..., solver = :ipopt).u
 end
 
 # the retry keeps the attempt of the lower rank, the first on a tie: converged, then feasible, then the objective

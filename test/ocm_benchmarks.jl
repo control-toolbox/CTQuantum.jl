@@ -141,7 +141,7 @@ end)
 
 function benchmark_pairs(; rng = Xoshiro(1))
     prob(M; kw...) = quOC.quProblem(M; N, tf = T, kw...)
-    gate(V; kw...) = quOC.GateInfidelity(V; kw...)
+    gate(V; kw...) = quOC.GateFunctional(V; kw...)
     disk = (; c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [Ω^2])
     box(m) = (; ulo = fill(-1.0, m), uup = fill(1.0, m))
     out = Tuple{String,Any,Any}[]
@@ -151,7 +151,7 @@ function benchmark_pairs(; rng = Xoshiro(1))
     add("B0, nuclear drive, fixed phase", b0_nuclear(), prob(B.b0(; nuclear_drive = true); g = gate(CNOT; phase = :fixed), box(3)...))
     add("B0, minimum time", b0_time(),
         quOC.quProblem(B.time_scaled(B.b0()); N, tf = 1.0, g = (v, Q) -> v[1], vlo = [0.1], vup = [20.0], disk...,
-                       points = [quOC.PointConstraint(1.0, gate(CNOT), [-Inf], [ε])]))
+                       points = [quOC.PointCondition(1.0, gate(CNOT), [-Inf], [ε])]))
     add("B0-paper", b0_paper(), prob(B.b0_paper(); g = gate(CNOT)))
     V = orthonormal(rng, 12, 12)
     add("B1", nv(PAR.b1, 3, PAR.b1.alpha, PAR.b1.beta, V), prob(B.b1(); g = gate(V), disk...))
@@ -175,9 +175,9 @@ function benchmark_pairs(; rng = Xoshiro(1))
         P = Matrix(Hermitian(A * A' / norm(A * A')))
         add(name, transmons(p, d, φ, P),
             prob(M; g = quOC.StateTransfer(reshape(φ, n, 1)), columns = [1], box(2p)...,
-                 points = [quOC.PointConstraint(1.0, quOC.Population(P), [-Inf], [0.1]),
-                           quOC.PointConstraint(T, (v, Q) -> [abs2(Q[1])], [-Inf], [0.5]),
-                           quOC.PointConstraint(T, (v, Q) -> [real(Q[2]), imag(Q[2])], [0, 0.5], [0, 0.5])]))
+                 points = [quOC.PointCondition(1.0, quOC.Population(P), [-Inf], [0.1]),
+                           quOC.PointCondition(T, (v, Q) -> [abs2(Q[1])], [-Inf], [0.5]),
+                           quOC.PointCondition(T, (v, Q) -> [real(Q[2]), imag(Q[2])], [0, 0.5], [0, 0.5])]))
     end
     V48, V16 = orthonormal(rng, 48, 48), orthonormal(rng, 16, 16)
     add("B2(c)", b2c(V48), prob(B.b2c(); g = gate(V48), disk...))

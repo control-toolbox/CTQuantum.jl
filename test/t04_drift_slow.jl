@@ -3,13 +3,13 @@
 # selected layout (Yoshida) and the standard layout.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointConstraint, Propagator, propagate!, BackwardWork, backward!
+using quOC: quProblem, PointCondition, Propagator, propagate!, BackwardWork, backward!
 import quOC.Benchmarks as B
 
 @testset "T4 drift at N = 1000 ($name, $layout)" for (name, model) in
         (("B1", B.b1()), ("B4 p=6", B.b4(6)), ("B5(a) p=4", B.b5a(4))), layout in (:auto, :standard)
     N = 1000
-    pts = [PointConstraint(50.0, (v, Q) -> [0.0], [0.0], [0.0])]
+    pts = [PointCondition(50.0, (v, Q) -> [0.0], [0.0], [0.0])]
     prob = quProblem(model; N, tf = 100.0, g = (v, Q) -> 0.0, points = pts)
     P = Propagator(prob; substeps = 1, layout, checks = true)
     U = rand_controls(Xoshiro(9), model.m, N)

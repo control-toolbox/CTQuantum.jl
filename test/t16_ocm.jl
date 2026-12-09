@@ -140,7 +140,7 @@ end
     @test p.c([0.5], [0.4]) ≈ [0.65, 0.2, 0.4] && p.clo == [-Inf, -3, -4] && p.cup == [2, 3, 4]
     @test p.h([0.4]) ≈ [0.16, sin(0.4)] && p.hlo == [-Inf, 0] && p.hup == [5, Inf]
     @test [x.tau for x in p.points] == [0.5, 1.0] && quOC.point_indices(p) == [N ÷ 2, N]
-    @test p.points[1].d(v, Q) ≈ [0.4 * 0.36, 0.8] && p.points[2].d isa quOC.GateInfidelity && !p.points[2].d.free
+    @test p.points[1].d(v, Q) ≈ [0.4 * 0.36, 0.8] && p.points[2].d isa quOC.GateFunctional && !p.points[2].d.free
     # an instant that is not on the grid
     off = @test_logs (:warn, r":late is at the time 0\.3, .* imposed at 0\.25") with() do pre
         time_point!(pre, "late"; t = 0.3)
@@ -311,9 +311,9 @@ end
     @test_throws DimensionMismatch time_grid(qu, Float64[], 5)
 
     # with a target: without it, the last digits can take more than max_iter iterations, depending on the rounding
-    start = quOC.solve(convert_problem(in_time(9.0); N = n); g_target = 1e-8)
+    start = quOC.solve_problem(convert_problem(in_time(9.0); N = n); g_target = 1e-8)
     @test start.converged && start.g < 1e-6
-    r = quOC.solve(p; u0 = start.u, v0 = [9.0])
+    r = quOC.solve_problem(p; u0 = start.u, v0 = [9.0])
     @test r.converged
     ts = time_grid(qu, r.v, n)
     @test ts[1] == SWITCH && ts[end] ≈ r.v[1] && r.g ≈ r.v[1]

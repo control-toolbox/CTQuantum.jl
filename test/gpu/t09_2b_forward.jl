@@ -7,7 +7,7 @@
 # standard layouts. Included by runtests_gpu.jl after t09_ka2a_forward.jl (t9_check, best_L2_of).
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: Propagator, quProblem, PointConstraint, propagate!
+using quOC: Propagator, quProblem, PointCondition, propagate!
 import quOC.Benchmarks as B
 
 const X2B = Base.get_extension(quOC, :quOCCUDAExt)
@@ -84,7 +84,7 @@ end
 @testset "T9 (2b): compile-time checks ($name)" for (name, model) in
         (("B1", B.b1()), ("B4 p=6", B.b4(6)), ("B4 p=8", B.b4(8)), ("B5(a) p=8", B.b5a(8)), ("B5(a) p=10", B.b5a(10)), ("T1 mixed", t9_mixed_model()),
          ("B2(b) p=4", B.b2b(4)), ("B5(b) p=4", B.b5b(4)), ("B5(b) p=5", B.b5b(5)))
-    prob = quProblem(model; N = 2, tf = 1.0, g = (v, Q) -> 0.0, points = [PointConstraint(0.5, (v, Q) -> [0.0], [0.0], [0.0])])
+    prob = quProblem(model; N = 2, tf = 1.0, g = (v, Q) -> 0.0, points = [PointCondition(0.5, (v, Q) -> [0.0], [0.0], [0.0])])
     P = Propagator(prob; substeps = 1, device = :gpu)
     lay = P.layout
     if !all(b -> b.D <= X2B.K2B_DMAX, lay.blocks)

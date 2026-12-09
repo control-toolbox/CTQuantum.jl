@@ -1,7 +1,7 @@
 # The multistart option: the checks, the probes (seeded starts, early stop), the
 # continuation of the best probe, and the iterations and times that count the probes.
 using quOC, Test, Random, LinearAlgebra
-using quOC: solve_options, quProblem, GateInfidelity, PointConstraint, propagate_exact, solve
+using quOC: solve_options, quProblem, GateFunctional, PointCondition, propagate_exact, solve_problem
 import quOC.Benchmarks as B
 
 @testset "multistart" begin
@@ -14,22 +14,22 @@ import quOC.Benchmarks as B
     N, tf = 10, 5.0
     Ustar = 0.4 .* (2 .* rand(Xoshiro(121), model.m, N) .- 1)
     V = propagate_exact(quProblem(model; N, tf, g = (v, Q) -> 0.0), Ustar, Float64[]).qN
-    prob = quProblem(model; N, tf, g = GateInfidelity(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    prob = quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
     kw = (; threaded = false, substeps = 1, verify = false)
-    pg = [solve(prob; kw..., seed = s, max_iter = 5).g for s in 1:3]
-    r = solve(prob; kw..., multistart = 3, multistart_iter = 5, max_iter = 20, multistart_tol = 1e-12)
+    pg = [solve_problem(prob; kw..., seed = s, max_iter = 5).g for s in 1:3]
+    r = solve_problem(prob; kw..., multistart = 3, multistart_iter = 5, max_iter = 20, multistart_tol = 1e-12)
     probes = filter(h -> haskey(h, :probe), r.history)
     @test [h.probe for h in probes] == [1, 2, 3] && [h.g for h in probes] == pg
     best = argmin(pg)
-    rc = solve(prob; kw..., u0 = solve(prob; kw..., seed = best, max_iter = 5).u, max_iter = 20,
+    rc = solve_problem(prob; kw..., u0 = solve_problem(prob; kw..., seed = best, max_iter = 5).u, max_iter = 20,
                barrier = :monotone, mu_init = 1e-6)
     @test r.u == rc.u && r.g == rc.g                                            # the best probe, continued
     @test r.total_iterations == rc.total_iterations + sum(h.iterations for h in probes)
     # early stop: every probe is below multistart_tol = 1, so the first one alone is run
-    r1 = solve(prob; kw..., multistart = 3, multistart_iter = 5, max_iter = 20, multistart_tol = 1.0)
+    r1 = solve_problem(prob; kw..., multistart = 3, multistart_iter = 5, max_iter = 20, multistart_tol = 1.0)
     @test count(h -> haskey(h, :probe), r1.history) == 1
     # with substeps = :auto and verification, the continuation verifies (the probes do not)
-    ra = solve(prob; threaded = false, multistart = 2, multistart_iter = 5)
+    ra = solve_problem(prob; threaded = false, multistart = 2, multistart_iter = 5)
     @test ra.verification !== nothing && ra.converged
 end
 
@@ -44,22 +44,22 @@ end
     N, tf = 10, 5.0
     Ustar = 0.4 .* (2 .* rand(Xoshiro(121), model.m, N) .- 1)
     V = propagate_exact(quProblem(model; N, tf, g = (v, Q) -> 0.0), Ustar, Float64[]).qN
-    prob = quProblem(model; N, tf, g = GateInfidelity(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    prob = quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
     kw = (; threaded = false, substeps = 1, verify = false, max_iter = 5)
     # a converged or small-g solve is returned alone
-    rc = solve(prob; threaded = false, retry = :multistart)
-    @test rc.converged && !any(h -> haskey(h, :retry), rc.history) && rc.u == solve(prob; threaded = false).u
+    rc = solve_problem(prob; threaded = false, retry = :multistart)
+    @test rc.converged && !any(h -> haskey(h, :retry), rc.history) && rc.u == solve_problem(prob; threaded = false).u
     # the guards: a max_iter below retry_after (here 5 < 500), or a multistart asked by the user, is
     # never retried, although the solve ends unconverged above retry_tol
-    rs = solve(prob; kw..., retry_tol = 1e-14)
-    @test !rs.converged && !any(h -> haskey(h, :retry), rs.history) && rs.u == solve(prob; kw..., retry = :none).u
-    rm = solve(prob; kw..., multistart = 3, multistart_iter = 3, retry_tol = 1e-14)
+    rs = solve_problem(prob; kw..., retry_tol = 1e-14)
+    @test !rs.converged && !any(h -> haskey(h, :retry), rs.history) && rs.u == solve_problem(prob; kw..., retry = :none).u
+    rm = solve_problem(prob; kw..., multistart = 3, multistart_iter = 3, retry_tol = 1e-14)
     @test !any(h -> haskey(h, :retry), rm.history) && count(h -> haskey(h, :probe), rm.history) >= 1
     # unconverged after 5 iterations above retry_tol, with retry_after = 5: the retry runs; the result is the better
     # one, with both counted (the first solve carries the stall window retry_after)
-    r1 = solve(prob; kw..., stall_window = 5)
-    r2 = solve(prob; kw..., multistart = 3, multistart_iter = 3)
-    r = solve(prob; kw..., retry = :multistart, retry_multistart = 3, multistart_iter = 3, retry_tol = 1e-14, retry_after = 5)
+    r1 = solve_problem(prob; kw..., stall_window = 5)
+    r2 = solve_problem(prob; kw..., multistart = 3, multistart_iter = 3)
+    r = solve_problem(prob; kw..., retry = :multistart, retry_multistart = 3, multistart_iter = 3, retry_tol = 1e-14, retry_after = 5)
     h = r.history[1]
     @test haskey(h, :retry) && h.g == (r1.g, r2.g)
     @test r.options.rules.retry == "given"                        # also when the retry is run, whichever is kept
@@ -70,12 +70,12 @@ end
     # same settings that retry the gate problem above solve these as with retry = :none
     rk = (; kw..., retry = :multistart, retry_multistart = 3, multistart_iter = 3, retry_tol = 1e-14, retry_after = 5)
     pmt = quProblem(B.time_scaled(model); N, tf = 1.0, g = (v, Q) -> v[1],
-                   points = [PointConstraint(1.0, GateInfidelity(V), [0.0], [1e-3])],
+                   points = [PointCondition(1.0, GateFunctional(V), [0.0], [1e-3])],
                    ulo = [-1.0, -1.0], uup = [1.0, 1.0], vlo = [0.5], vup = [20.0])       # a minimum time
     pcl = quProblem(model; N, tf, g = (v, Q) -> real(1 - abs2(tr(V' * Q)) / 4), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
     for p in (pmt, pcl)
-        rp = solve(p; rk...)
-        @test !any(h -> haskey(h, :retry), rp.history) && rp.u == solve(p; kw..., retry = :none).u
+        rp = solve_problem(p; rk...)
+        @test !any(h -> haskey(h, :retry), rp.history) && rp.u == solve_problem(p; kw..., retry = :none).u
     end
     @test quOC._retryable(prob) && !quOC._retryable(pmt) && !quOC._retryable(pcl)
     # the rank of an attempt: converged, then feasible by g, then infeasible by the constraint violation
@@ -93,27 +93,27 @@ end
     N, tf = 10, 5.0
     Ustar = 0.4 .* (2 .* rand(Xoshiro(121), model.m, N) .- 1)
     V = propagate_exact(quProblem(model; N, tf, g = (v, Q) -> 0.0), Ustar, Float64[]).qN
-    prob = quProblem(model; N, tf, g = GateInfidelity(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    prob = quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
     kw = (; threaded = false, substeps = 1, verify = false, max_iter = 300)
-    r0 = solve(prob; kw...)
-    r = solve(prob; kw..., stall_window = 1)          # stops at the first iteration that does not halve the objective
+    r0 = solve_problem(prob; kw...)
+    r = solve_problem(prob; kw..., stall_window = 1)          # stops at the first iteration that does not halve the objective
     @test r.status === :stalled && r.total_iterations < r0.total_iterations
-    @test solve(prob; kw..., stall_window = 1000).u == r0.u                     # a window longer than the solve: no change
+    @test solve_problem(prob; kw..., stall_window = 1000).u == r0.u                     # a window longer than the solve: no change
     # a positive window holds for the first solve of the retry (max_iter ≥ retry_after: the retry applies)
     rt = (; threaded = false, substeps = 1, verify = false, max_iter = 600)
-    rw = solve(prob; rt..., retry_tol = 1.0, stall_window = 1)                       # g ≤ 1: no second solve
+    rw = solve_problem(prob; rt..., retry_tol = 1.0, stall_window = 1)                       # g ≤ 1: no second solve
     @test rw.status === :stalled && rw.total_iterations == r.total_iterations && rw.u == r.u
     @test rw.options.retry === :multistart && rw.options.stall_window == 1 && rw.options.rules.stall_window == "given"
     a = autotune(prob; rt..., stall_window = 1)
     @test a.retry === :multistart && a.stall_window == 1 && a.rules.stall_window == "given"
     # and the retry follows it
-    rr = solve(prob; rt..., retry_tol = 1e-14, stall_window = 1, retry_multistart = 2, multistart_iter = 3)
+    rr = solve_problem(prob; rt..., retry_tol = 1e-14, stall_window = 1, retry_multistart = 2, multistart_iter = 3)
     @test haskey(rr.history[1], :retry) && rr.history[1].status[1] === :stalled && rr.history[1].g[1] == r.g
     # 0, given or not, is retry_after: the options of a run record replay the same solve
     for kw0 in ((;), (; stall_window = 0))
         a = autotune(prob; rt..., kw0...)
         @test a.stall_window == 500 && occursin("retry_after", a.rules.stall_window)
-        r1 = solve(prob; rt..., retry_tol = 1.0, retry_after = 1, kw0...)
+        r1 = solve_problem(prob; rt..., retry_tol = 1.0, retry_after = 1, kw0...)
         @test r1.status === :stalled && r1.u == r.u && r1.options.stall_window == 1
     end
 end

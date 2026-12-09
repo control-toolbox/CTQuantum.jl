@@ -12,14 +12,14 @@ import Mooncake
     Functional
 
 A built-in functional. Accepted as the cost `g` and as the `d` of a
-`PointConstraint` (one component). `f(v, Q)` is its value, `seed!(Λ, f, v, Q)`
+`PointCondition` (one component). `f(v, Q)` is its value, `seed!(Λ, f, v, Q)`
 writes its adjoint seed, the derivative `∂f/∂conj(Q)` from which the backward pass starts, into `Λ`, and `value_and_seed!` does both. A
 built-in has no explicit dependence on `v`.
 """
 abstract type Functional end
 
 """
-    GateInfidelity(V; phase = :free)
+    GateFunctional(V; phase = :free)
 
 The gate infidelity for the target `V` (`n × ncol`, the columns of the gate
 on the propagated columns), with `t = Tr(V' Q)` and `k = ncol` (`k = n` for a full
@@ -28,13 +28,13 @@ gate):
 - `phase = :free`: `1 - |t|^2 / k^2`, seed `-(t / k^2) V`;
 - `phase = :fixed`: `1 - Re t / k`, seed `-V / (2k)`.
 """
-struct GateInfidelity{M<:AbstractMatrix} <: Functional
+struct GateFunctional{M<:AbstractMatrix} <: Functional
     V::M
     free::Bool
 end
-function GateInfidelity(V::AbstractMatrix; phase::Symbol = :free)
+function GateFunctional(V::AbstractMatrix; phase::Symbol = :free)
     phase in (:free, :fixed) || throw(ArgumentError("phase must be :free or :fixed, got :$phase"))
-    return GateInfidelity(V, phase === :free)
+    return GateFunctional(V, phase === :free)
 end
 
 """
@@ -74,8 +74,8 @@ _is_hermitian(P::AbstractMatrix) = norm(P - P') <= 1e-14 * max(norm(P), floatmin
 _check_target(A, Q, what) = size(A) == size(Q) ||
     throw(DimensionMismatch("$what is $(size(A)), the state is $(size(Q))"))
 
-function (f::GateInfidelity)(v, Q::AbstractMatrix)
-    _check_target(f.V, Q, "GateInfidelity: V")
+function (f::GateFunctional)(v, Q::AbstractMatrix)
+    _check_target(f.V, Q, "GateFunctional: V")
     k = size(Q, 2)
     t = dot(f.V, Q)                                   # Tr(V' Q)
     return f.free ? 1 - abs2(t) / k^2 : 1 - real(t) / k
@@ -99,8 +99,8 @@ end
 The value of `f` at `Q` and its seed `∂f/∂conj(Q)` written into `Λ` (same size as
 `Q`), with no allocation.
 """
-function value_and_seed!(Λ::AbstractMatrix, f::GateInfidelity, v, Q::AbstractMatrix)
-    _check_target(f.V, Q, "GateInfidelity: V")
+function value_and_seed!(Λ::AbstractMatrix, f::GateFunctional, v, Q::AbstractMatrix)
+    _check_target(f.V, Q, "GateFunctional: V")
     k = size(Q, 2)
     t = dot(f.V, Q)
     if f.free

@@ -1,7 +1,7 @@
 # The run record of solve: the option and its checks, one JSON file per solve in the
 # directory asked for, its sections and the caller's tag, and the arrays of the side file, read back to the bit.
 using quOC, Test, Random
-using quOC: solve_options, quProblem, GateInfidelity, propagate_exact, solve
+using quOC: solve_options, quProblem, GateFunctional, propagate_exact, solve_problem
 import quOC.Benchmarks as B
 
 @testset "run record" begin
@@ -11,17 +11,17 @@ import quOC.Benchmarks as B
     N, tf = 2100, 5.0                                              # u has 4200 entries: the side file
     Us = 0.4 .* (2 .* rand(Xoshiro(121), model.m, N) .- 1)
     V = propagate_exact(quProblem(model; N, tf, g = (v, Q) -> 0.0), Us, Float64[]).qN
-    prob = quProblem(model; N, tf, g = GateInfidelity(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    prob = quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
     d = mktempdir()
     kw = (; threaded = false, substeps = 1, verify = false, max_iter = 2)
-    r0 = solve(prob; kw...)
-    r = solve(prob; kw..., record = d, record_tag = (; benchmark = "B0", note = "test"))
+    r0 = solve_problem(prob; kw...)
+    r = solve_problem(prob; kw..., record = d, record_tag = (; benchmark = "B0", note = "test"))
     @test r.u == r0.u                                              # recording does not change the solve
     files = readdir(d)
     js = filter(endswith(".json"), files)
     @test length(js) == 1 && startswith(js[1], "quoc-run-") && length(filter(endswith(".bin"), files)) == 1
     s = read(joinpath(d, js[1]), String)
-    for key in ("\"format\":2", "\"tag\":{\"benchmark\":\"B0\",\"note\":\"test\"}", "\"versions\"", "\"machine\"",
+    for key in ("\"format\":3", "\"tag\":{\"benchmark\":\"B0\",\"note\":\"test\"}", "\"versions\"", "\"machine\"",
                 "\"options\"", "\"problem\"", "\"start\"", "\"outcome\"", "\"GateInfidelity\"", "\"from_seed\":true")
         @test occursin(key, s)
     end
@@ -35,6 +35,6 @@ import quOC.Benchmarks as B
         @test u == r.u
     end
     # two solves, two records; the inner solves of retry and multistart are not recorded
-    solve(prob; kw..., record = d, multistart = 2, multistart_iter = 1)
+    solve_problem(prob; kw..., record = d, multistart = 2, multistart_iter = 1)
     @test length(filter(endswith(".json"), readdir(d))) == 2
 end

@@ -13,7 +13,7 @@
 # gate is checked against ForwardDiff in t05_gradient.jl.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointConstraint, GateInfidelity, StateTransfer, Population, Propagator, OutputDerivatives,
+using quOC: quProblem, PointCondition, GateFunctional, StateTransfer, Population, Propagator, OutputDerivatives,
            output_derivatives!, GateTables, run_ops!, ApplyWork, timestep, substep, point_values, analyze_layers
 using DifferentiationInterface: jacobian, AutoMooncake
 import quOC.Benchmarks as B
@@ -91,13 +91,13 @@ end
 
 @testset "T6, Mooncake through the array path ($name, $label)" for (name, model, v, g, pts, columns) in
         # two columns where a population enters: with all columns it is constant (Tr P / n)
-        (("B0 time-scaled, built-in functionals", B.time_scaled(B.b0()), [1.2], GateInfidelity(CNOT[:, 1:2]),
-          [PointConstraint(1.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0]), PointConstraint(2.0, Population(Diagonal([1.0, 0, 0, 1])), [0.0], [1.0])],
+        (("B0 time-scaled, built-in functionals", B.time_scaled(B.b0()), [1.2], GateFunctional(CNOT[:, 1:2]),
+          [PointCondition(1.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0]), PointCondition(2.0, Population(Diagonal([1.0, 0, 0, 1])), [0.0], [1.0])],
           [1, 2]),
          ("B0, user functions", B.b0(), Float64[], (v, Q) -> 1 - abs2(dot(CNOT, Q)) / 16,
-          [PointConstraint(1.5, (v, Q) -> [sum(abs2, view(Q, 1, 1:2)), real(Q[2, 3])], [-Inf, -Inf], [Inf, Inf])], :all),
+          [PointCondition(1.5, (v, Q) -> [sum(abs2, view(Q, 1, 1:2)), real(Q[2, 3])], [-Inf, -Inf], [Inf, Inf])], :all),
          ("B3 (c), a variable in the drift", B.b3(:c), [0.4, 0.7],
-          GateInfidelity(Matrix{ComplexF64}(I, 12, 12)), [PointConstraint(1.0, (v, Q) -> [real(Q[1, 1]) * v[2]], [-Inf], [Inf])], :all)),
+          GateFunctional(Matrix{ComplexF64}(I, 12, 12)), [PointCondition(1.0, (v, Q) -> [real(Q[1, 1]) * v[2]], [-Inf], [Inf])], :all)),
         (label, layout) in (("dense", :dense), ("best L ≥ 2", :L2))
     lay = layout === :L2 ? best_L2(analyze_layers(model)) : layout
     t6_case(name, model, v, g, pts, columns; layout = lay)

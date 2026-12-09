@@ -6,7 +6,7 @@
 
 using Test, LinearAlgebra, Random
 using NLPModels
-using quOC: quHamiltonian, quProblem, PointConstraint, quNLPModel, GateInfidelity, StateTransfer, analyze_layers, uv_jacobians!,
+using quOC: quHamiltonian, quProblem, PointCondition, quNLPModel, GateFunctional, StateTransfer, analyze_layers, uv_jacobians!,
            v_jacobian!, control_scales
 import quOC.Benchmarks as B
 
@@ -19,9 +19,9 @@ function t8_problem(; user = true, N = 4)
     c = (u, v) -> [u[1]^2 + u[2]^2]
     h = v -> [v[1]^2]
     dpt = user ? (v, Q) -> [real(Q[1, 1]) * v[1], sum(abs2, view(Q, 1, 1:1))] : StateTransfer(CNOT[:, 1:2])
-    pts = [PointConstraint(1.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0]),
-           PointConstraint(2.0, dpt, user ? [-Inf, -Inf] : [0.0], user ? [Inf, Inf] : [1.0])]
-    return quProblem(model; N, tf = 3.0, g = GateInfidelity(CNOT[:, 1:2]), points = pts, columns = [1, 2],
+    pts = [PointCondition(1.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0]),
+           PointCondition(2.0, dpt, user ? [-Inf, -Inf] : [0.0], user ? [Inf, Inf] : [1.0])]
+    return quProblem(model; N, tf = 3.0, g = GateFunctional(CNOT[:, 1:2]), points = pts, columns = [1, 2],
                     c, clo = [-Inf], cup = [1.0], h, hlo = [0.0], hup = [4.0],
                     ulo = [-2.0, -2.0], uup = [2.0, 2.0], vlo = [0.1], vup = [3.0])
 end
@@ -217,9 +217,9 @@ function t8_noalloc_problem(; N = 4)
     c(u, v) = (T = promote_type(eltype(u), eltype(v), Float64); y = T === Float64 ? cbuf : zeros(T, 1); y[1] = u[1]^2 + u[2]^2; y)
     h(v) = (y = eltype(v) === Float64 ? hbuf : zeros(eltype(v), 1); y[1] = v[1]^2; y)
     model = quHamiltonian([2, 2], terms, coef, 2, 1)
-    pts = [PointConstraint(1.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0]),
-           PointConstraint(2.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0])]
-    return quProblem(model; N, tf = 3.0, g = GateInfidelity(CNOT[:, 1:2]), points = pts, columns = [1, 2],
+    pts = [PointCondition(1.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0]),
+           PointCondition(2.0, StateTransfer(CNOT[:, 1:2]), [0.0], [1.0])]
+    return quProblem(model; N, tf = 3.0, g = GateFunctional(CNOT[:, 1:2]), points = pts, columns = [1, 2],
                     c, clo = [-Inf], cup = [1.0], h, hlo = [0.0], hup = [4.0],
                     ulo = [-2.0, -2.0], uup = [2.0, 2.0], vlo = [0.1], vup = [3.0])
 end

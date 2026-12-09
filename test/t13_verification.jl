@@ -4,7 +4,7 @@
 # 1e-6 of the stall rule removed.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, Propagator, GateInfidelity, analyze_layers, propagate_exact
+using quOC: quProblem, Propagator, GateFunctional, analyze_layers, propagate_exact
 import quOC.Benchmarks as B
 
 # δ = min_φ ‖q_split - e^{iφ} q_exact‖_F / sqrt(n_col). A propagator whose initial
@@ -41,7 +41,7 @@ end
     N, tf = 20, 4.0
     rng = Xoshiro(152)
     V = propagate_exact(quProblem(m; N, tf, g = (v, Q) -> 0.0), 0.5 .* randn(rng, m.m, N), Float64[]).qN
-    prob = quProblem(m; N, tf, g = GateInfidelity(V))
+    prob = quProblem(m; N, tf, g = GateFunctional(V))
     U = randn(rng, m.m, N)
     lay = best_L2(analyze_layers(m))
     rd = quOC.verification(prob, U, Float64[]; substeps = 1, layout = lay)

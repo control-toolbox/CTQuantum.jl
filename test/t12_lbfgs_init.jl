@@ -5,7 +5,7 @@
 # (MadNLP 0.9648 with its own B0, Ipopt 8e-6).
 
 using Test
-using quOC: quProblem, StateTransfer, solve, solve_options, initial_guess, propagate
+using quOC: quProblem, StateTransfer, solve_problem, solve_options, initial_guess, propagate
 import quOC
 import quOC.Benchmarks as B
 
@@ -24,13 +24,13 @@ import quOC.Benchmarks as B
     V = Matrix{ComplexF64}(propagate(p0, initial_guess(p0; seed = 11)[1], zeros(model.q); substeps = 4).qN)
     prob = quProblem(model; N, tf, g = StateTransfer(V[:, 1:1]), columns = [1], box...)
     kw = (; solver = :madnlp, max_iter = 25, tol = 1e-8, seed = 1, substeps = 1, verify = false)
-    r = solve(prob; kw...)
+    r = solve_problem(prob; kw...)
     @info "T12: B5(a) p = 5, N = 1000, 25 iterations, lbfgs_init_value = :auto" r.g r.iterations
     @test r.g < 1e-2
     # sentinel: MadNLP's own first matrix (init_value = 1) still stalls with MadNLP's own barrier (monotone;
     # the quality function, the default, leaves this stall: 0.016); when this fails, MadNLP
     # has fixed madsuite-org/MadNLP.jl#751 and the default :auto can be revisited
-    r1 = solve(prob; kw..., lbfgs_init_value = 1.0, barrier = :monotone)
+    r1 = solve_problem(prob; kw..., lbfgs_init_value = 1.0, barrier = :monotone)
     @info "T12: the same with init_value = 1 (MadNLP's own B0)" r1.g
     @test r1.g > 0.9
 
@@ -43,7 +43,7 @@ import quOC.Benchmarks as B
     bd, bm = quOC._madnlp_barrier(solve_options(barrier = :monotone)), quOC.MadNLP.MonotoneUpdate(1e-8, 10.0)
     @test all(getfield(bd, k) == getfield(bm, k) for k in fieldnames(typeof(bm)))
     @test quOC._madnlp_barrier(solve_options(barrier = :loqo, mu_init = 1e-5)).mu_init == 1e-5
-    rq = solve(prob; kw..., barrier = :monotone)
+    rq = solve_problem(prob; kw..., barrier = :monotone)
     @info "T12: barrier = :monotone" rq.g
     @test isfinite(rq.g)
 end

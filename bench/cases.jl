@@ -5,6 +5,7 @@
 # V is the exact flow of the smooth controls of target_controls.tsv; N = 1000 intervals, t_f = 50, |u_i| ≤ 1; the start is
 # initial_guess with seed 1 unless another seed is given.
 using quOC, LinearAlgebra, Serialization, SHA
+using quOC: quProblem, GateFunctional, StateTransfer, solve_problem
 import quOC.Benchmarks as B
 include("target_controls.jl")
 

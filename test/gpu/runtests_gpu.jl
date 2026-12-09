@@ -12,6 +12,7 @@
 # T9 for the (2b) forward kernel is t09_2b_forward.jl.
 
 using Test, CUDA, KernelAbstractions, quOC, Random, LinearAlgebra
+include("../internals.jl")
 
 @kernel function axpy_kernel!(y, a, @Const(x))
     i = @index(Global)
@@ -51,10 +52,10 @@ end
     @testset "device = :gpu on a usable GPU" begin
         @test quOC.gpu_available()                                     # the extension is loaded and CUDA is functional
         m = quOC.Benchmarks.b4(5); n = quOC.dimension(m)
-        gate = quOC.quProblem(m; N = 4, tf = 2.0, g = quOC.GateInfidelity(Matrix{ComplexF64}(quOC.LinearAlgebra.I, n, n)),
+        gate = quOC.quProblem(m; N = 4, tf = 2.0, g = quOC.GateFunctional(Matrix{ComplexF64}(quOC.LinearAlgebra.I, n, n)),
                             ulo = fill(-1.0, m.m), uup = fill(1.0, m.m))
         d = mktempdir()
-        quOC.solve(gate; device = :gpu, max_iter = 3, substeps = 1, verify = false, record = d)
+        quOC.solve_problem(gate; device = :gpu, max_iter = 3, substeps = 1, verify = false, record = d)
         s = read(joinpath(d, only(filter(endswith(".json"), readdir(d)))), String)
         @test occursin("\"device\":\"gpu\"", s) && occursin("\"gpu\":{\"name\":", s)   # the record names the GPU
     end
@@ -112,8 +113,8 @@ end
             V = quOC.propagate_exact(quOC.quProblem(m; N, tf, g = (v, Q) -> 0.0), Us, Float64[]).qN
             prob = quOC.quProblem(m; N, tf, g = quOC.StateTransfer(V[:, [1]]), columns = [1], ulo = [-1.0, -1.0], uup = [1.0, 1.0],
                                 c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [1.0])
-            rc = quOC.solve(prob; threaded = false)
-            rg = quOC.solve(prob; device = :gpu)
+            rc = quOC.solve_problem(prob; threaded = false)
+            rg = quOC.solve_problem(prob; device = :gpu)
             @info "solve on the host and on the device" host = (rc.status, rc.iterations, rc.g, rc.substeps) device = (rg.status, rg.iterations, rg.g, rg.substeps)
             @test rg.converged && rg.status === rc.status && rg.substeps == rc.substeps
             @test abs(rg.g - rc.g) <= 1e-8 && rg.verification.Δ <= 1e-8
@@ -125,7 +126,7 @@ end
             m = quOC.Benchmarks.b5a(4)
             N, tf = 10, 5.0
             n = quOC.dimension(m)
-            prob = quOC.quProblem(m; N, tf, g = quOC.GateInfidelity(Matrix{ComplexF64}(LinearAlgebra.I, n, n)))
+            prob = quOC.quProblem(m; N, tf, g = quOC.GateFunctional(Matrix{ComplexF64}(LinearAlgebra.I, n, n)))
             U = 2 .* rand(Random.Xoshiro(5), m.m, N) .- 1
             # the same layout on both sides, that of the device: the selection of :auto depends on the device
             Pg = quOC.Propagator(prob; substeps = 1, device = :gpu)

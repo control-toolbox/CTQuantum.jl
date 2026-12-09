@@ -6,8 +6,8 @@
 # central differences; the B0-paper cost as a state transfer on the basis columns.
 
 using Test, LinearAlgebra, Random
-using quOC: GateInfidelity, StateTransfer, Population, value_and_seed!, seed!, FunctionalDiff, functional_seeds!,
-           quProblem, PointConstraint
+using quOC: GateFunctional, StateTransfer, Population, value_and_seed!, seed!, FunctionalDiff, functional_seeds!,
+           quProblem, PointCondition
 using DifferentiationInterface: AutoForwardDiff, AutoMooncake
 import quOC.Benchmarks as B
 
@@ -31,9 +31,9 @@ n = 6
 Vt = rand_unitary(rng, n)
 P = rand_hermitian(rng, n)
 d = Diagonal(randn(rng, n))
-cases = [("GateInfidelity, free phase", GateInfidelity(Vt), n),
-         ("GateInfidelity, fixed phase", GateInfidelity(Vt; phase = :fixed), n),
-         ("GateInfidelity, two columns", GateInfidelity(Vt[:, 1:2]), 2),
+cases = [("GateInfidelity, free phase", GateFunctional(Vt), n),
+         ("GateInfidelity, fixed phase", GateFunctional(Vt; phase = :fixed), n),
+         ("GateInfidelity, two columns", GateFunctional(Vt[:, 1:2]), 2),
          ("StateTransfer", StateTransfer(Vt[:, 1:3]), 3),
          ("Population, dense P", Population(P), 3),
          ("Population, diagonal P", Population(d), 2)]
@@ -108,16 +108,16 @@ end
 @testset "built-in functionals as g and as the d of a point constraint" begin
     model = B.b0()
     V = ComplexF64[1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
-    prob = @test_logs (:warn, r"constant") quProblem(model; N = 4, tf = 2.0, g = GateInfidelity(V), points = [PointConstraint(1.0, Population(Diagonal([1.0, 0, 0, 0])), [0.0], [1.0])])
-    @test prob.g isa GateInfidelity
+    prob = @test_logs (:warn, r"constant") quProblem(model; N = 4, tf = 2.0, g = GateFunctional(V), points = [PointCondition(1.0, Population(Diagonal([1.0, 0, 0, 0])), [0.0], [1.0])])
+    @test prob.g isa GateFunctional
     @test_throws DimensionMismatch quProblem(model; N = 4, tf = 2.0, g = (v, Q) -> 0.0,
-        points = [PointConstraint(1.0, StateTransfer(V), [0.0, 0.0], [1.0, 1.0])])
-    @test_throws ArgumentError GateInfidelity(V; phase = :global)
+        points = [PointCondition(1.0, StateTransfer(V), [0.0, 0.0], [1.0, 1.0])])
+    @test_throws ArgumentError GateFunctional(V; phase = :global)
     # a Population over all columns is constant (Tr P / n): a warning, as cost and as a constraint
     Pd = Population(Diagonal([1.0, 0, 0, 0]))
     @test_logs (:warn, r"constant") quProblem(model; N = 4, tf = 2.0, g = Pd)
     @test_logs (:warn, r"constant") quProblem(model; N = 4, tf = 2.0, g = (v, Q) -> 0.0,
-                                             points = [PointConstraint(1.0, Pd, [0.0], [1.0])])
+                                             points = [PointCondition(1.0, Pd, [0.0], [1.0])])
     @test_logs quProblem(model; N = 4, tf = 2.0, g = Pd, columns = [1, 2])          # no warning
 end
 

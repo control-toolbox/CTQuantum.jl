@@ -6,13 +6,13 @@
 # Included by runtests_gpu.jl after t09_2a_bwd_warp.jl.
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointConstraint, Propagator, gradients, gate_sums_needed, SKIP_DRIFT_SUMS
+using quOC: quProblem, PointCondition, Propagator, gradients, gate_sums_needed, SKIP_DRIFT_SUMS
 import quOC.Benchmarks as B
 
 const XSK = Base.get_extension(quOC, :quOCCUDAExt)
 
 function t9skip_check(model; backward_kernel, N = 4, warp = true, skip = true)
-    pts = [PointConstraint(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
+    pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
     prob = quProblem(model; N, tf = 0.5 * N, g = (v, Q) -> 0.0, points = pts)
     Pk = Propagator(prob; substeps = 1, layout = :standard, device = :gpu, backward_kernel)
     Pc = Propagator(prob; substeps = 1, layout = :standard, threaded = false)

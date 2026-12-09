@@ -3,7 +3,7 @@
 # the stored states at the j_i, the options of propagate, no allocation in a pass.
 
 using Test, LinearAlgebra, Random
-using quOC: Term, quHamiltonian, quProblem, PointConstraint, propagate, propagate_exact, analyze_layers, spin_ops
+using quOC: Term, quHamiltonian, quProblem, PointCondition, propagate, propagate_exact, analyze_layers, spin_ops
 using quOC: Propagator, propagate!, op_sequence, run_ops!, check_unitarity, initial_states, SWEEP, STORE
 import quOC.Benchmarks as B
 
@@ -34,7 +34,7 @@ g0 = (v, Q) -> 0.0
         N = 6
         rng = Xoshiro(5)
         U = rand_controls(rng, model.m, N)
-        for pts in (PointConstraint[], [pc(1.0), pc(2.0)])           # j_i = 2, 4: no merge across them
+        for pts in (PointCondition[], [pc(1.0), pc(2.0)])           # j_i = 2, 4: no merge across them
             prob = quProblem(model; N, tf = 3.0, g = g0, points = pts)
             for s in (1, 2)
                 Ps = [Propagator(prob; substeps = s, layout = ib, class_order, merge = m) for m in (:all, :interior, :none)]

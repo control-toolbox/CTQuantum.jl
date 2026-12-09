@@ -123,7 +123,7 @@ function fd_outputs(P, U, v, seeds, instants; δ = 1e-5)
 end
 
 """A point constraint at `t` with one zero component (for the tests of the passes)."""
-pc(t) = PointConstraint(t, (v, Q) -> [0.0], [0.0], [0.0])
+pc(t) = PointCondition(t, (v, Q) -> [0.0], [0.0], [0.0])
 
 # T5 helpers (moved from t05_gradient.jl so that the slow file does not rerun the fast one)
 """
@@ -134,7 +134,7 @@ The derivatives from `gradients` (backward pass) of the outputs
 central differences in `(u, v)`: relative error ≤ 1e-6, all of `(u, v)` together,
 one per output. The controls are random, set to zero on the intervals `zero_intervals`.
 """
-function check_T5(name, model; v = zeros(model.q), N = 4, tf = 2.0, points = quOC.PointConstraint[], instants = [N],
+function check_T5(name, model; v = zeros(model.q), N = 4, tf = 2.0, points = quOC.PointCondition[], instants = [N],
                   layout = :auto, grouping = :drift, substeps = 1, seed = 21, zero_intervals = Int[])
     prob = quOC.quProblem(model; N, tf, g = (v, Q) -> 0.0, points)
     P = quOC.Propagator(prob; substeps, layout, grouping, checks = true)

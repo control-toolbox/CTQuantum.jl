@@ -6,7 +6,7 @@
 # unmerged diagonal classes, two adjoints with an internal point constraint, s = 2.
 
 using Test, LinearAlgebra, Random
-using quOC: Term, quHamiltonian, quProblem, PointConstraint, Propagator, propagate!, analyze_layers, substep, ngates
+using quOC: Term, quHamiltonian, quProblem, PointCondition, Propagator, propagate!, analyze_layers, substep, ngates
 using quOC: BackwardWork, backward!, point_indices
 import quOC.Benchmarks as B
 
@@ -99,7 +99,7 @@ seed per output, and compares the contracted accumulators with central
 differences: relative error ≤ 1e-6 (vector norm, all coefficients together).
 Returns the relative errors, one per output.
 """
-function check_coefgrid(model; N = 4, tf = 2.0, points = PointConstraint[], instants = [N], layout = :auto,
+function check_coefgrid(model; N = 4, tf = 2.0, points = PointCondition[], instants = [N], layout = :auto,
                         class_order = nothing, merge = :all, substeps = 1, seed = 7)
     m2, kc, kd = coefgrid_model(model)
     rng = Xoshiro(seed)
