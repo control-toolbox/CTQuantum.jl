@@ -413,7 +413,7 @@ function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _mod
     _check_stall(prob, o)
     clock = _clock === nothing ? _new_clock(o) : _clock
     notes = _notes === nothing ? String[] : _notes
-    _notes === nothing && o.solver === :ipopt && (ign = intersect(keys(kwargs), _MADNLP_ONLY); !isempty(ign)) &&
+    _notes === nothing && o.solver === :ipopt && (ign = filter(k -> getfield(o, k) !== :auto, _MADNLP_ONLY); !isempty(ign)) &&
         push!(notes, "solver = :ipopt: " * join(ign, ", ") * " (MadNLP only) not used; see ipopt_options for the options of Ipopt")
     r = _solve(prob, o, clock, notes, _note_start; kwargs..., record = false)
     _notes === nothing && foreach(n -> (@warn n), notes)
@@ -471,6 +471,8 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
     stopped = :none                         # :user_stop or :max_time once the solve is stopped
     ranwarm = false                         # whether the solve of the stage returned was warm-started
     f0 = nothing                            # the cost at the start (check_start)
+    # a start that may be stationary: a seeded one, or zero controls; a u0 of the user's own is often a previous solution
+    check_start &= o.u0 === nothing || all(iszero, o.u0)
     while true
         # a refinement stage that throws, in its model or its solve, fails: the previous stage is returned
         # (below); an exception in the first stage propagates, and so does an interrupt or an out-of-memory error
@@ -676,7 +678,7 @@ function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
     done = (r1.converged && !_stationary(n1)) || r1.g <= something(o.g_target, o.retry_tol) || _stopped(r1.status)
     if done || time() >= clock.deadline                                      # no time left for the retry
         append!(notes, n1)
-        return done ? r1 : _mark_stopped(r1, :max_time)
+        return done || r1.converged ? r1 : _mark_stopped(r1, :max_time)
     end
     r2 = solve_problem(prob; kwargs..., _clock = clock, _notes = n2, retry = :none, u0 = nothing, multistart = o.retry_multistart)
     rank(r) = _attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol)

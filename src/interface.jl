@@ -130,6 +130,11 @@ function _trajectory(qu::quModel, r, t, trajectory)
     return (; t, q = [OCMQuantum.initial_state(qu), map(state, r.qj)..., state(r.qN)])
 end
 
+# the keywords of `propagate` passed to the propagator (those of `Propagator`, but v_measure and gpu_knobs)
+const PROPAGATE_KEYWORDS = (:device, :composition, :layout, :class_order, :grouping, :dense_max, :dense_max_verify,
+                            :layout_intervals, :threaded, :backward_kernel, :checks, :columns, :merge, :nblocks, :backend,
+                            :workgroupsize, :verify_columns)
+
 """
     propagate(qu, u, v = Float64[]; trajectory = true, substeps = 4, device = :cpu, ...) -> (; t, q)
     propagate(qu, r::SolveResult; ...)
@@ -142,9 +147,6 @@ saves memory on a large problem.
 The propagation is that of `solve`, with `substeps` steps of splitting per interval. When a result is given, its steps, its
 composition and its layers are used, unless keywords say otherwise. See `propagate_exact` for a reference without splitting.
 """
-# the keywords of `propagate` passed to the propagator
-const PROPAGATE_KEYWORDS = (:device, :composition, :layout, :class_order, :grouping, :dense_max, :layout_intervals, :threaded,
-                            :backward_kernel, :checks)
 function propagate(qu::quModel, u, v = Float64[]; trajectory::Bool = true, substeps::Integer = 4, kwargs...)
     for k in keys(kwargs)
         k in PROPAGATE_KEYWORDS || throw(ArgumentError("unknown keyword $k of propagate; the keywords are trajectory, substeps, " *

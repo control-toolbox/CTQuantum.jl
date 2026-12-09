@@ -217,9 +217,9 @@ const OPTION_SPECS = [
     _spec(:multistart_iter, 200, ("an integer ≥ 1",), "robustness",
           "The iterations of a multistart probe."),
     _spec(:multistart_tol, 1e-6, ("a number > 0",), "robustness",
-          "The objective below which a feasible probe ends the probing. For a minimised `gate_infidelity` or " *
-          "`transfer_infidelity` only (any other cost, an energy for instance, can be below it at any probe), where " *
-          "only `g_target` ends it."),
+          "The objective below which a feasible probe ends the probing. Used for a minimised `gate_infidelity` or " *
+          "`transfer_infidelity` only; for any other cost (an energy can be below it at any probe), only `g_target` " *
+          "ends the probing."),
     _spec(:retry, :multistart, (:multistart, :none), "robustness",
           "`:multistart` (the default): only for a cost that is a minimised `gate_infidelity` or " *
           "`transfer_infidelity` with no constraint other than bounds; when the solve ends unconverged with " *
