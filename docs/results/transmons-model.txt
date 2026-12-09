@@ -1,0 +1,25 @@
+Quantum optimal control problem (autonomous)
+  time       t ∈ [t0, tf], t0 = 0.0, tf = 20.0, t₁ = 10.0
+  state      ψ(t) ∈ C³ ⊗ C³
+  control    u(t) ∈ R⁴, components u₁, u₂, u₃, u₄
+  initial    ψ(t0) = basis vector 1 of 9
+  operators  a
+  objective  minimise transfer infidelity of ψ(tf)
+  dynamics   dψ/dt = -i H ψ, with 9 terms in H (5 drift)
+      :term_1  0.1 on site 1
+      :term_2  -3.0 on site 1
+      :term_3  0.1 on site 2
+      :term_4  -3.0 on site 2
+      :term_5  0.2 on sites (1, 2)
+      :term_6  0.5 * u[1](t) on site 1
+      :term_7  0.5 * u[2](t) on site 1
+      :term_8  0.5 * u[3](t) on site 2
+      :term_9  0.5 * u[4](t) on site 2
+  constraints
+    control (4 rows)
+      :control_1  -1.0 ≤ u₁(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₂(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₃(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₄(t) ≤ 1.0
+    point (1 row)
+      :leakage  expectation(ψ(10), P) ≤ 0.001
