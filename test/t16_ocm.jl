@@ -322,7 +322,8 @@ end
     @test ts[1] == SWITCH && ts[end] ≈ r.v[1] && r.g ≈ r.v[1]
     @test r.v[1] < 8.49                                      # it was 8.5
     q = integrate(qu, ts, r.u, r.v[1])
-    @test gate_infidelity(q, CNOT) <= ε * (1 + 1e-3)                                 # feasible
+    @test ε / 10 < gate_infidelity(q, CNOT) <= ε * (1 + 1e-3)                        # feasible, and near the bound
+    r.converged || @warn "OCM, minimum time: MadNLP stopped at a feasible point" status = r.status tf = r.v[1]
     r.converged && @test isapprox(gate_infidelity(q, CNOT), ε; rtol = 1e-3)         # the constraint is active
     @test isapprox(q, propagate_exact(p, r.u, r.v).qN; atol = 1e-6)
     @info "OCM, minimum time" duration = r.v[1] - SWITCH iterations = r.total_iterations status = r.status
