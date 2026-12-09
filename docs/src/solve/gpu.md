@@ -5,14 +5,14 @@ using quOC, CUDA
 r = solve(qu; device = :gpu)
 ```
 
-Nothing else changes, in the model or in the result. The propagation and its gradient run on the GPU, which is where the time goes on a large system; the optimisation solver stays on the CPU. One NVIDIA GPU is used.
+Nothing else changes in the model. The result may differ by the error of the splitting: on a small system the GPU can group the terms into other layers than the CPU, and `propagate(qu, r; device = :gpu)` reproduces the layers of the solve `r`. The propagation and its gradient run on the GPU, which is where the time goes on a large system; the optimisation solver stays on the CPU. One NVIDIA GPU is used.
 
 ## When it is worth it
 
 It depends on the dimension ``n`` of the system and on the number of columns of the state.
 
 1. *A gate*, with its ``n`` columns: the CPU is as fast or faster below ``n = 48``, and the GPU is faster above, by a factor that grows with ``n``.
-2. *A state*, with one column: the GPU is about twice as fast from ``n = 768`` on, and slower below.
+2. *A state*, with one column: the CPU is as fast or faster up to ``n = 192``, and the GPU is faster from ``n = 256`` on, by less than a factor 2.
 
 The [large register](../examples/large-register.md), of dimension 768, shows what can be gained. The other [examples](@ref examples-gallery) were run on the same GPU, but most of them are small enough for a CPU.
 

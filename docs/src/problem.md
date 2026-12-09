@@ -4,7 +4,7 @@ quOC.jl has no format of its own for a problem: it solves the quantum models of 
 
 1. **Sites**, not one large space: `C³ ⊗ C² ⊗ C²` is a spin 1 and two qubits.
 2. **Operators with a name and a site**: `Z₁*X₂`, `a[k]'*a[k]`, and sums over the sites. No Kronecker product is written.
-3. **A Hamiltonian as on paper**: the modeller splits it into terms on one or two sites, and finds which ones are driven. `solve` works on these terms, and the matrix of the whole system is never formed.
+3. **A Hamiltonian as on paper**: the modeller splits it into terms on one or two sites, and finds which ones are driven. `solve` works on these terms, and does not form the matrix of the whole system to propagate (only the operator of an `expectation` is a full matrix, and the final check propagates the full matrices up to ``n = 1024``, the option `dense_max_verify`).
 4. **Costs and constraints as formulas**: infidelities, energies, times, limits on the amplitude of a drive.
 
 This page has what is needed for `solve`; the documentation of the modeller has its whole syntax.
@@ -43,9 +43,11 @@ end
 
 Julia displays the model as it was understood, with the terms of the Hamiltonian and their sites. Read it before a long solve. `H₀` and `H` are only names for parts of a formula, and there can be as many as useful.
 
+`g_target` is the infidelity needed: the solve stops there, with the status `:target`. Without it, the solver goes on to its own tolerance, which can take many more iterations, and the path it takes can change with the version of Julia (see the [tutorial](@ref tutorial)).
+
 ```@example problem
-r = solve(qu; N = 50)
-(r.converged, r.g, r.v, maximum(r.constraints[:amplitudes]))
+r = solve(qu; N = 50, g_target = 1e-8)
+(r.status, r.g, r.v, maximum(r.constraints[:amplitudes]))
 ```
 
 ## Time, state, control, variable
@@ -92,7 +94,7 @@ The cost is a function of the final state and of the variable, to minimise (`→
 | `tf` | the variable | Minimum time |
 | any other expression | as written | Your own cost, which may depend on the variable |
 
-The first four have derivatives written by hand. Those of your own cost come from automatic differentiation: it works on the CPU and on the GPU, but the evaluation of the cost itself is on the CPU.
+The first four, to minimise, have derivatives written by hand. An infidelity to maximise and your own cost get theirs from automatic differentiation: it works on the CPU and on the GPU, but the evaluation of the cost itself is on the CPU.
 
 For instance, to split the population of two qubits equally between ``|01\rangle`` and ``|10\rangle``, whatever the phases, write the cost with the entries of the state:
 
@@ -113,7 +115,7 @@ r = solve(split; N = 60)
 
 Its gradient comes from [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl), the default of the option `functional_backend`, which takes any backend of [ADTypes.jl](https://github.com/SciML/ADTypes.jl): `functional_backend = AutoForwardDiff()`, after `using ADTypes, ForwardDiff`, compiles much faster on a small cost (seconds instead of minutes for the first solve above). The cost must be written with functions that the backend can differentiate.
 
-The columns of a target must have norm 1 up to rounding. After a long computation, divide them by their norm: `V ./= norm.(eachcol(V))'`.
+The columns of a target must have norm 1 up to rounding. After a long computation, divide them by their norm: `V = V ./ norm.(eachcol(V))'` (this also works for a matrix of integers, where `./=` does not).
 
 ## Constraints
 
@@ -128,9 +130,11 @@ Each line can end with a label, as `, amplitudes` above, by which the result giv
 | `u₁(t)*u₂(t) + δ ≤ 1` | Any function of the control and of the variable | On every interval |
 | `δ^2 + φ^2 ≤ 9, ball` | A function of the variable | Once |
 | `expectation(ψ(5), P) ≤ 0.1, leakage` | A function of the state at a given time, or at the final time | At the nearest instant of the grid |
-| `ψ(10) == φ` | The state itself, with its phase | At this time |
+| `ψ(10) == φ` | The state itself, with its phase, at a fixed time | At the nearest instant of the grid |
 
-A warning says when the time of a constraint is not on the grid. Each real number constrained on the state costs about as much as the gradient of the cost: prefer one infidelity, `transfer_infidelity(ψ(10), φ) ≤ 1e-6`, to an equality on every entry.
+A warning says when the time of a constraint is not on the grid. Each real number constrained on the state costs about as much as the gradient of the cost: prefer one inequality to an equality on every entry. `transfer_infidelity(ψ(10), φ) ≤ 1e-6` leaves the phase free, which is another problem. To keep the phase, bound ``1 - \mathrm{Re}\,\langle\varphi, \psi(t_f)\rangle``, which is zero only at ``\psi(t_f) = \varphi``: for ``\varphi = (0, i)``, `1 - imag(ψ₂(tf)) ≤ 1e-8`.
+
+With a free final time, use such an inequality, not `ψ(tf) == φ`: since the norm of the state is conserved, the equalities on its entries are dependent, and neither solver converges with them.
 
 ## [Free final time](@id problem-free-time)
 
@@ -144,7 +148,7 @@ t ∈ [0, tf], time
 tf → min
 ```
 
-The grid follows it, with the same number of intervals. `solve` starts from the middle of the bounds, or from `v0`; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
+The grid follows it, with the same number of intervals. `solve` starts from `v0`, or else from the middle of the bounds; with a lower bound only, from that bound; with an upper bound only, from the middle of the initial time and that bound; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
 
 ## Changing and inspecting a model
 
@@ -178,12 +182,15 @@ The same models can be built without a macro, with functions such as `quantum_st
 
 `solve` checks the model first, and an error gives all the reasons at once:
 
-1. a term on more than two sites;
-2. a Hamiltonian, a cost or a constraint that depends explicitly on the time: with `@def`, the time appears only as the argument of the state and of the control, as in `u(t)`; a model built with `hamiltonian_term!` and declared autonomous is refused when its coefficients change with the time;
-3. an integral cost;
-4. a constraint on the state at all times, or on the initial and final states together;
-5. a free initial time;
-6. a free final time together with a constraint on the state at a fixed time before it;
-7. initial states that are not orthonormal.
+1. functions of other arguments than the time, the state, the control and the variable;
+2. a term on more than two sites;
+3. a Hamiltonian, a cost or a constraint that depends explicitly on the time: with `@def`, the time appears only as the argument of the state and of the control, as in `u(t)`; a model built with `hamiltonian_term!` and declared autonomous is refused when its coefficients change with the time;
+4. an integral cost;
+5. a constraint on the state at all times, or on the initial and final states together;
+6. a free initial time;
+7. a free final time with an upper bound that is not after the initial time;
+8. a constraint at a free instant other than the final time;
+9. a free final time together with a constraint on the state at a fixed time before it;
+10. initial states that are not orthonormal.
 
 The time grid is uniform, the systems are closed, and the computations are in double precision.

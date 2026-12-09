@@ -102,10 +102,10 @@ Minimum time is harder than a fixed duration, because the cost and the constrain
 ```@example tutorial
 start = solve(limit(cnot(8)); N = 50, u0 = limited.u, g_target = 1e-8)
 quick = [solve(fastest; N = 50, solver, u0 = start.u, v0 = 8.0) for solver in (:madnlp, :ipopt)]
-[(r.options.solver, r.status, r.g, only(r.constraints[:target])) for r in quick]
+[(r.options.solver, r.status, r.solver_status, r.g, only(r.constraints[:target])) for r in quick]
 ```
 
-The two solvers can end at different durations from the same start. Each is a *local* minimum: the shorter one is an upper bound on the least duration, not a proof that nothing shorter exists.
+The two solvers can end at different durations from the same start, and one of them can stop without converging: Ipopt then returns `:unknown`, with its own reason in `solver_status`, at a point that may still meet the constraints. Each converged result is a *local* minimum: the shorter one is an upper bound on the least duration, not a proof that nothing shorter exists. Another start, even a random one, can give a shorter duration.
 
 ```@example tutorial
 controls(argmin(r -> r.g, filter(r -> r.converged, quick)))
