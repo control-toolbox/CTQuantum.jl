@@ -125,7 +125,8 @@ end
     @test e isa ArgumentError && occursin("not an option of MadNLP", e.msg) && occursin("bound_push", e.msg)
     @test solve_options(; madnlp_options = (; mumps_pivtol = 1e-6, richardson_max_iter = 20)) isa SolveOptions
     @test solve_options(; madnlp_options = (; bound_push = 1e-3)) isa SolveOptions
-    e = try solve_problem(_opt_problem(); substeps = 1, verify = false, retry = :none, madnlp_options = (; mumps_pivtol = 1e-6))
+    e = try solve_problem(_opt_problem(); substeps = 1, verify = false, retry = :none, linear_solver = :ldl,
+                          madnlp_options = (; mumps_pivtol = 1e-6))
         catch err; err end
     @test e isa ArgumentError && occursin("other linear solver", e.msg) && occursin("LDLSolver", e.msg)
     e = try solve_options(; solver = :ipopt, ipopt_options = (; mu_strategy = :adaptive)) catch err; err end
