@@ -138,10 +138,14 @@ end
 solve(weaker; N = 50).g
 ```
 
+With drives half as strong, this solve does not reach the gate in the same time.
+
 The model also answers questions, which helps to check it, or to compare a result with the exact matrices on a small case:
 
 ```@example problem
-(site_dimensions(qu), locality(qu), [(term.sites, is_drift(term)) for term in hamiltonian_terms(qu)])
+drift = [term.sites for term in hamiltonian_terms(qu) if is_drift(term)]
+driven = [term.sites for term in hamiltonian_terms(qu) if !is_drift(term)]
+(; sites = site_dimensions(qu), drift, driven)
 ```
 
 ```@example problem
