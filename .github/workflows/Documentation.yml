@@ -4,10 +4,9 @@ run-name: "Documentation${{ inputs.pr && format(' #{0}', inputs.pr) || '' }}"
 # Builds the site and keeps it as an artifact of the run. It is not deployed while the repository is private: the workflow of
 # CTActions, which deploys, will replace this one.
 
+# A push to main starts no run, to spare the minutes of the organisation: the site is built on the cluster, and here on
+# demand.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       pr:

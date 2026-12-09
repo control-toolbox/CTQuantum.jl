@@ -2,7 +2,7 @@
 # and its docstring, the checks of the new options, the passthrough options and their collisions, the resolved
 # options of SolveResult and autotune (the same choices), max_time, the user callback, and the record.
 using quOC, Test, Random, LinearAlgebra
-using quOC: solve_options, SolveOptions, quProblem, GateFunctional, StateTransfer, propagate_exact, solve_problem
+using quOC: solve_options, SolveOptions, quProblem, GateFunctional, StateTransfer, PointCondition, propagate_exact, solve_problem
 import quOC.Benchmarks as B
 
 function _opt_problem(; N = 20, tf = 2.0, seed = 121)
@@ -119,13 +119,14 @@ end
     @test_throws ArgumentError solve_options(; solver = :ipopt, madnlp_options = (; s_max = 100.0))
     @test_throws ArgumentError solve_options(; ipopt_options = (; mu_strategy = "adaptive"))
     # an unknown MadNLP key is an error naming the close options (MadNLP drops it silently at print_level 0); the
-    # keys of the linear solvers and of the iterative refinement are known; a MUMPS key with LDL (bounds only) is an
+    # keys of the linear solvers and of the iterative refinement are known; a MUMPS key with LDL (linear_solver = :ldl) is an
     # error at the solve; an Ipopt value Ipopt would drop (a Symbol) is an error; an unknown Ipopt key is Ipopt's error
     e = try solve_options(; madnlp_options = (; bund_push = 1e-3)) catch err; err end
     @test e isa ArgumentError && occursin("not an option of MadNLP", e.msg) && occursin("bound_push", e.msg)
     @test solve_options(; madnlp_options = (; mumps_pivtol = 1e-6, richardson_max_iter = 20)) isa SolveOptions
     @test solve_options(; madnlp_options = (; bound_push = 1e-3)) isa SolveOptions
-    e = try solve_problem(_opt_problem(); substeps = 1, verify = false, retry = :none, madnlp_options = (; mumps_pivtol = 1e-6))
+    e = try solve_problem(_opt_problem(); substeps = 1, verify = false, retry = :none, linear_solver = :ldl,
+                          madnlp_options = (; mumps_pivtol = 1e-6))
         catch err; err end
     @test e isa ArgumentError && occursin("other linear solver", e.msg) && occursin("LDLSolver", e.msg)
     e = try solve_options(; solver = :ipopt, ipopt_options = (; mu_strategy = :adaptive)) catch err; err end
@@ -187,7 +188,7 @@ end
     @test occursin("multistart", a.rules.retry) && occursin("LDLSolver", a.rules.linear_solver) && occursin("doubled", a.rules.substeps)
     # the display: one line per choice, with its rule; what the CPU does not use is left out
     s = sprint(show, MIME"text/plain"(), autotune(prob; max_iter = 700))
-    @test occursin(r"\n  linear_solver +:ldl +LDLSolver with bounds only", s) && occursin(r"\n  max_iter +700 +given", s)
+    @test occursin(r"\n  linear_solver +:ldl +LDLSolver *\n", s) && occursin(r"\n  max_iter +700 +given", s)
     @test !occursin("k2a", s) && !occursin("functional_backend", s)
     s = sprint(show, MIME"text/plain"(), autotune(prob; functional_backend = quOC.AutoForwardDiff()))
     @test occursin(r"\n  functional_backend +.*AutoForwardDiff.* given", s)
@@ -201,7 +202,7 @@ end
     @test occursin("max_iter < retry_after", autotune(prob; max_iter = 100).rules.retry)
     @test autotune(prob; tol = 1e-7).rules.solver == "default"
     @test autotune(prob; solver = :madnlp).rules.solver == "given"
-    # constraints: MUMPS, no retry
+    # constraints: LDL as without them, no retry
     m = B.b1()
     N, tf = 20, 10.0
     Us = 0.5 .* (2 .* rand(Xoshiro(3), m.m, N) .- 1)
@@ -209,13 +210,26 @@ end
     pc = quProblem(m; N, tf, g = StateTransfer(V[:, [1]]), columns = [1], ulo = [-1.0, -1.0], uup = [1.0, 1.0],
                   c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [1.0])
     ac = autotune(pc; substeps = 1)
-    @test ac.linear_solver === :mumps && ac.retry === :none && occursin("not a built-in infidelity", ac.rules.retry)
-    # the barrier: monotone for a gate without constraints, the quality function with constraints, the given one
+    @test ac.linear_solver === :ldl && ac.retry === :none && occursin("not a built-in infidelity", ac.rules.retry)
+    # the barrier: monotone for a gate without constraints and for a constraint at the final time, the quality function
+    # for the rest, the given one
     @test a.barrier === :monotone && occursin("n = $(quOC.MONOTONE_MAX_N)", a.rules.barrier)
     @test ac.barrier === :quality_function                                     # a transfer
     gc = quProblem(m; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0],
                    c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [1.0])
     @test quOC._auto_barrier(gc) === :quality_function                          # a gate with constraints
+    # a state written with GateFunctional is a state (the rule looks at the problem, not at the type of the cost)
+    sg = quProblem(m; N, tf, g = GateFunctional(V[:, [1]]), columns = [1], ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    @test quOC._auto_barrier(sg) === :quality_function
+    # a cost of one's own on every column is no gate
+    @test quOC._auto_barrier(quProblem(m; N, tf, g = (v, Q) -> abs2(Q[1, 1]), ulo = [-1.0, -1.0], uup = [1.0, 1.0])) === :quality_function
+    # with constraints, options of MUMPS in madnlp_options take MUMPS under :auto
+    am = autotune(pc; substeps = 1, madnlp_options = (; mumps_pivtol = 1e-6))
+    @test am.linear_solver === :mumps && occursin("options of MUMPS", am.rules.linear_solver)
+    # a constraint at the final time: monotone, with or without a gate
+    fin = [PointCondition(tf, (v, Q) -> [abs2(Q[1, 1])], [-Inf], [1.0])]
+    pf = quProblem(m; N, tf, g = StateTransfer(V[:, [1]]), columns = [1], ulo = [-1.0, -1.0], uup = [1.0, 1.0], points = fin)
+    @test quOC._auto_barrier(pf) === :monotone && occursin("final time", autotune(pf; substeps = 1).rules.barrier)
     m8 = B.b4(8)
     @test quOC.dimension(m8) > quOC.MONOTONE_MAX_N
     g8 = quProblem(m8; N, tf, g = GateFunctional(Matrix{ComplexF64}(I, quOC.dimension(m8), quOC.dimension(m8))),

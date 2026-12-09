@@ -78,11 +78,19 @@ function _lbfgs_init_value(nlp::quNLPModel, o::SolveOptions, x0::AbstractVector)
     return 1 / (2ρ0)
 end
 
-# barrier = :auto: the monotone update for the gates of a small system without constraints, the quality function
-# for the rest. The measurements behind the limit are in the text of the option (OPTION_SPECS)
+# barrier = :auto: the monotone update for a minimum time or a constraint at the final time, and for the gates (every
+# column of the propagator) of a small system without constraints; the quality function for the rest. The rule looks at
+# the problem, not at the type of its cost: one state written with gate_infidelity is a state. The measurements behind
+# it are in the text of the option (OPTION_SPECS)
 const MONOTONE_MAX_N = 192
-_auto_barrier(prob::quProblem) = prob.g isa GateFunctional && isempty(prob.points) && prob.c === nothing &&
-    prob.h === nothing && dimension(prob.model) <= MONOTONE_MAX_N ? :monotone : :quality_function
+# a free final time: the coefficients of a model of OptimalControlModels scaled by the variable of the final time
+_free_final_time(prob::quProblem) = (c = prob.model.coef; c isa _Coefficients && c.index !== nothing)
+_final_constraint(prob::quProblem) = _free_final_time(prob) || any(i -> point_index(prob, i) == prob.N, eachindex(prob.points))
+_gate(prob::quProblem) = prob.columns === :all && _infidelity(prob)
+_auto_barrier(prob::quProblem) =
+    _final_constraint(prob) ? :monotone :
+    _gate(prob) && isempty(prob.points) && prob.c === nothing && prob.h === nothing &&
+        dimension(prob.model) <= MONOTONE_MAX_N ? :monotone : :quality_function
 _barrier(prob::quProblem, o::SolveOptions) = o.barrier === :auto ? _auto_barrier(prob) : o.barrier
 
 # MadNLP's barrier update: built as MadNLP builds its default
@@ -234,8 +242,9 @@ function _run_solver(nlp::quNLPModel, o::SolveOptions, warm, clock)
 end
 # MadNLP's linear solver: with bounds only (no constraint) the sparse part of the compact L-BFGS KKT matrix is
 # diagonal, and MadNLP solves the 2 lbfgs_history columns of its low-rank update one call at a time; LDLSolver
-# (pure Julia) costs 14 to 18 times less than MUMPS per iteration there. MUMPS, MadNLP's default, is kept whenever
-# there are constraints.
+# (pure Julia) costs 14 to 18 times less than MUMPS per iteration there. With constraints it takes the same iterations
+# as MUMPS in less time (the text of the option): MUMPS, MadNLP's default, is used when asked for, or when madnlp_options
+# sets options of MUMPS.
 #
 # The keys MadNLP 0.11 reads (`MadNLP.load_options`): its primary options, the fields of
 # `MadNLPOptions`, of the options of the linear solver and of the iterative refinement. MadNLP ignores any other
@@ -340,14 +349,44 @@ function _ipopt_passthrough(o::SolveOptions)
     return pt
 end
 
-_madnlp_linear_solver(nlp, choice = :auto) = choice === :ldl ? MadNLP.LDLSolver : choice === :mumps ? MadNLP.MumpsSolver :
-                                              nlp.meta.ncon == 0 ? MadNLP.LDLSolver : MadNLP.MumpsSolver
+# linear_solver = :auto: LDLSolver, with constraints as well (the measurements are in the text of the option), unless
+# madnlp_options sets options of MUMPS only
+_madnlp_linear_solver(nlp, choice = :auto) = choice === :mumps ? MadNLP.MumpsSolver : MadNLP.LDLSolver
+function _mumps_keys(o::SolveOptions)
+    o.madnlp_options === nothing && return false
+    mumps = fieldnames(typeof(MadNLP.default_options(MadNLP.MumpsSolver)))
+    ldl = fieldnames(typeof(MadNLP.default_options(MadNLP.LDLSolver)))
+    return any(k -> Symbol(k) in mumps && !(Symbol(k) in ldl), keys(o.madnlp_options))
+end
+_linear_solver(o::SolveOptions) = o.linear_solver === :auto ? (_mumps_keys(o) ? :mumps : :ldl) : o.linear_solver
+
+# The warm start of a first solve: a minimum time (or a constraint at the final time) from a feasible u0 of the user, with
+# MadNLP, barrier = :auto and the default mu_init, starts from the barrier parameter of a warm start, so that the solve
+# stays near its start instead of leaving it (the measurements are in the text of mu_init). Decided by the value of
+# mu_init, not by whether it was given, so that a run repeated from its record with all its options does the same.
+const _DEFAULT_MU_INIT = 0.1
+function _warm_start(prob::quProblem, o::SolveOptions, nlp)
+    (o.solver === :madnlp && o.barrier === :auto && o.u0 !== nothing && o.mu_init == _DEFAULT_MU_INIT &&
+     _final_constraint(prob)) || return false
+    meta = nlp.meta
+    meta.ncon == 0 && return false
+    x = meta.x0
+    tol(b) = 1e-6 * max(1.0, abs(b))
+    inside(a, lo, up) = all(i -> lo[i] - tol(lo[i]) <= a[i] <= up[i] + tol(up[i]), eachindex(a))
+    inside(x, meta.lvar, meta.uvar) || return false
+    k = deepcopy(nlp.counters)               # an evaluation of the rule, not of the solver: the counters are kept
+    c = NLPModels.cons(nlp, x)
+    foreach(f -> setfield!(nlp.counters, f, getfield(k, f)), fieldnames(typeof(k)))
+    return inside(c, meta.lcon, meta.ucon)
+end
+const _WARM_START_RULE = "a feasible u0 in minimum time (or with a constraint at the final time): the warm start, from 1e-6 " *
+                         "(MadNLP, barrier = :auto)"
 function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = nothing)
     user = o.callback === nothing && o.g_target === nothing ? nothing : _UserCallback(o, clock.t0)
     if o.solver === :madnlp
         cbkw = callback === nothing && user === nothing ? (;) : (; intermediate_callback = _MadNLPCallback(callback, user))
         iv = _lbfgs_init_value(nlp, o, nlp.meta.x0)
-        LS = _madnlp_linear_solver(nlp, o.linear_solver)
+        LS = _madnlp_linear_solver(nlp, _linear_solver(o))
         pt = _check_madnlp_keys(_passthrough(o.madnlp_options, :madnlp_options, MADNLP_SET_BY_QUOC), LS)
         st = _madnlp_z(nlp, z; pt..., _wall_kw(clock)...,
                            cbkw..., hessian_approximation = MadNLP.CompactLBFGS, kkt_system = MadNLP.SparseKKTSystem,
@@ -449,7 +488,7 @@ end
     solve_problem(prob; solver = :madnlp, options...) -> SolveResult
 
 Solves the problem `prob`: the NLP model (`quNLPModel`) with
-MadNLP (`CompactLBFGS`, `SparseKKTSystem`; `LDLSolver` with bounds only, MUMPS with constraints, option
+MadNLP (`CompactLBFGS`, `SparseKKTSystem`; `LDLSolver` unless `linear_solver = :mumps`, option
 `linear_solver`) or Ipopt (limited memory) at `tol`,
 with tuned limited-memory settings (initial
 scaling `lbfgs_init = :scalar2`, history `lbfgs_history = 100`), from the initial guess, then the verification (exact propagation up to `dense_max_verify`, the
@@ -542,6 +581,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
     stagefailed = false
     stopped = :none                         # :user_stop or :max_time once the solve is stopped
     ranwarm = false                         # whether the solve of the stage returned was warm-started
+    warmstart = false                       # whether the first stage starts from a small barrier (_warm_start)
     f0 = nothing                            # the cost at the start (check_start)
     # a start that may be stationary: a seeded one, or zero controls; a u0 of the user's own is often a previous solution
     check_start &= o.u0 === nothing || all(iszero, o.u0)
@@ -565,8 +605,12 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
             nlp = nlp_s
             # the cost at the start, from the cache of the model, where the solver finds it again
             check_start && warm === nothing && f0 === nothing && (f0 = Float64(_forward!(nlp, nlp.meta.x0).f))
+            # the warm start of the first stage only (_warm_start): a later cold retry keeps the options as given
+            firststage = warm === nothing && doublings == 0
+            firststage && !warmstart && _warm_start(prob, o, nlp) && (warmstart = true)
+            ow = warmstart && firststage ? _set(o; mu_init = _WARM_MU_INIT) : o
             ts = @elapsed st = try
-                _run_solver(nlp, o, warm, clock)
+                _run_solver(nlp, ow, warm, clock)
             catch e
                 # a warm-started solve that throws is retried from the primal values, below
                 warm === nothing || e isa InterruptException || e isa OutOfMemoryError ? rethrow() : nothing
@@ -673,6 +717,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                      "and the result may be no minimum; try another seed, u0" * (prob.model.q > 0 ? ", v0" : "") * " or multistart")
     end
     ro = _resolved_options(prob, o, nlp, explicit; s, warm = ranwarm, init_value = get(st, :init_value, nothing))
+    warmstart && !ranwarm && (ro = _merge_options(ro, (; mu_init = _WARM_MU_INIT), (; mu_init = _WARM_START_RULE)))
     return SolveResult(collect(range(0, prob.tf; length = N + 1)), Matrix(U), collect(v), e.f, Dict{Symbol,Array{Float64}}(),
                        Matrix(c), d, collect(h), rep, s, history, status,
                        _solved(status) && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
@@ -868,7 +913,7 @@ function _resolved_options(prob::quProblem, o::SolveOptions, nlp, explicit; s::I
     vals[:threaded] = length(P.blocks) > 1
     vals[:backward_kernel] = kern(bwd)
     vals[:lbfgs_init_value] = madnlp ? init_value : nothing
-    vals[:linear_solver] = madnlp ? (o.linear_solver === :auto ? (nlp.meta.ncon == 0 ? :ldl : :mumps) : o.linear_solver) :
+    vals[:linear_solver] = madnlp ? _linear_solver(o) :
                            Symbol(get(ipo, :linear_solver, "mumps"))
     vals[:barrier] = madnlp ? (warm ? (o.barrier === :loqo ? :loqo : :monotone) : _barrier(prob, o)) :
                      Symbol(get(ipo, :mu_strategy, "monotone"))
@@ -895,10 +940,11 @@ function _resolved_options(prob::quProblem, o::SolveOptions, nlp, explicit; s::I
         lbfgs_init = _src(:lbfgs_init, explicit, "default: :scalar2"),
         lbfgs_init_value = !madnlp ? "Ipopt: not used" : o.lbfgs_init_value === :auto ? "B0 = I on MadNLP's scaled problem at the start" : "given",
         linear_solver = !madnlp ? "Ipopt: its default unless ipopt_options sets it" :
-                        o.linear_solver === :auto ? "LDLSolver with bounds only, MUMPS with constraints" : "given",
+                        o.linear_solver === :auto ? (_mumps_keys(o) ? "MUMPS: madnlp_options sets options of MUMPS" : "LDLSolver") : "given",
         barrier = !madnlp ? "Ipopt: its mu_strategy (monotone unless ipopt_options sets it)" :
                   warm ? "the warm-started refinement stage" :
-                  o.barrier === :auto ? ":monotone for a gate without constraints up to n = $MONOTONE_MAX_N, else the quality function" : "given",
+                  o.barrier === :auto ? ":monotone for a minimum time or a constraint at the final time, and for a gate without " *
+                                       "constraints up to n = $MONOTONE_MAX_N, else the quality function" : "given",
         mu_init = madnlp && warm ? "the warm-started refinement stage" : _src(:mu_init, explicit, "default: 0.1"),
         retry = _src(:retry, explicit, "where it applies: a multistart from the seeded starts after an unconverged solve"),
         stall_window = _src(:stall_window, explicit, "default: off"),
@@ -952,11 +998,14 @@ function autotune(prob::quProblem; device = :cpu, kwargs...)
     U, v = initial_guess(prob; u0 = o.u0, v0 = o.v0, seed = o.seed)
     s = o.substeps === :auto ? 1 : Int(o.substeps)
     nlp = _stage_model(prob, ol, U, v, s, nothing, _gpu_knobs(ol, explicit))
+    warmstart = _warm_start(prob, ol, nlp)
+    warmstart && (ol = _set(ol; mu_init = _WARM_MU_INIT))
     x0 = copy(nlp.meta.x0)
     iv = ol.solver === :madnlp ? _lbfgs_init_value(nlp, ol, x0) : nothing
     _backward!(nlp, x0)                       # one gradient at the start: the kernels selected and launched
     ro = _resolved_options(prob, ol, nlp, explicit; s, warm = false, init_value = iv)
     ro = _merge_options(ro, (; retry), (; retry = rrule, srule...))
+    warmstart && (ro = _merge_options(ro, (; mu_init = _WARM_MU_INIT), (; mu_init = _WARM_START_RULE)))
     if o.multistart > 1
         rule = "probes of multistart_iter iterations from the seeded starts, the best continued with barrier = :monotone, mu_init = 1e-6"
         ro = _merge_options(ro, (; multistart = o.multistart, u0 = nothing),
