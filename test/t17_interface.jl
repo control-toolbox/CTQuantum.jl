@@ -62,7 +62,51 @@ end
     # the terms can be in another order: the same path up to rounding
     @test abs(r.total_iterations - a.total_iterations) <= 2
     @test r.substeps == a.substeps && r.options.layout == a.options.layout && r.options.retry == a.options.retry
-    @test r.t ≈ range(0, tf; length = N + 1) && isempty(r.constraints)
+    @test r.t ≈ range(0, tf; length = N + 1)
+    @test length(r.constraints) == 1 && only(values(r.constraints)) == r.u         # the line of bounds, by its label
+end
+
+@testset "the labels of bounds, and the checks of the start" begin
+    ql = @def begin
+        δ ∈ R, variable
+        t ∈ [0, 4], time
+        ψ ∈ C², state
+        u ∈ R³, control
+        (X, Y, Z) = spin_matrices, operators
+        ψ(0) == [1, 0]
+        ψ̇(t) == -im * (δ*Z₁ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*Z₁) * ψ(t)
+        -ones(2) ≤ u[1:2](t) ≤ ones(2), box
+        -0.5 ≤ u₃(t) ≤ 0.5, third
+        -1 ≤ δ ≤ 1, detuning
+        u₁(t)^2 + u₂(t)^2 ≤ 1
+        transfer_infidelity(ψ(4), [0, 1]) → min
+    end
+    N = 8
+    r = solve(ql; N, max_iter = 5, retry = :none, substeps = 1)
+    labels = Set(constraint_labels(ql))
+    @test Set(keys(r.constraints)) == labels && :box in labels && :third in labels && :detuning in labels
+    @test r.constraints[:box] == r.u[1:2, :] && r.constraints[:third] == r.u[3:3, :] && r.constraints[:detuning] == r.v
+    # the start inside the bounds, the same errors in autotune and in solve
+    for kw in ((; u0 = [zeros(2, N); fill(0.7, 1, N)]), (; v0 = 2.0), (; v0 = [NaN]), (; u0 = fill(NaN, 3, N)), (; device = "x"),
+               (; seed = -1), (; g_target = -0.1))
+        @test_throws ArgumentError autotune(ql; N, kw...)
+        @test_throws ArgumentError solve(ql; N, max_iter = 2, retry = :none, kw...)
+    end
+    @test autotune(ql; N, u0 = [zeros(2, N); fill(0.5, 1, N)], v0 = -1.0) isa quOC.ResolvedOptions
+end
+
+@testset "a Hamiltonian that depends on the time" begin
+    timed = @def begin
+        t ∈ [0, 4], time
+        ψ ∈ C², state
+        u ∈ R, control
+        (X, Y, Z) = spin_matrices, operators
+        ψ(0) == [1, 0]
+        ψ̇(t) == -im * (cos(t)*Z₁ + u(t)*X₁) * ψ(t)
+        transfer_infidelity(ψ(4), [0, 1]) → min
+    end
+    e = try solve(timed; N = 8) catch err; err end
+    @test e isa ArgumentError && occursin("explicitly on the time", e.msg) && occursin("With `@def`", e.msg)
 end
 
 @testset "a cost to maximise, constraints by label" begin

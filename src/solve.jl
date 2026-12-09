@@ -282,8 +282,8 @@ function _near_key(a::String, b::String)
     return prev[end] <= 2
 end
 # Ipopt (NLPModelsIpopt) takes an `Integer`, a `Float64` (`AddIpoptNumOption`) or a `String`; it warns and drops any
-# other value (a Symbol, a SubString), so quOC converts the other strings and reals and rejects the rest. An unknown
-# key is already an error of Ipopt when the solver starts.
+# other value (a Symbol, a SubString), so quOC converts the other strings and reals and rejects the rest. The keys and
+# the values are then checked by Ipopt itself (`_check_ipopt_keys`).
 function _check_ipopt_values(d::AbstractDict)
     out = Dict{Symbol,Any}()
     for (k, v) in d
@@ -292,6 +292,47 @@ function _check_ipopt_values(d::AbstractDict)
                                 "(Ipopt would ignore it" * (v isa Symbol ? "; write \"$v\")" : ")")))
     end
     return out
+end
+# Each key and value of `ipopt_options` set on a small problem of Ipopt, as NLPModelsIpopt sets them (by the type of the
+# value): a key or a value that Ipopt refuses is an ArgumentError with Ipopt's own message, before any solve. Ipopt
+# prints that message on the standard output of C; it is captured.
+const _Ipopt = NLPModelsIpopt.Ipopt
+_ipopt_unused(args...) = error("quOC: not called")
+function _check_ipopt_keys(d::AbstractDict)
+    isempty(d) && return d
+    p = _Ipopt.CreateIpoptProblem(1, [0.0], [1.0], 0, Float64[], Float64[], 0, 0, _ipopt_unused, _ipopt_unused,
+                                  _ipopt_unused, _ipopt_unused, _ipopt_unused)
+    for k in sort!(collect(keys(d)))
+        v = d[k]
+        ok, msg = mktemp() do path, io
+            ok = redirect_stdout(io) do
+                ok = try
+                    v isa Integer ? _Ipopt.AddIpoptIntOption(p, string(k), v) :
+                    v isa Float64 ? _Ipopt.AddIpoptNumOption(p, string(k), v) : _Ipopt.AddIpoptStrOption(p, string(k), v)
+                    true
+                catch e
+                    e isa ErrorException || rethrow()
+                    false
+                end
+                Libc.flush_cstdio()
+                ok
+            end
+            close(io)
+            ok, read(path, String)
+        end
+        ok && continue
+        text = strip(first(split(msg, "\n\n")))
+        throw(ArgumentError("ipopt_options: Ipopt refuses `$k` = $(repr(v))" * (isempty(text) ? "" : ": $text")))
+    end
+    return d
+end
+
+# the options of Ipopt given by the user, with `sb = "yes"` unless given: no banner of Ipopt, which it otherwise prints
+# at the first solve of a process, whatever its print_level
+function _ipopt_passthrough(o::SolveOptions)
+    pt = _check_ipopt_values(_passthrough(o.ipopt_options, :ipopt_options, IPOPT_SET_BY_QUOC))
+    haskey(pt, :sb) || (pt[:sb] = "yes")
+    return pt
 end
 
 _madnlp_linear_solver(nlp, choice = :auto) = choice === :ldl ? MadNLP.LDLSolver : choice === :mumps ? MadNLP.MumpsSolver :
@@ -327,7 +368,7 @@ function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = 
     end
     kw = warm === nothing ? (;) : (; x0 = warm.x, y0 = warm.y, zL0 = warm.zL, zU0 = warm.zU)
     ckw = user === nothing ? (;) : (; callback = user)
-    st = NLPModelsIpopt.ipopt(nlp; _check_ipopt_values(_passthrough(o.ipopt_options, :ipopt_options, IPOPT_SET_BY_QUOC))..., _wall_kw(clock)..., ckw...,
+    st = NLPModelsIpopt.ipopt(nlp; _ipopt_passthrough(o)..., _wall_kw(clock)..., ckw...,
                               hessian_approximation = "limited-memory", limited_memory_max_history = o.lbfgs_history,
                               limited_memory_initialization = string(o.lbfgs_init),
                               tol = o.tol, acceptable_tol = o.tol, acceptable_iter = 1_000_000, max_iter = o.max_iter,
@@ -370,6 +411,32 @@ function _check_device(prob::quProblem, o::SolveOptions)
     return nothing
 end
 
+# the checks of the options against the problem, shared by solve and autotune: the start inside the bounds (beyond a
+# relative 1e-6: the solvers relax the bounds by 1e-8, and a previous result can be on them), a target that an
+# infidelity can reach
+function _check_start(prob::quProblem, o::SolveOptions)
+    outside(x, lo, up) = x < lo - 1e-6 * max(1, abs(lo)) || x > up + 1e-6 * max(1, abs(up))
+    if o.u0 !== nothing
+        U = _control_matrix(o.u0, prob.model.m, prob.N)
+        for j in axes(U, 2), i in axes(U, 1)
+            outside(U[i, j], prob.ulo[i], prob.uup[i]) &&
+                throw(ArgumentError("u0[$i, $j] = $(U[i, j]) is outside the bounds [$(prob.ulo[i]), $(prob.uup[i])] of the " *
+                                    "control $i (clamp it into them, or change the bounds)"))
+        end
+    end
+    if o.v0 !== nothing
+        v = o.v0 isa Real ? [o.v0] : o.v0
+        length(v) == prob.model.q || throw(DimensionMismatch("v0 has length $(length(v)), expected q = $(prob.model.q)"))
+        for (i, x) in enumerate(v)
+            outside(x, prob.vlo[i], prob.vup[i]) &&
+                throw(ArgumentError("v0[$i] = $x is outside the bounds [$(prob.vlo[i]), $(prob.vup[i])] of the variable $i"))
+        end
+    end
+    o.g_target isa Real && o.g_target < 0 && prob.g isa Union{GateFunctional,StateTransfer} &&
+        throw(ArgumentError("g_target = $(o.g_target): the cost is an infidelity, which is never negative"))
+    return nothing
+end
+
 """
     solve_problem(prob; solver = :madnlp, options...) -> SolveResult
 
@@ -404,6 +471,7 @@ function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _mod
     # the run record says of the model of OptimalControlModels
     o = solve_options(; kwargs...)
     _check_device(prob, o)
+    _check_start(prob, o)
     clock = _clock === nothing ? _new_clock(o) : _clock
     notes = _notes === nothing ? String[] : _notes
     r = _solve(prob, o, clock, notes; kwargs..., record = false)
@@ -827,9 +895,10 @@ while `Δ > refine_tol`; `SolveResult.options.substeps` is the final one), a war
 barrier (`:monotone` from `mu_init = 1e-6`, see the option `barrier`), and with `multistart > 1` the barrier given is
 that of the continuation of the best probe.
 """
-function autotune(prob::quProblem; device::Symbol = :cpu, kwargs...)
+function autotune(prob::quProblem; device = :cpu, kwargs...)
     o = solve_options(; device, kwargs...)
     _check_device(prob, o)
+    _check_start(prob, o)
     explicit = keys(kwargs)
     retry, rrule = _retry_rule(prob, o, explicit)
     # the options of the solve that runs first: the retry's first solve stops on a stall (MadNLP), a multistart

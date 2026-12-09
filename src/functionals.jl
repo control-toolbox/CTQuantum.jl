@@ -5,7 +5,7 @@
 
 using LinearAlgebra
 using DifferentiationInterface: prepare_gradient, gradient!, prepare_jacobian, jacobian!
-using ADTypes: AutoMooncake, AutoForwardDiff
+using ADTypes: AutoMooncake, AutoForwardDiff, AbstractADType
 import Mooncake
 
 """

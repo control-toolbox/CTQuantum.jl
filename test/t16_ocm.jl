@@ -373,6 +373,22 @@ end
         abs2(ψ₁(1)) → min
     end))
     refused(r"other than the time, the state, the control and the variable: :λ", model(pre -> argument!(pre, :λ, Parameter("λ", ["λ"]))))
+    # the hint of a refusal for the time fits both interfaces
+    e = try convert_problem((@update qu U̇(t) == -im * (cos(t)*X₁) * U(t), replace); N) catch err; err end
+    @test e isa ArgumentError && occursin("@def", e.msg) && occursin("u(t)", e.msg) && occursin("time_dependence!", e.msg)
+    # a model declared autonomous whose coefficients depend on the time: they would be frozen at t0
+    refused(r"declared autonomous.*depend on the time: :timed on site 1"s,
+            model(pre -> hamiltonian_term!(pre, 1, Z, (t, u, v) -> 3cos(2t); uses = (), label = :timed)))
+    refused(r"depend on the time: :timed"s,
+            model(pre -> hamiltonian_term!(pre, 1, Z, (t, u, v) -> u * (1 + t); uses = :control, label = :timed)))
+    refused(r"depend on the time: :timed"s, model() do pre          # a free final time
+        time!(pre; t0 = 0, indf = 1, replace = true)
+        constraint!(pre, :variable; lb = 0.5, ub = 2)
+        hamiltonian_term!(pre, 1, Z, (t, u, v) -> sin(t); uses = (), label = :timed)
+    end)
+    # a coefficient that does not depend on the time is accepted, at any initial time
+    @test convert_problem(model(pre -> (time!(pre; t0 = 3, tf = 5, replace = true);
+                                        hamiltonian_term!(pre, 1, Z, (t, u, v) -> 2v; uses = :variable, label = :still))); N) isa quOC.quProblem
     # all the reasons at once
     both = @update (@update qu abs2(U[1, 1](t)) ≤ 1, along) gate_infidelity(U(T), CNOT) + ∫(u₁(t)^2) → min, replace
     refused(r"integral of the control.*\n.*:along"s, both)

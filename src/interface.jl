@@ -37,7 +37,7 @@ function _model_result(qu::quModel, r::SolveResult)
     # not `time_grid`, which refuses a final time that is not after t0: a solve that fails can end there
     N, t0, tf = size(r.u, 2), Float64(OCM.initial_time(qu, r.v)), Float64(OCM.final_time(qu, r.v))
     t = isfinite(tf) ? collect(range(t0, tf; length = N + 1)) : fill(NaN, N + 1)
-    r = _with(r; t, constraints = labelled_constraints(qu, r.c, r.d, r.h),
+    r = _with(r; t, constraints = labelled_constraints(qu, r.c, r.d, r.h, r.u, r.v),
               options = _model_options(qu, r.options))
     _maximised(qu) || return r
     opposite(x) = map(-, x)                          # a number, or one per attempt
@@ -102,7 +102,7 @@ The options that `solve(qu; N, device, options...)` would use on this machine, w
 what is chosen, and `rules` gives the reason of each choice. The result is read as a `NamedTuple` (`a.barrier`,
 `a.rules.barrier`) and displayed as a table. `SolveResult.options` has the same fields after a solve.
 """
-function autotune(qu::quModel; N::Integer = DEFAULT_N, device::Symbol = :cpu, options...)
+function autotune(qu::quModel; N::Integer = DEFAULT_N, device = :cpu, options...)
     prob = convert_problem(qu; N)
     return _model_options(qu, autotune(prob; device, _problem_options(qu, prob, options)...))
 end
