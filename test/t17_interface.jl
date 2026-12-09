@@ -133,6 +133,7 @@ end
     h = filter(x -> haskey(x, :probe), solve(qu; N, multistart = 3, multistart_iter = 20).history)
     @test length(h) == 3 && all(x -> x.g >= 0, h)                 # every start is tried
     @test_throws "maximised" solve(qu; N, stall_window = 10)
+    @test_throws ArgumentError solve(qu; N, g_target = true)         # not negated into a number
     # a target out of reach: the warning has the signs of the model
     @test_logs (:warn, r"g_target = 2.0 is missed: g = 0") match_mode = :any solve(qu; N, g_target = 2.0)
 end

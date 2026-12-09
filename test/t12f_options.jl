@@ -70,6 +70,7 @@ end
         @test_throws ArgumentError solve_options(; k => x)
     end
     # the values allowed, booleans where they are allowed
+    @test solve_options(; class_order = (2, 1)) isa SolveOptions                 # a tuple, as the layers take it
     @test solve_options(; seed = 0, class_order = [2, 1], verify = true, checks = true, threaded = false, record = false,
                         functional_backend = quOC.AutoForwardDiff(), vscale = [1.0, 2.0], v0 = 1.0, u0 = zeros(2, 3)) isa SolveOptions
     # against the problem: the start inside the bounds of the controls ([-1, 1] here), a target that an infidelity can reach
@@ -84,6 +85,9 @@ end
     @test_throws DimensionMismatch autotune(prob; u0 = zeros(2, 7))         # a wrong size stays a DimensionMismatch
     @test autotune(prob; u0 = fill(1 + 1e-9, 2, 20)) isa quOC.ResolvedOptions    # on a bound, as the solvers relax it
     @test autotune(prob; g_target = 0.0) isa quOC.ResolvedOptions
+    # with large bounds, a result fed back as a start, outside by 1e-8 of the scale as the solvers allow
+    wide = quProblem(B.b0(); N = 20, tf = 2.0, g = prob.g, ulo = [0.0, -1.0], uup = [1000.0, 1.0])
+    @test autotune(wide; u0 = [fill(-5e-6, 1, 20); zeros(1, 20)]) isa quOC.ResolvedOptions
     # a negative target for a cost that is not an infidelity
     own = quProblem(B.b0(); N = 20, tf = 2.0, g = (v, Q) -> -abs2(Q[1, 1]), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
     @test autotune(own; g_target = -1.0) isa quOC.ResolvedOptions

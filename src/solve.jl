@@ -304,6 +304,7 @@ function _check_ipopt_keys(d::AbstractDict)
                                   _ipopt_unused, _ipopt_unused, _ipopt_unused)
     for k in sort!(collect(keys(d)))
         v = d[k]
+        Libc.flush_cstdio(); flush(stdout)          # what is pending goes out first, not into the capture
         ok, msg = mktemp() do path, io
             ok = redirect_stdout(io) do
                 ok = try
@@ -415,7 +416,10 @@ end
 # relative 1e-6: the solvers relax the bounds by 1e-8, and a previous result can be on them), a target that an
 # infidelity can reach
 function _check_start(prob::quProblem, o::SolveOptions)
-    outside(x, lo, up) = x < lo - 1e-6 * max(1, abs(lo)) || x > up + 1e-6 * max(1, abs(up))
+    # the solvers relax a bound by 1e-8 of the scale of the component (at least the largest finite bound): a result fed
+    # back as a start (u0 = r.u, the continuation of multistart) is inside this tolerance
+    scale(lo, up) = max(1.0, (abs(x) for x in (lo, up) if isfinite(x))...)
+    outside(x, lo, up, κ = 1.0) = (s = max(κ, scale(lo, up)); x < lo - 1e-6 * s || x > up + 1e-6 * s)
     if o.u0 !== nothing
         U = _control_matrix(o.u0, prob.model.m, prob.N)
         for j in axes(U, 2), i in axes(U, 1)
@@ -428,7 +432,7 @@ function _check_start(prob::quProblem, o::SolveOptions)
         v = o.v0 isa Real ? [o.v0] : o.v0
         length(v) == prob.model.q || throw(DimensionMismatch("v0 has length $(length(v)), expected q = $(prob.model.q)"))
         for (i, x) in enumerate(v)
-            outside(x, prob.vlo[i], prob.vup[i]) &&
+            outside(x, prob.vlo[i], prob.vup[i], Float64(o.vscale isa Real ? o.vscale : o.vscale[i])) &&
                 throw(ArgumentError("v0[$i] = $x is outside the bounds [$(prob.vlo[i]), $(prob.vup[i])] of the variable $i"))
         end
     end

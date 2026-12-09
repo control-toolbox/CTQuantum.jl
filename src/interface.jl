@@ -23,6 +23,7 @@ function _problem_options(qu::quModel, prob::quProblem, options)
         get(kw, :stall_window, 0) == 0 ||
             throw(ArgumentError("stall_window is for a cost to minimise that goes to zero, and this one is maximised: use callback"))
         t, f = get(kw, :g_target, nothing), get(kw, :callback, nothing)
+        t isa Bool && throw(ArgumentError("g_target must be a number, got $t"))
         t isa Real && (kw[:g_target] = -t)
         f === nothing || !hasmethod(f, Tuple{NamedTuple}) || (kw[:callback] = s -> f(merge(s, (; objective = -s.objective))))
     end

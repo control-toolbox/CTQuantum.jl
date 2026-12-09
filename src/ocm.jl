@@ -42,7 +42,10 @@ function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true)
     a! = OCMQuantum.hamiltonian_coefficients(qu)
     coef = _Coefficients(a!, length(terms), t0, U, V, nothing)
     check_drift_flags(terms, coef, ulo, uup, vlo, vup; warn)
-    check_time_independence(terms, a!, t0, free ? 1.0 : tf, U, V, ulo, uup, vlo, vup)
+    # with a free final time, up to its finite upper bound (else its reference point)
+    horizon() = (i = OCM.final_time_index(qu); h = (isfinite(vup[i]) ? vup[i] : _reference_point(vlo, vup)[i]) - t0;
+                 h > 0 ? h : 1.0)
+    check_time_independence(terms, a!, t0, free ? horizon() : tf, U, V, ulo, uup, vlo, vup)
     free && (coef = _Coefficients(a!, length(terms), t0, U, V, OCM.final_time_index(qu)))
     model = quHamiltonian(OCMQuantum.site_dimensions(qu),
                           [Term(h.sites, h.matrix, OCMQuantum.is_drift(h)) for h in terms], coef, m, q;

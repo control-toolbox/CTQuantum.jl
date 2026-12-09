@@ -551,10 +551,10 @@ function solve_options(; kwargs...)
     o.seed >= 0 || throw(ArgumentError("seed must be an integer ≥ 0, got $(o.seed)"))
     o.functional_backend isa AbstractADType ||
         throw(ArgumentError("functional_backend must be an ADTypes backend, as AutoMooncake() or AutoForwardDiff(), got $(repr(o.functional_backend))"))
-    o.class_order === nothing || (o.class_order isa AbstractVector && all(i -> i isa Integer && !(i isa Bool) && i >= 1, o.class_order) &&
+    o.class_order === nothing || (o.class_order isa Union{AbstractVector,Tuple} && all(i -> i isa Integer && !(i isa Bool) && i >= 1, o.class_order) &&
                                   allunique(o.class_order)) ||
-        throw(ArgumentError("class_order must be nothing or a permutation of 1:L (L, the number of classes of the selected " *
-                            "candidate), got $(repr(o.class_order))"))
+        throw(ArgumentError("class_order must be nothing or distinct positive integers, a permutation of 1:L (L, the number " *
+                            "of classes of the selected candidate, checked with the layout), got $(repr(o.class_order))"))
     _positive(x) = x isa Real && !(x isa Bool) && isfinite(x) && x > 0
     (_positive(o.vscale) || (o.vscale isa AbstractVector && !isempty(o.vscale) && all(_positive, o.vscale))) ||
         throw(ArgumentError("vscale must be a positive number or a vector of positive numbers, got $(repr(o.vscale))"))
