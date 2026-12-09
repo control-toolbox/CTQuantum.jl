@@ -326,7 +326,7 @@ end
     @test quOC.autotune(p; u0 = start.u, v0 = [8.5], barrier = :monotone).mu_init == 0.1
     r = quOC.solve_problem(p; u0 = start.u, v0 = [8.5])
     @test r.options.barrier === :monotone && (r.options.mu_init == 1e-6 || r.options.substeps > 1)
-    @test r.converged || r.status === :infeasible_problem_detected
+    @test r.converged || r.status in (:infeasible_problem_detected, :max_iter)   # a second solve can end at max_iter, lower
     ts = time_grid(qu, r.v, n)
     @test ts[1] == SWITCH && ts[end] ≈ r.v[1] && r.g ≈ r.v[1]
     @test r.v[1] < 8.49                                      # it was 8.5
@@ -339,11 +339,13 @@ end
     # far from the target), or with Ipopt, nothing is done
     o = quOC.solve_options()
     clock = quOC._new_clock(o)
-    nlp = quOC._stage_model(p, o, r.u, r.v, 1, nothing, quOC._gpu_knobs(o, ()))
+    nlp = quOC._stage_model(p, o, r.u, r.v, r.substeps, nothing, quOC._gpu_knobs(o, ()))
     st = (status = :infeasible_problem_detected, x = copy(nlp.meta.x0), f = r.g, iter = 0)
     @test quOC._feasible(nlp, st.x)
     st2 = quOC._second_solve(nlp, o, st, clock)
     @test st2 !== nothing && quOC._keep_second(nlp, st, st2) && st2.f <= r.g + 1e-6
+    @test nlp.meta.x0 == st.x                                 # the start of the stage is restored
+    @test quOC._second_solve(nlp, o, (; st..., iter = o.max_iter), clock) === nothing   # no iteration left
     @test quOC._second_solve(nlp, quOC.solve_options(solver = :ipopt), st, clock) === nothing
     @test quOC._second_solve(nlp, o, (; st..., status = :max_iter), clock) === nothing
     far = quOC._stage_model(p, o, quOC.initial_guess(p; seed = 1)..., 1, nothing, quOC._gpu_knobs(o, ()))

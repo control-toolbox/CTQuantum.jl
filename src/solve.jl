@@ -389,14 +389,23 @@ const _WARM_START_RULE = "a feasible u0 in minimum time (or with a constraint at
 # constraint, with its stationarity not met (seen in minimum time, from random and from feasible starts). From that
 # point, the warm start (:monotone, or :loqo when given, from mu_init = 1e-6) then converges, to a lower cost; at a true
 # infeasibility the point fails the test of _feasible and nothing is done. Returns the second solve, or nothing.
-const _FALSE_INFEASIBLE_RULE = "after infeasible_problem_detected at a point that meets the constraints: a second solve " *
-                               "from that point, warm-started (:monotone, mu_init = 1e-6)"
+# The second solve has the iterations left of max_iter. The options of the first solve are kept in the result, so that
+# a run repeated from its record does the same; the rule says what was done.
+_second_barrier(o::SolveOptions) = o.barrier === :loqo ? :loqo : :monotone
+_false_infeasible_rule(o::SolveOptions) =
+    "after infeasible_problem_detected at a point that meets the constraints: a second solve from that point, " *
+    "warm-started ($(_second_barrier(o)), mu_init = $(_WARM_MU_INIT))"
 function _second_solve(nlp::quNLPModel, o::SolveOptions, st, clock)
     (o.solver === :madnlp && st !== nothing && st.status === :infeasible_problem_detected &&
-     time() < clock.deadline && _feasible(nlp, st.x)) || return nothing
+     st.iter < o.max_iter && time() < clock.deadline && _feasible(nlp, st.x)) || return nothing
+    x0 = copy(nlp.meta.x0)
     copyto!(nlp.meta.x0, st.x)
-    ow = _set(o; barrier = o.barrier === :loqo ? :loqo : :monotone, mu_init = _WARM_MU_INIT)
-    return _run_solver(nlp, ow, nothing, clock)
+    ow = _set(o; barrier = _second_barrier(o), mu_init = _WARM_MU_INIT, max_iter = o.max_iter - st.iter)
+    try
+        return _run_solver(nlp, ow, nothing, clock)
+    finally
+        copyto!(nlp.meta.x0, x0)            # the start of the stage stays that of the first solve
+    end
 end
 # the second solve is kept when it converges, or ends at a feasible point at a cost no higher
 _keep_second(nlp, st, st2) = st2 !== nothing &&
@@ -640,20 +649,30 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
             st !== nothing && _stopped(st.status) && (stopped = st.status)
             # a false infeasibility of the first stage (_second_solve): once more from its point
             if warm === nothing && stopped === :none
-                ts += @elapsed st2 = _second_solve(nlp, o, st, clock)
+                # a second solve that throws is no second solve: the first one is returned, as without the rule
+                thrown = nothing
+                ts += @elapsed st2 = try
+                    _second_solve(nlp, o, st, clock)
+                catch e
+                    e isa InterruptException || e isa OutOfMemoryError ? rethrow() : (thrown = e; nothing)
+                end
+                found = "the solver stopped with infeasible_problem_detected at a point that meets the constraints (to 1e-6)"
+                thrown === nothing ||
+                    push!(notes, found * "; a second solve from it threw ($(first(sprint(showerror, thrown), 200))); the " *
+                                 "point is returned, and is no minimum (try u0 = r.u, v0 = r.v, or solver = :ipopt)")
                 if st2 !== nothing
                     it += st2.iter
-                    _stopped(st2.status) && (stopped = st2.status)
-                    push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = NaN, retried = false))
                     if _keep_second(nlp, st, st2)
-                        push!(notes, "the solver stopped with infeasible_problem_detected at a point that meets the " *
-                                     "constraints; a second solve from it, warm-started, ended $(st2.status) and is returned")
+                        # one entry of history per solve: the first one here, the second one as the stage, below
+                        push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = NaN, retried = false))
+                        push!(notes, found * "; a second solve from it, warm-started, ended $(st2.status) and is returned")
+                        _stopped(st2.status) && (stopped = st2.status)
                         st = st2
                         secondsolve = true
                     else
-                        push!(notes, "the solver stopped with infeasible_problem_detected at a point that meets the " *
-                                     "constraints (to 1e-6), and is no minimum; a second solve from it ended $(st2.status); " *
-                                     "the point is returned (try u0 = r.u, v0 = r.v, or solver = :ipopt)")
+                        push!(history, (substeps = s, status = st2.status, iterations = st2.iter, Δ = NaN, retried = true))
+                        push!(notes, found * ", and is no minimum; a second solve from it ended $(st2.status) " *
+                                     "and is not kept; the point is returned (try u0 = r.u, v0 = r.v, or solver = :ipopt)")
                     end
                 end
             end
@@ -758,9 +777,8 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
     end
     ro = _resolved_options(prob, o, nlp, explicit; s, warm = ranwarm, init_value = get(st, :init_value, nothing))
     warmstart && !ranwarm && (ro = _merge_options(ro, (; mu_init = _WARM_MU_INIT), (; mu_init = _WARM_START_RULE)))
-    secondsolve && !ranwarm &&
-        (ro = _merge_options(ro, (; barrier = o.barrier === :loqo ? :loqo : :monotone, mu_init = _WARM_MU_INIT),
-                             (; barrier = _FALSE_INFEASIBLE_RULE, mu_init = _FALSE_INFEASIBLE_RULE)))
+    # the options are those of the first solve (a record repeats the run); the rule says that a second solve followed
+    secondsolve && (ro = _merge_options(ro, NamedTuple(), (; barrier = string(ro.rules.barrier, "; ", _false_infeasible_rule(o)))))
     return SolveResult(collect(range(0, prob.tf; length = N + 1)), Matrix(U), collect(v), e.f, Dict{Symbol,Array{Float64}}(),
                        Matrix(c), d, collect(h), rep, s, history, status,
                        _solved(status) && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
