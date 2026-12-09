@@ -117,7 +117,7 @@ The columns of a target must have norm 1 up to rounding. After a long computatio
 
 ## Constraints
 
-Each line can end with a label, as `, amplitudes` above, by which the result gives the values.
+Each line can end with a label, as `, amplitudes` above, by which the result gives the values in `r.constraints`; a line without one has a label given automatically (`constraint_labels(qu)` lists them all). The value of a line of bounds is that of the components it bounds: the rows of `r.u`, or the entries of `r.v`.
 
 | Line | Constraint | Imposed |
 | --- | --- | --- |
@@ -179,7 +179,7 @@ The same models can be built without a macro, with functions such as `quantum_st
 `solve` checks the model first, and an error gives all the reasons at once:
 
 1. a term on more than two sites;
-2. a Hamiltonian, a cost or a constraint that depends explicitly on the time;
+2. a Hamiltonian, a cost or a constraint that depends explicitly on the time: with `@def`, the time appears only as the argument of the state and of the control, as in `u(t)`; a model built with `hamiltonian_term!` and declared autonomous is refused when its coefficients change with the time;
 3. an integral cost;
 4. a constraint on the state at all times, or on the initial and final states together;
 5. a free initial time;

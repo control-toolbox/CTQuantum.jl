@@ -61,6 +61,38 @@ end
     end
 end
 
+@testset "a wrong value is an ArgumentError, the same in autotune and in solve" begin
+    for (k, x) in ((:seed, -1), (:class_order, :nonsense), (:class_order, -1), (:class_order, NaN), (:class_order, [1.5]),
+                   (:class_order, [1, 1]), (:class_order, [0, 1]), (:functional_backend, "x"), (:functional_backend, :nonsense),
+                   (:max_iter, true), (:multistart, true), (:substeps, true), (:layout, true), (:dense_max, false),
+                   (:refine_tol, true), (:g_target, true), (:vscale, :nonsense), (:vscale, -1.0), (:vscale, NaN), (:vscale, [1.0, 0.0]),
+                   (:u0, fill(NaN, 2, 3)), (:u0, "x"), (:v0, "x"), (:v0, :nonsense), (:v0, [NaN]), (:device, -1))
+        @test_throws ArgumentError solve_options(; k => x)
+    end
+    # the values allowed, booleans where they are allowed
+    @test solve_options(; class_order = (2, 1)) isa SolveOptions                 # a tuple, as the layers take it
+    @test solve_options(; seed = 0, class_order = [2, 1], verify = true, checks = true, threaded = false, record = false,
+                        functional_backend = quOC.AutoForwardDiff(), vscale = [1.0, 2.0], v0 = 1.0, u0 = zeros(2, 3)) isa SolveOptions
+    # against the problem: the start inside the bounds of the controls ([-1, 1] here), a target that an infidelity can reach
+    prob = _opt_problem()
+    for kw in ((; u0 = fill(5.0, 2, 20)), (; u0 = fill(NaN, 2, 20)), (; g_target = -1.0), (; device = "x"), (; seed = -1),
+               (; solver = :ipopt, ipopt_options = (; nonsense = 1)), (; max_iter = true))
+        @test_throws ArgumentError autotune(prob; kw...)
+        @test_throws ArgumentError solve_problem(prob; substeps = 1, verify = false, retry = :none, max_iter = 2, kw...)
+    end
+    e = try autotune(prob; u0 = [fill(0.5, 1, 20); fill(-2.0, 1, 20)]) catch err; err end
+    @test e isa ArgumentError && occursin("u0[2, 1] = -2.0", e.msg) && occursin("[-1.0, 1.0]", e.msg)
+    @test_throws DimensionMismatch autotune(prob; u0 = zeros(2, 7))         # a wrong size stays a DimensionMismatch
+    @test autotune(prob; u0 = fill(1 + 1e-9, 2, 20)) isa quOC.ResolvedOptions    # on a bound, as the solvers relax it
+    @test autotune(prob; g_target = 0.0) isa quOC.ResolvedOptions
+    # with large bounds, a result fed back as a start, outside by 1e-8 of the scale as the solvers allow
+    wide = quProblem(B.b0(); N = 20, tf = 2.0, g = prob.g, ulo = [0.0, -1.0], uup = [1000.0, 1.0])
+    @test autotune(wide; u0 = [fill(-5e-6, 1, 20); zeros(1, 20)]) isa quOC.ResolvedOptions
+    # a negative target for a cost that is not an infidelity
+    own = quProblem(B.b0(); N = 20, tf = 2.0, g = (v, Q) -> -abs2(Q[1, 1]), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    @test autotune(own; g_target = -1.0) isa quOC.ResolvedOptions
+end
+
 @testset "solver options passed through, and the collisions" begin
     # a key that quOC sets is an error naming the quOC option
     e = try solve_options(; madnlp_options = (; tol = 1e-9)) catch err; err end
@@ -102,8 +134,18 @@ end
           Dict{Symbol,Any}(:a => Float64(1f-3), :b => "x", :c => 3)
     e = try solve_options(; solver = :ipopt, madnlp_options = (; mu_strategy = "adaptive")) catch err; err end
     @test e isa ArgumentError && occursin("use ipopt_options", e.msg)               # the solver check first
-    @test_throws ErrorException solve_problem(_opt_problem(); substeps = 1, verify = false, retry = :none, solver = :ipopt,
-                                      ipopt_options = (; mu_strateg = "adaptive"))
+    # a key or a value that Ipopt refuses: an ArgumentError with Ipopt's message, before the solve (and in autotune)
+    e = try solve_options(; solver = :ipopt, ipopt_options = (; mu_strateg = "adaptive")) catch err; err end
+    @test e isa ArgumentError && occursin("mu_strateg", e.msg) && occursin("not a valid option", e.msg)
+    e = try solve_options(; solver = :ipopt, ipopt_options = (; mu_strategy = "sometimes")) catch err; err end
+    @test e isa ArgumentError && occursin("mu_strategy", e.msg) && occursin("not a valid setting", e.msg)
+    @test_throws ArgumentError solve_options(; solver = :ipopt, ipopt_options = (; max_iter_typo = 1.0))
+    @test_throws ArgumentError autotune(_opt_problem(); solver = :ipopt, ipopt_options = (; mu_strateg = "adaptive"))
+    @test solve_options(; solver = :ipopt, ipopt_options = (; sb = "no", mu_oracle = "probing", bound_push = 1e-3)) isa SolveOptions
+    # no banner of Ipopt: sb = "yes" unless given
+    @test quOC._ipopt_passthrough(solve_options(; solver = :ipopt))[:sb] == "yes"
+    @test quOC._ipopt_passthrough(solve_options(; solver = :ipopt, ipopt_options = (; sb = "no", bound_push = 1e-3))) ==
+          Dict{Symbol,Any}(:sb => "no", :bound_push => 1e-3)
     # the options reach the solver: MadNLP stops at once on a tiny divergence threshold, Ipopt runs its adaptive mu
     prob = _opt_problem()
     r = solve_problem(prob; substeps = 1, verify = false, retry = :none, madnlp_options = (; diverging_iterates_tol = 1e-30))

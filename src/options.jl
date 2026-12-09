@@ -124,7 +124,7 @@ const OPTION_SPECS = [
           "The optimality tolerance of the solver (`acceptable_tol = tol`, the acceptable stop off); never " *
           "above `1e-6`. When to change: looser (up to the `1e-6` cap) for probes; a solve stops on the KKT " *
           "conditions, not on `g`: to stop at a value of `g`, use `g_target`."),
-    _spec(:g_target, nothing, (nothing, "a number"), "NLP solver",
+    _spec(:g_target, nothing, (nothing, "a number (≥ 0 for an infidelity)"), "NLP solver",
           "The value of the cost that is good enough: the solve stops at the first iterate with `g ≤ g_target` and the " *
           "constraints met to `tol`, then verifies it and, with `substeps = :auto`, doubles the substeps while " *
           "`Δ > refine_tol` or the reference value `g_exact` is above the target. `converged` then says whether the " *
@@ -132,7 +132,8 @@ const OPTION_SPECS = [
           "target, it is also `false` when the doublings end with `Δ > refine_tol`), and " *
           "`retry`, where it applies, runs whenever the target is missed, also after a solve that converged to a poor " *
           "local minimum. `nothing`: the solve stops on `tol` only. When to change: whenever the infidelity needed is " *
-          "known; on larger problems the solver can spend most of its iterations below it."),
+          "known; on larger problems the solver can spend most of its iterations below it. A negative target for an " *
+          "infidelity, which is never negative, is an error."),
     _spec(:max_iter, 3000, ("an integer ≥ 1",), "NLP solver",
           "The most iterations of one solver run (each refinement stage, attempt or probe is one run). When to " *
           "change: a few to a few hundred for probes; below `retry_after` (500 by default) it also disables `retry`."),
@@ -202,7 +203,8 @@ const OPTION_SPECS = [
           "`ipopt_options = (; mu_strategy = \"adaptive\")`. A key that quOC sets is an error naming the quOC option; " *
           "the reserved keys are `solver_reserved_options(:ipopt)`. The MadNLP-only options have Ipopt " *
           "counterparts here where Ipopt has one: `barrier` ~ `mu_strategy`, `linear_solver` ~ `linear_solver` " *
-          "(the Julia build ships MUMPS only). An unknown key is an error of Ipopt when it starts; a value must be an " *
+          "(the Julia build ships MUMPS only). quOC sets Ipopt's `sb = \"yes\"` (no banner) unless given here. Each key and " *
+          "value is checked by Ipopt before the solve: an unknown key, or a value Ipopt refuses, is an error; a value must be an " *
           "integer, a real or a string (other reals are converted to `Float64`, other strings to `String`; a Symbol, " *
           "which Ipopt would drop, is an error)."),
     _spec(:multistart, 1, ("an integer ≥ 1",), "robustness",
@@ -241,14 +243,16 @@ const OPTION_SPECS = [
           "change: to cut a stalled run short (a few hundred iterations); with Ipopt use `callback`. A positive " *
           "value holds for every solve of `retry`, the first one included. Only where `retry` applies (a cost that goes to zero; " *
           "a minimum time, for instance, would stop at the first check), else an error. Resolved: `retry_after` on the first solve of a retry with MadNLP when `0`."),
-    _spec(:vscale, 1.0, ("a number > 0", "a vector of length q"), "NLP solver",
+    _spec(:vscale, 1.0, ("a number > 0", "a vector of length q of numbers > 0"), "NLP solver",
           "The scale of the variables `v`. When to change: to bring the variables to order 1; no measurement."),
-    _spec(:u0, nothing, (nothing, "an m × N matrix or a vector"), "start",
-          "The initial controls; `nothing`: the smooth random guess. When to change: a warm start from a " *
+    _spec(:u0, nothing, (nothing, "an m × N matrix or a vector, finite and inside the bounds"), "start",
+          "The initial controls; `nothing`: the smooth random guess. A value outside the bounds of the controls, beyond " *
+          "a relative 1e-6, is an error. When to change: a warm start from a " *
           "previous solve (then consider `bound_mult_init = 1e-4` and a small `mu_init`). Not with `multistart > 1`."),
-    _spec(:v0, nothing, (nothing, "a vector of length q"), "start",
-          "The initial variables; `nothing`: the reference point of their bounds."),
-    _spec(:seed, 1, ("an integer",), "start",
+    _spec(:v0, nothing, (nothing, "a vector of length q, finite and inside the bounds"), "start",
+          "The initial variables; `nothing`: the reference point of their bounds. A value outside the bounds of the " *
+          "variables, beyond a relative 1e-6, is an error."),
+    _spec(:seed, 1, ("an integer ≥ 0",), "start",
           "The seed of the guess (and the first seed of a multistart). When to change: a few seeds are the " *
           "cheapest test of whether the start matters (see `multistart`)."),
     _spec(:functional_backend, DEFAULT_FUNCTIONAL_BACKEND, ("an ADTypes backend",), "NLP solver",
@@ -480,9 +484,12 @@ function solve_options(; kwargs...)
         k in names || throw(ArgumentError("unknown option `$k`; the options are $(join(names, ", ")) (option_table() describes them)"))
     end
     # a value of a wrong type, such as a string in place of a symbol: the same kind of error as for a wrong value
+    # (a Bool is an Integer in Julia: `true` is refused where it is not one of the values allowed)
     for (k, x) in pairs(kwargs)
+        allowed = only(s for s in OPTION_SPECS if s.name === k).allowed
         ok = try convert(fieldtype(SolveOptions, k), x); true catch; false end
-        ok || throw(ArgumentError("$k = $(repr(x)): not a value of this option; allowed: $(_fmt_allowed(only(s for s in OPTION_SPECS if s.name === k).allowed))"))
+        ok && x isa Bool && !any(a -> a === x, allowed) && (ok = false)
+        ok || throw(ArgumentError("$k = $(repr(x)): not a value of this option; allowed: $(_fmt_allowed(allowed))"))
     end
     o = SolveOptions(; kwargs...)
     o.solver in (:madnlp, :ipopt) || throw(ArgumentError("solver must be :madnlp or :ipopt, got :$(o.solver)"))
@@ -519,7 +526,7 @@ function solve_options(; kwargs...)
     o.ipopt_options === nothing || o.solver === :ipopt ||
         throw(ArgumentError("ipopt_options is for solver = :ipopt (got solver = :$(o.solver); use madnlp_options)"))
     _check_madnlp_keys(_passthrough(o.madnlp_options, :madnlp_options, MADNLP_SET_BY_QUOC))   # solve.jl
-    _check_ipopt_values(_passthrough(o.ipopt_options, :ipopt_options, IPOPT_SET_BY_QUOC))
+    _check_ipopt_keys(_check_ipopt_values(_passthrough(o.ipopt_options, :ipopt_options, IPOPT_SET_BY_QUOC)))   # solve.jl
     o.callback === nothing || hasmethod(o.callback, Tuple{NamedTuple}) ||
         throw(ArgumentError("callback must be nothing or a function of one argument (a NamedTuple), got $(typeof(o.callback))"))
     o.multistart >= 1 && o.multistart_iter >= 1 || throw(ArgumentError("multistart and multistart_iter must be positive"))
@@ -544,6 +551,22 @@ function solve_options(; kwargs...)
             throw(ArgumentError("$k must be 0 (the built-in rule) or a multiple of 32 in 32:1024, got $(getfield(o, k))"))
     end
     o.k2a_skip_max_D >= 0 || throw(ArgumentError("k2a_skip_max_D must be nonnegative, got $(o.k2a_skip_max_D)"))
+    o.seed >= 0 || throw(ArgumentError("seed must be an integer ≥ 0, got $(o.seed)"))
+    o.functional_backend isa AbstractADType ||
+        throw(ArgumentError("functional_backend must be an ADTypes backend, as AutoMooncake() or AutoForwardDiff(), got $(repr(o.functional_backend))"))
+    o.class_order === nothing || (o.class_order isa Union{AbstractVector,Tuple} && all(i -> i isa Integer && !(i isa Bool) && i >= 1, o.class_order) &&
+                                  allunique(o.class_order)) ||
+        throw(ArgumentError("class_order must be nothing or distinct positive integers, a permutation of 1:L (L, the number " *
+                            "of classes of the selected candidate, checked with the layout), got $(repr(o.class_order))"))
+    _positive(x) = x isa Real && !(x isa Bool) && isfinite(x) && x > 0
+    (_positive(o.vscale) || (o.vscale isa AbstractVector && !isempty(o.vscale) && all(_positive, o.vscale))) ||
+        throw(ArgumentError("vscale must be a positive number or a vector of positive numbers, got $(repr(o.vscale))"))
+    _finite(x) = x isa Real && !(x isa Bool) && isfinite(x)
+    o.u0 === nothing || (o.u0 isa AbstractVecOrMat && all(_finite, o.u0)) ||
+        throw(ArgumentError("u0 must be nothing or an m × N matrix (or a vector) of finite numbers" *
+                            (o.u0 isa AbstractVecOrMat && any(x -> x isa Real && isnan(x), o.u0) ? ": it has a NaN" : "")))
+    o.v0 === nothing || _finite(o.v0) || (o.v0 isa AbstractVector && all(_finite, o.v0)) ||
+        throw(ArgumentError("v0 must be nothing or a vector of finite numbers, got $(repr(o.v0))"))
     return o
 end
 

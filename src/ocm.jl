@@ -42,6 +42,10 @@ function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true)
     a! = OCMQuantum.hamiltonian_coefficients(qu)
     coef = _Coefficients(a!, length(terms), t0, U, V, nothing)
     check_drift_flags(terms, coef, ulo, uup, vlo, vup; warn)
+    # with a free final time, up to its finite upper bound (else its reference point)
+    horizon() = (i = OCM.final_time_index(qu); h = (isfinite(vup[i]) ? vup[i] : _reference_point(vlo, vup)[i]) - t0;
+                 h > 0 ? h : 1.0)
+    check_time_independence(terms, a!, t0, free ? horizon() : tf, U, V, ulo, uup, vlo, vup)
     free && (coef = _Coefficients(a!, length(terms), t0, U, V, OCM.final_time_index(qu)))
     model = quHamiltonian(OCMQuantum.site_dimensions(qu),
                           [Term(h.sites, h.matrix, OCMQuantum.is_drift(h)) for h in terms], coef, m, q;
@@ -86,13 +90,22 @@ function time_grid(qu::OCMQuantum.quModel, v::AbstractVector, N::Integer)
 end
 
 """
-    labelled_constraints(qu, c, d, h) -> Dict
+    labelled_constraints(qu, c, d, h, u, v) -> Dict
 
 The values of the constraints of the model by label, from those of the converted problem: `c` has one column per
-interval, `d` one vector per `:point` constraint, `h` the values on the variable.
+interval, `d` one vector per `:point` constraint, `h` the values on the variable. The value of a line of bounds is that of
+the components it bounds: rows of the controls `u` (one column per interval), or entries of the variable `v`.
 """
-function labelled_constraints(qu::OCMQuantum.quModel, c, d, h)
+function labelled_constraints(qu::OCMQuantum.quModel, c, d, h, u, v)
     out = Dict{Symbol,Array{Float64}}()
+    for (kind, x) in ((:control, u), (:variable, v))
+        b = kind === :control ? OCM.control_constraints_box(qu) : OCM.variable_constraints_box(qu)
+        b === nothing && continue
+        for l in _constraint_labels(qu, kind)
+            i = OCM.component_indices(b)[OCM.rows(b, l)]
+            out[l] = kind === :control ? x[i, :] : x[i]
+        end
+    end
     for l in _constraint_labels(qu, :input)
         out[l] = c[OCM.rows(OCM.constraint_block(qu, :input), l), :]
     end
@@ -150,7 +163,9 @@ function refusals(qu::OCMQuantum.quModel)
     if !OCM.is_autonomous(qu)
         timed = [h for h in terms if :time in h.uses]
         no("it depends explicitly on the time" * (isempty(timed) ? "" : " (terms $(_labels(timed)) of the Hamiltonian)") *
-           "; if it does not, declare it with `time_dependence!(pre; autonomous = true)`")
+           "; quOC solves autonomous models only. With `@def`, the time can appear only as the argument of the state " *
+           "and of the control, as in `u(t)`; with functions such as `hamiltonian_term!`, a model whose functions do not " *
+           "depend on the time is declared with `time_dependence!(pre; autonomous = true)`")
     end
     OCMQuantum.has_input_cost(qu) && no("its cost has an integral of the control; only a final cost is accepted")
     OCM.has_lagrange_cost(qu) && no("its cost has an integral of the state; only a final cost is accepted")
@@ -204,6 +219,37 @@ function check_drift_flags(terms, coef, ulo, uup, vlo, vup; warn::Bool = true)
     isempty(slow) || @warn "the coefficients of these terms of the Hamiltonian do not seem to depend on the control: " *
                            "$(_labels(slow)). If so, say it with the keyword `uses` of `hamiltonian_term!` " *
                            "(for example `uses = :variable`): the computation can be faster."
+    return nothing
+end
+
+"""
+    check_time_independence(terms, a!, t0, T, U, V, ulo, uup, vlo, vup)
+
+For a model declared autonomous, compares the coefficients `a!(a, t, u, v)` of the `terms` at the initial time `t0`
+and at later times (within `T` of it), with the same control and variable, at a few random points inside the bounds.
+A coefficient that changes is an error: quOC evaluates the coefficients at `t0` only, and the result would be that of
+another model. Draws outside the domain of the coefficients are skipped.
+"""
+function check_time_independence(terms, a!, t0, T, U, V, ulo, uup, vlo, vup)
+    K = length(terms)
+    at(t) = _Coefficients(a!, K, Float64(t), U, V, nothing)
+    times = t0 .+ T .* (0.318, 0.5, 0.731, 1.0)
+    rng = Xoshiro(0x54)
+    changes = falses(K)
+    for _ in 1:3
+        u, v = _random_point(rng, ulo, uup), _random_point(rng, vlo, vup)
+        a0 = _try_coefficients(at(t0), u, v)
+        a0 === nothing && continue
+        for t in times
+            a = _try_coefficients(at(t), u, v)
+            a === nothing && continue
+            changes .|= abs.(a .- a0) .> 1e-12 .* max.(abs.(a), abs.(a0))
+        end
+    end
+    timed = [h for (h, x) in zip(terms, changes) if x]
+    isempty(timed) || throw(ArgumentError("the model is declared autonomous, and the coefficients of terms of the " *
+                                          "Hamiltonian depend on the time: $(_labels(timed)). quOC solves autonomous " *
+                                          "models only: their coefficients depend on the control and the variable"))
     return nothing
 end
 

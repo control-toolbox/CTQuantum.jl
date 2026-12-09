@@ -5,7 +5,7 @@ This page is for a program, or a language model, that writes and calls quOC.jl o
 ## The contract
 
 1. The only entry point is `solve(qu; N = 250, options...)`. `qu` is a model written with `@def`; everything else is a keyword.
-2. All the options are in `option_table()`, as data: name, default, values allowed, group, description. A wrong name or value is an `ArgumentError` that says what is allowed. No option is needed for a first call.
+2. All the options are in `option_table()`, as data: name, default, values allowed, group, description. A wrong name or value is an `ArgumentError` that says what is allowed, also for a start `u0` or `v0` outside the bounds and for a key of `madnlp_options` or `ipopt_options` that the solver does not know; a start of a wrong size is a `DimensionMismatch`. No option is needed for a first call.
 3. A call always ends with a `SolveResult` or with an error. A solve that fails is not an error: read `status`.
 4. **Success is `r.converged && r.verification.g_exact ≤ target`**, with the target you need, or `≥ target` for a cost to maximise. With `g_target`, `r.converged` is enough.
 5. `print_level = 0` by default: nothing is printed except warnings.
@@ -18,7 +18,7 @@ first(option_table(), 2)
 ## A loop that works
 
 1. Write the model. If `solve` refuses it, the error lists what to change.
-2. `autotune(qu; N, device)` shows the choices without solving: an error in the model or in an option appears here, at a low cost.
+2. `autotune(qu; N, device)` shows the choices without solving: an error in the model or in an option appears here, at a low cost: `autotune` runs the same checks as `solve`.
 3. First call: `solve(qu; N, g_target, max_time)`. Always give `max_time`, in seconds, and `g_target` when the infidelity needed is known.
 4. Read `r.status`, and act:
 
