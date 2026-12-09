@@ -1,0 +1,46 @@
+name: Documentation
+run-name: "Documentation${{ inputs.pr && format(' #{0}', inputs.pr) || '' }}"
+
+# Builds the site and keeps it as an artifact of the run. It is not deployed while the repository is private: the workflow of
+# CTActions, which deploys, will replace this one.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'Pull request number, set by label-dispatch.yml'
+        required: false
+        default: ''
+      preview:
+        description: 'Sent by label-dispatch.yml, not used while the site is not deployed'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@latest
+        with:
+          version: '1.13'
+      - name: Add the registries
+        run: julia --startup-file=no -e 'using Pkg; Pkg.Registry.add([RegistrySpec(name = "General"), RegistrySpec(url = "https://github.com/control-toolbox/ct-registry")])'
+      - name: Install dependencies
+        run: julia --startup-file=no --project=docs -e 'using Pkg; Pkg.instantiate()'
+      - name: Build
+        env:
+          GKSwstype: 100
+        run: julia --startup-file=no --project=docs -t auto docs/make.jl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: documentation
+          path: docs/build/1
+          retention-days: 30

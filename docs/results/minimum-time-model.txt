@@ -1,0 +1,28 @@
+Quantum optimal control problem (autonomous)
+  time       t ∈ [t0, tf], t0 = 0.0, tf = tf (free)
+  state      ψ(t) ∈ C² ⊗ C² ⊗ C²
+  control    u(t) ∈ R⁶, components u₁, u₂, u₃, u₄, u₅, u₆
+  variable   tf ∈ R
+  initial    ψ(t0) = basis vector 5 of 8
+  operators  X, Y, Z
+  objective  minimise tf
+  dynamics   dψ/dt = -i H ψ, with 12 terms in H (6 drift)
+      :term_1   1.0 on sites (1, 2)
+      :term_2   1.0 on sites (1, 2)
+      :term_3   1.0 on sites (1, 2)
+      :term_4   1.0 on sites (2, 3)
+      :term_5   1.0 on sites (2, 3)
+      :term_6   1.0 on sites (2, 3)
+      :term_7   u[1](t) on site 1
+      :term_8   u[2](t) on site 1
+      :term_9   u[3](t) on site 2
+      :term_10  u[4](t) on site 2
+      :term_11  u[5](t) on site 3
+      :term_12  u[6](t) on site 3
+  constraints
+    input (3 rows)
+      :disks  [u[2a - 1](t)^2 + u[2a](t)^2 for a = 1:p] ≤ [1.0, 1.0, 1.0]
+    point (1 row)
+      :target  transfer_infidelity(ψ(tf), last_up) ≤ 0.001
+    variable (1 row)
+      :variable_1  1.0 ≤ tf ≤ 20.0

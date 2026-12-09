@@ -1,0 +1,11 @@
+hardware = "NVIDIA H100 NVL"
+status = "converged"
+converged = true
+cost = 1.034828889e-10
+checked = 1.027670171e-10
+iterations = 261
+substeps = 1
+time = 141.7
+verification = 429.5
+v = []
+constraints = {}

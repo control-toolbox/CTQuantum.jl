@@ -3,7 +3,7 @@ using quOC, Test
 
 @testset "the options page" begin
     page = quOC._options_page()
-    @test all(s -> occursin("| `$(s.name)` |", page), option_table())
+    @test all(s -> occursin("| `$(s.name)` |", page) && occursin("### `$(s.name)`\n", page), option_table())
 end
 
 @testset "solver_reserved_options" begin

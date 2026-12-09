@@ -1,0 +1,23 @@
+Quantum optimal control problem (autonomous)
+  time       t ∈ [t0, tf], t0 = 0.0, tf = 4.0
+  state      ψ(t) ∈ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C²
+  control    u(t) ∈ R¹², components u₁, u₂, u₃, u₄, u₅, u₆, u₇, u₈, u₉, u₁₀, u₁₁, u₁₂
+  initial    ψ(t0) = basis vector 22 of 64
+  operators  X, Y, Z
+  objective  minimise expectation in ψ(tf)
+  dynamics   dψ/dt = -i H ψ, with 27 terms in H (15 drift)
+      :term_1   1.0 on sites (1, 2)
+      :term_2   1.0 on sites (1, 2)
+      :term_3   1.0 on sites (1, 2)
+      :term_4   1.0 on sites (2, 3)
+      :term_5   1.0 on sites (2, 3)
+      :term_6   1.0 on sites (2, 3)
+      :term_7   1.0 on sites (3, 4)
+      :term_8   1.0 on sites (3, 4)
+      :term_9   1.0 on sites (3, 4)
+      :term_10  1.0 on sites (4, 5)
+      :term_11  1.0 on sites (4, 5)
+      … and 16 more
+  constraints
+    input (6 rows)
+      :disks  [u[2a - 1](t)^2 + u[2a](t)^2 for a = 1:p] ≤ [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]

@@ -8,6 +8,7 @@ quOC.jl solves quantum optimal control problems by direct shooting on the unitar
 - `ext/quOCCUDAExt/`: the kernels that need CUDA.
 - `test/`: `runtests.jl` (groups `fast` and `slow`, chosen with `QUOC_TEST_GROUP`) and `gpu/`, with its own environment.
 - `bench/`: see `bench/README.md`.
+- `docs/`: the documentation, built by `docs/make.jl` (its first lines say how). The page of the options comes from `OPTION_SPECS`, and the pages of the gallery from `examples/gallery/`, with the results of `examples/gallery/run.jl` stored in `docs/results/`: run an example again when its script changes.
 
 ## Conventions
 
