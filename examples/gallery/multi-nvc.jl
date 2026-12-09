@@ -35,5 +35,5 @@ V = only(propagate(multi_nvc(Matrix{ComplexF64}(I, 36, 36)), u_ref; trajectory =
 V = V ./ norm.(eachcol(V))'
 qu = multi_nvc(V)
 
-options = (; N, max_iter = 500, tol = 1e-8, substeps = 4, composition = :bm4)
+options = (; N, max_iter = 500, tol = 1e-8, composition = :bm4)
 r = solve(qu; options...)
