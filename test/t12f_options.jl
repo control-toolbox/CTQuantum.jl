@@ -2,7 +2,7 @@
 # and its docstring, the checks of the new options, the passthrough options and their collisions, the resolved
 # options of SolveResult and autotune (the same choices), max_time, the user callback, and the record.
 using quOC, Test, Random, LinearAlgebra
-using quOC: solve_options, SolveOptions, quProblem, GateFunctional, StateTransfer, propagate_exact, solve_problem
+using quOC: solve_options, SolveOptions, quProblem, GateFunctional, StateTransfer, PointCondition, propagate_exact, solve_problem
 import quOC.Benchmarks as B
 
 function _opt_problem(; N = 20, tf = 2.0, seed = 121)
@@ -201,7 +201,7 @@ end
     @test occursin("max_iter < retry_after", autotune(prob; max_iter = 100).rules.retry)
     @test autotune(prob; tol = 1e-7).rules.solver == "default"
     @test autotune(prob; solver = :madnlp).rules.solver == "given"
-    # constraints: MUMPS, no retry
+    # constraints: LDL as without them, no retry
     m = B.b1()
     N, tf = 20, 10.0
     Us = 0.5 .* (2 .* rand(Xoshiro(3), m.m, N) .- 1)
@@ -209,13 +209,21 @@ end
     pc = quProblem(m; N, tf, g = StateTransfer(V[:, [1]]), columns = [1], ulo = [-1.0, -1.0], uup = [1.0, 1.0],
                   c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [1.0])
     ac = autotune(pc; substeps = 1)
-    @test ac.linear_solver === :mumps && ac.retry === :none && occursin("not a built-in infidelity", ac.rules.retry)
-    # the barrier: monotone for a gate without constraints, the quality function with constraints, the given one
+    @test ac.linear_solver === :ldl && ac.retry === :none && occursin("not a built-in infidelity", ac.rules.retry)
+    # the barrier: monotone for a gate without constraints and for a constraint at the final time, the quality function
+    # for the rest, the given one
     @test a.barrier === :monotone && occursin("n = $(quOC.MONOTONE_MAX_N)", a.rules.barrier)
     @test ac.barrier === :quality_function                                     # a transfer
     gc = quProblem(m; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0],
                    c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [1.0])
     @test quOC._auto_barrier(gc) === :quality_function                          # a gate with constraints
+    # a state written with GateFunctional is a state (the rule looks at the problem, not at the type of the cost)
+    sg = quProblem(m; N, tf, g = GateFunctional(V[:, [1]]), columns = [1], ulo = [-1.0, -1.0], uup = [1.0, 1.0])
+    @test quOC._auto_barrier(sg) === :quality_function
+    # a constraint at the final time: monotone, with or without a gate
+    fin = [PointCondition(tf, (v, Q) -> [abs2(Q[1, 1])], [-Inf], [1.0])]
+    pf = quProblem(m; N, tf, g = StateTransfer(V[:, [1]]), columns = [1], ulo = [-1.0, -1.0], uup = [1.0, 1.0], points = fin)
+    @test quOC._auto_barrier(pf) === :monotone && occursin("final time", autotune(pf; substeps = 1).rules.barrier)
     m8 = B.b4(8)
     @test quOC.dimension(m8) > quOC.MONOTONE_MAX_N
     g8 = quProblem(m8; N, tf, g = GateFunctional(Matrix{ComplexF64}(I, quOC.dimension(m8), quOC.dimension(m8))),
