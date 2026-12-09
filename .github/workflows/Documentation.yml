@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: write  # julia-actions/cache deletes the caches it replaces
 
 jobs:
   build:
@@ -31,6 +32,11 @@ jobs:
       - uses: julia-actions/setup-julia@latest
         with:
           version: '1.13'
+      # the depot (packages, artifacts, compiled caches) from the last run: Pkg.instantiate still resolves and installs what
+      # changed, and Julia recompiles any stale cache
+      - uses: julia-actions/cache@v2
+        with:
+          cache-name: documentation
       - name: Add the registries
         run: julia --startup-file=no -e 'using Pkg; Pkg.Registry.add([RegistrySpec(name = "General"), RegistrySpec(url = "https://github.com/control-toolbox/ct-registry")])'
       - name: Install dependencies
