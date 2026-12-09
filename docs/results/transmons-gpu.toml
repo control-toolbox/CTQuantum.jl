@@ -5,7 +5,7 @@ cost = 5.440092821e-15
 checked = 7.660538870e-15
 iterations = 99
 substeps = 1
-time = 3.7
-verification = 1.0
+time = 3.6
+verification = 1.1
 v = []
 constraints = {leakage = 0.00010710719999599712}

@@ -5,7 +5,7 @@ cost = -2.354890674e+00
 checked = -2.354890674e+00
 iterations = 414
 substeps = 1
-time = 22.7
-verification = 0.6
+time = 23.1
+verification = 0.7
 v = []
 constraints = {disks = 0.9999995648609546}
