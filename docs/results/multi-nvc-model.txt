@@ -19,8 +19,5 @@ Quantum optimal control problem (autonomous)
       :term_11  1.0 on sites (3, 4)
       … and 6 more
   constraints
-    control (2 rows)
-      :control_1  -0.5 ≤ u₁(t) ≤ 0.5
-      :control_1  -0.5 ≤ u₂(t) ≤ 0.5
     input (1 row)
       :amplitude  u₁(t)^2 + u₂(t)^2 ≤ 0.25
