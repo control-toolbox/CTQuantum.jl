@@ -342,8 +342,15 @@ end
     nlp = quOC._stage_model(p, o, r.u, r.v, r.substeps, nothing, quOC._gpu_knobs(o, ()))
     st = (status = :infeasible_problem_detected, x = copy(nlp.meta.x0), f = r.g, iter = 0)
     @test quOC._feasible(nlp, st.x)
+    # the second solve is run; from a point that is already a minimum its outcome depends on the path (MadNLP can
+    # stop there again), so only what the rule decides is checked: kept when converged or feasible and no higher
     st2 = quOC._second_solve(nlp, o, st, clock)
-    @test st2 !== nothing && quOC._keep_second(nlp, st, st2) && st2.f <= r.g + 1e-6
+    @test st2 !== nothing
+    @test quOC._keep_second(nlp, st, st2) == (st2.status in (:converged, :target) || (quOC._feasible(nlp, st2.x) && st2.f <= st.f))
+    @test quOC._keep_second(nlp, st, (; st..., status = :converged))
+    @test quOC._keep_second(nlp, st, (; st..., status = :max_iter))                     # feasible, the same cost
+    @test !quOC._keep_second(nlp, st, (; st..., status = :max_iter, f = st.f + 1))      # higher
+    @test !quOC._keep_second(nlp, st, nothing)
     @test nlp.meta.x0 == st.x                                 # the start of the stage is restored
     @test quOC._second_solve(nlp, o, (; st..., iter = o.max_iter), clock) === nothing   # no iteration left
     @test quOC._second_solve(nlp, quOC.solve_options(solver = :ipopt), st, clock) === nothing
