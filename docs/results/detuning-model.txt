@@ -1,12 +1,12 @@
 Quantum optimal control problem (autonomous)
   time       t ∈ [t0, tf], t0 = 0.0, tf = 10.0
-  state      U(t) ∈ L(C³ ⊗ C² ⊗ C²)
+  state      Q(t) ∈ L(C³ ⊗ C² ⊗ C²)
   control    u(t) ∈ R², components u₁, u₂
   variable   v ∈ R², components δ, φ
-  initial    U(t0) = identity
+  initial    Q(t0) = identity
   operators  X, Y, Z
-  objective  minimise gate_infidelity(U(10), cis.(-φ * m) .* V)
-  dynamics   dU/dt = -i H U, with 10 terms in H (8 drift)
+  objective  minimise gate_infidelity(Q(10), cis.(-φ * m) .* V)
+  dynamics   dQ/dt = -i H Q, with 10 terms in H (8 drift)
       :term_1   1.0 on site 1
       :term_2   0.1 on site 2
       :term_3   0.4 on sites (1, 2)

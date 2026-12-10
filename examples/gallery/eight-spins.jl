@@ -12,7 +12,7 @@ include(joinpath(pkgdir(quOC), "bench", "target_controls.jl"))
 
 p = 8
 chain(V) = @def begin
-    t ∈ [0, 50], time
+    t ∈ [0, 20], time
     Q ∈ L(C^fill(2, p)), state
     u ∈ R^(2p), control
     (X, Y, Z) = spin_matrices, operators
@@ -20,12 +20,12 @@ chain(V) = @def begin
     drive = ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)
     Q̇(t) == -im * (coupling + drive) * Q(t)
     -ones(2p) ≤ u(t) ≤ ones(2p)
-    gate_infidelity(Q(50), V) → min
+    gate_infidelity(Q(20), V) → min
 end
 
-V = only(propagate(chain(Matrix(I, 2^p, 2^p)), target_controls(2p, 500); trajectory = false).q)
+V = only(propagate(chain(Matrix(I, 2^p, 2^p)), target_controls(2p, 200); trajectory = false).q)
 V = V ./ norm.(eachcol(V))'                  # the columns of a target have norm 1, up to rounding
 qu = chain(V)
 
-options = (; N = 500, g_target = 1e-8)
+options = (; N = 200, g_target = 1e-8)
 r = solve(qu; options...)
