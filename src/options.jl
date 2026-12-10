@@ -184,6 +184,10 @@ const OPTION_SPECS = [
           "CPU: about 230 s against 3400 to 5100 s with the quality function); on the A100, B5(b) `p = 4` 635 s " *
           "against 3476 s and B2(b) `p = 5` 1612 s against 4663 s (the later runs also have faster GPU kernels); " *
           "where the passes dominate it gains nothing (B5(b) `p = 5` CPU, monotone, 106738 s against 104765 s). " *
+          "The second solve after a false `infeasible_problem_detected` (see `mu_init`) uses `LDLSolver` whatever this " *
+          "option, without the options of MUMPS of `madnlp_options`: from 14 such points in minimum time (CPU, " *
+          "`n <= 8`), a second solve with MUMPS stopped there again 3 times, and a third one with MUMPS once more " *
+          "on 1 of the 3, while `LDLSolver` converged from all of them. " *
           "MadNLP only (Ipopt: MUMPS, its default, unless `ipopt_options` sets `linear_solver`). Resolved: the " *
           "solver used."),
     _spec(:mu_init, 0.1, ("a number > 0",), "NLP solver",
@@ -194,7 +198,7 @@ const OPTION_SPECS = [
           "`0.1`, and never ended above its start. Also `1e-6`, with `:monotone` (`:loqo` when given), for a second solve " *
           "when MadNLP stops with `infeasible_problem_detected` at a point that meets the constraints (to 1e-6 relative): " *
           "from 14 such points in minimum time (CPU, `n <= 8`), the second solve converged 14 times, to a time 0.3 to " *
-          "1.5 % shorter, and at a true infeasibility it is not run. When to change: small values (`1e-5` or less) from a " *
+          "1.5 % shorter, and at a true infeasibility it is not run; it uses `LDLSolver` (see `linear_solver`). When to change: small values (`1e-5` or less) from a " *
           "start close to a solution; on the B4 `p = 7` gate `1e-5` with `:monotone` converged (493 iterations), " *
           "the default did not."),
     _spec(:bound_mult_init, 1.0, ("a number > 0",), "NLP solver",

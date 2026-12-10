@@ -352,11 +352,18 @@ end
 # linear_solver = :auto: LDLSolver, with constraints as well (the measurements are in the text of the option), unless
 # madnlp_options sets options of MUMPS only
 _madnlp_linear_solver(nlp, choice = :auto) = choice === :mumps ? MadNLP.MumpsSolver : MadNLP.LDLSolver
-function _mumps_keys(o::SolveOptions)
-    o.madnlp_options === nothing && return false
+# whether the key k of madnlp_options is an option of MUMPS that LDLSolver does not have
+function _mumps_only(k)
     mumps = fieldnames(typeof(MadNLP.default_options(MadNLP.MumpsSolver)))
     ldl = fieldnames(typeof(MadNLP.default_options(MadNLP.LDLSolver)))
-    return any(k -> Symbol(k) in mumps && !(Symbol(k) in ldl), keys(o.madnlp_options))
+    return Symbol(k) in mumps && !(Symbol(k) in ldl)
+end
+_mumps_keys(o::SolveOptions) = o.madnlp_options !== nothing && any(_mumps_only, keys(o.madnlp_options))
+# madnlp_options without the options of MUMPS only (a NamedTuple or a Dict, as given)
+function _without_mumps_keys(d)
+    d === nothing && return nothing
+    d isa NamedTuple && return NamedTuple(k => v for (k, v) in pairs(d) if !_mumps_only(k))
+    return filter(kv -> !_mumps_only(first(kv)), d)
 end
 _linear_solver(o::SolveOptions) = o.linear_solver === :auto ? (_mumps_keys(o) ? :mumps : :ldl) : o.linear_solver
 
@@ -389,18 +396,25 @@ const _WARM_START_RULE = "a feasible u0 in minimum time (or with a constraint at
 # constraint, with its stationarity not met (seen in minimum time, from random and from feasible starts). From that
 # point, the warm start (:monotone, or :loqo when given, from mu_init = 1e-6) then converges, to a lower cost; at a true
 # infeasibility the point fails the test of _feasible and nothing is done. Returns the second solve, or nothing.
-# The second solve has the iterations left of max_iter. The options of the first solve are kept in the result, so that
-# a run repeated from its record does the same; the rule says what was done.
+# The second solve has the iterations left of max_iter, and uses LDLSolver whatever the linear solver of the first one:
+# after a first solve with MUMPS, a second one with MUMPS stopped falsely again from 3 of 14 such points (and a third
+# one, MUMPS again, from 1 of these 3, without moving), while LDLSolver converged from all of them; the options of
+# MUMPS only of madnlp_options are not passed to it. The options of the first solve are kept in the result, so that a
+# run repeated from its record does the same; the rule says what was done.
 _second_barrier(o::SolveOptions) = o.barrier === :loqo ? :loqo : :monotone
+_second_options(o::SolveOptions, st) =
+    _set(o; barrier = _second_barrier(o), mu_init = _WARM_MU_INIT, max_iter = o.max_iter - st.iter,
+         linear_solver = :ldl, madnlp_options = _without_mumps_keys(o.madnlp_options))
 _false_infeasible_rule(o::SolveOptions) =
     "after infeasible_problem_detected at a point that meets the constraints: a second solve from that point, " *
-    "warm-started ($(_second_barrier(o)), mu_init = $(_WARM_MU_INIT))"
+    "warm-started ($(_second_barrier(o)), mu_init = $(_WARM_MU_INIT), LDLSolver" *
+    (_mumps_keys(o) ? ", without the options of MUMPS of madnlp_options" : "") * ")"
 function _second_solve(nlp::quNLPModel, o::SolveOptions, st, clock)
     (o.solver === :madnlp && st !== nothing && st.status === :infeasible_problem_detected &&
      st.iter < o.max_iter && time() < clock.deadline && _feasible(nlp, st.x)) || return nothing
     x0 = copy(nlp.meta.x0)
     copyto!(nlp.meta.x0, st.x)
-    ow = _set(o; barrier = _second_barrier(o), mu_init = _WARM_MU_INIT, max_iter = o.max_iter - st.iter)
+    ow = _second_options(o, st)
     try
         return _run_solver(nlp, ow, nothing, clock)
     finally

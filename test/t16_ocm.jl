@@ -355,6 +355,18 @@ end
     @test quOC._second_solve(nlp, o, (; st..., iter = o.max_iter), clock) === nothing   # no iteration left
     @test quOC._second_solve(nlp, quOC.solve_options(solver = :ipopt), st, clock) === nothing
     @test quOC._second_solve(nlp, o, (; st..., status = :max_iter), clock) === nothing
+    # the second solve uses LDLSolver, also after a first solve with MUMPS, without the options of MUMPS only
+    om = quOC.solve_options(linear_solver = :mumps, madnlp_options = (; mumps_pivtol = 1e-6, bound_push = 1e-3))
+    ow = quOC._second_options(om, (; st..., iter = 10))
+    @test ow.linear_solver === :ldl && ow.barrier === :monotone && ow.mu_init == quOC._WARM_MU_INIT
+    @test ow.max_iter == om.max_iter - 10
+    @test ow.madnlp_options == (; bound_push = 1e-3)
+    @test quOC._without_mumps_keys(Dict(:mumps_pivtol => 1e-6, "bound_push" => 1e-3)) == Dict("bound_push" => 1e-3)
+    @test quOC._without_mumps_keys(nothing) === nothing
+    @test occursin("LDLSolver, without the options of MUMPS", quOC._false_infeasible_rule(om))
+    @test !occursin("without", quOC._false_infeasible_rule(o))
+    st3 = quOC._second_solve(nlp, om, st, clock)     # with the options of MUMPS of the first solve: no error
+    @test st3 !== nothing && nlp.meta.x0 == st.x
     far = quOC._stage_model(p, o, quOC.initial_guess(p; seed = 1)..., 1, nothing, quOC._gpu_knobs(o, ()))
     @test !quOC._feasible(far, far.meta.x0)
     @test quOC._second_solve(far, o, (; st..., x = copy(far.meta.x0)), clock) === nothing
