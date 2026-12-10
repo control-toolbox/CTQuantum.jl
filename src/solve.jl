@@ -679,13 +679,13 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                     if _keep_second(nlp, st, st2)
                         # one entry of history per solve: the first one here, the second one as the stage, below
                         push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = NaN, retried = false))
-                        push!(notes, found * "; a second solve from it, warm-started, ended $(st2.status) and is returned")
+                        push!(notes, found * "; a second solve from it, warm-started, with LDLSolver, ended $(st2.status) and is returned")
                         _stopped(st2.status) && (stopped = st2.status)
                         st = st2
                         secondsolve = true
                     else
                         push!(history, (substeps = s, status = st2.status, iterations = st2.iter, Δ = NaN, retried = true))
-                        push!(notes, found * ", and is no minimum; a second solve from it ended $(st2.status) " *
+                        push!(notes, found * ", and is no minimum; a second solve from it, with LDLSolver, ended $(st2.status) " *
                                      "and is not kept; the point is returned (try u0 = r.u, v0 = r.v, or solver = :ipopt)")
                     end
                 end
@@ -792,7 +792,9 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
     ro = _resolved_options(prob, o, nlp, explicit; s, warm = ranwarm, init_value = get(st, :init_value, nothing))
     warmstart && !ranwarm && (ro = _merge_options(ro, (; mu_init = _WARM_MU_INIT), (; mu_init = _WARM_START_RULE)))
     # the options are those of the first solve (a record repeats the run); the rule says that a second solve followed
-    secondsolve && (ro = _merge_options(ro, NamedTuple(), (; barrier = string(ro.rules.barrier, "; ", _false_infeasible_rule(o)))))
+    secondsolve && (ro = _merge_options(ro, NamedTuple(), (; barrier = string(ro.rules.barrier, "; ", _false_infeasible_rule(o)),
+                                                            linear_solver = string(ro.rules.linear_solver, "; the second solve, " *
+                                                                                   "returned: LDLSolver"))))
     return SolveResult(collect(range(0, prob.tf; length = N + 1)), Matrix(U), collect(v), e.f, Dict{Symbol,Array{Float64}}(),
                        Matrix(c), d, collect(h), rep, s, history, status,
                        _solved(status) && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
