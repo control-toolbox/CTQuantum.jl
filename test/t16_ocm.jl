@@ -326,13 +326,38 @@ end
     @test quOC.autotune(p; u0 = start.u, v0 = [8.5], barrier = :monotone).mu_init == 0.1
     r = quOC.solve_problem(p; u0 = start.u, v0 = [8.5])
     @test r.options.barrier === :monotone && (r.options.mu_init == 1e-6 || r.options.substeps > 1)
-    @test r.converged || r.status === :infeasible_problem_detected
+    @test r.converged || r.status in (:infeasible_problem_detected, :max_iter)   # a second solve can end at max_iter, lower
     ts = time_grid(qu, r.v, n)
     @test ts[1] == SWITCH && ts[end] ≈ r.v[1] && r.g ≈ r.v[1]
     @test r.v[1] < 8.49                                      # it was 8.5
     q = integrate(qu, ts, r.u, r.v[1])
     @test ε / 10 < gate_infidelity(q, CNOT) <= ε * (1 + 1e-3)                        # feasible, and near the bound
     r.converged || @warn "OCM, minimum time: MadNLP stopped at a feasible point" status = r.status tf = r.v[1]
+
+    # a false infeasibility (_second_solve): from a feasible point that MadNLP declared infeasible (here the solution
+    # above, given as such), a second solve, warm-started, is run and kept; from an infeasible point (the seeded start,
+    # far from the target), or with Ipopt, nothing is done
+    o = quOC.solve_options()
+    clock = quOC._new_clock(o)
+    nlp = quOC._stage_model(p, o, r.u, r.v, r.substeps, nothing, quOC._gpu_knobs(o, ()))
+    st = (status = :infeasible_problem_detected, x = copy(nlp.meta.x0), f = r.g, iter = 0)
+    @test quOC._feasible(nlp, st.x)
+    # the second solve is run; from a point that is already a minimum its outcome depends on the path (MadNLP can
+    # stop there again), so only what the rule decides is checked: kept when converged or feasible and no higher
+    st2 = quOC._second_solve(nlp, o, st, clock)
+    @test st2 !== nothing
+    @test quOC._keep_second(nlp, st, st2) == (st2.status in (:converged, :target) || (quOC._feasible(nlp, st2.x) && st2.f <= st.f))
+    @test quOC._keep_second(nlp, st, (; st..., status = :converged))
+    @test quOC._keep_second(nlp, st, (; st..., status = :max_iter))                     # feasible, the same cost
+    @test !quOC._keep_second(nlp, st, (; st..., status = :max_iter, f = st.f + 1))      # higher
+    @test !quOC._keep_second(nlp, st, nothing)
+    @test nlp.meta.x0 == st.x                                 # the start of the stage is restored
+    @test quOC._second_solve(nlp, o, (; st..., iter = o.max_iter), clock) === nothing   # no iteration left
+    @test quOC._second_solve(nlp, quOC.solve_options(solver = :ipopt), st, clock) === nothing
+    @test quOC._second_solve(nlp, o, (; st..., status = :max_iter), clock) === nothing
+    far = quOC._stage_model(p, o, quOC.initial_guess(p; seed = 1)..., 1, nothing, quOC._gpu_knobs(o, ()))
+    @test !quOC._feasible(far, far.meta.x0)
+    @test quOC._second_solve(far, o, (; st..., x = copy(far.meta.x0)), clock) === nothing
     r.converged && @test isapprox(gate_infidelity(q, CNOT), ε; rtol = 1e-3)         # the constraint is active
     @test isapprox(q, propagate_exact(p, r.u, r.v).qN; atol = 1e-6)
     @info "OCM, minimum time" duration = r.v[1] - SWITCH iterations = r.total_iterations status = r.status
