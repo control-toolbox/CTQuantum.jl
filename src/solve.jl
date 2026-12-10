@@ -352,11 +352,18 @@ end
 # linear_solver = :auto: LDLSolver, with constraints as well (the measurements are in the text of the option), unless
 # madnlp_options sets options of MUMPS only
 _madnlp_linear_solver(nlp, choice = :auto) = choice === :mumps ? MadNLP.MumpsSolver : MadNLP.LDLSolver
-function _mumps_keys(o::SolveOptions)
-    o.madnlp_options === nothing && return false
+# whether the key k of madnlp_options is an option of MUMPS that LDLSolver does not have
+function _mumps_only(k)
     mumps = fieldnames(typeof(MadNLP.default_options(MadNLP.MumpsSolver)))
     ldl = fieldnames(typeof(MadNLP.default_options(MadNLP.LDLSolver)))
-    return any(k -> Symbol(k) in mumps && !(Symbol(k) in ldl), keys(o.madnlp_options))
+    return Symbol(k) in mumps && !(Symbol(k) in ldl)
+end
+_mumps_keys(o::SolveOptions) = o.madnlp_options !== nothing && any(_mumps_only, keys(o.madnlp_options))
+# madnlp_options without the options of MUMPS only (a NamedTuple or a Dict, as given)
+function _without_mumps_keys(d)
+    d === nothing && return nothing
+    d isa NamedTuple && return NamedTuple(k => v for (k, v) in pairs(d) if !_mumps_only(k))
+    return filter(kv -> !_mumps_only(first(kv)), d)
 end
 _linear_solver(o::SolveOptions) = o.linear_solver === :auto ? (_mumps_keys(o) ? :mumps : :ldl) : o.linear_solver
 
@@ -389,18 +396,25 @@ const _WARM_START_RULE = "a feasible u0 in minimum time (or with a constraint at
 # constraint, with its stationarity not met (seen in minimum time, from random and from feasible starts). From that
 # point, the warm start (:monotone, or :loqo when given, from mu_init = 1e-6) then converges, to a lower cost; at a true
 # infeasibility the point fails the test of _feasible and nothing is done. Returns the second solve, or nothing.
-# The second solve has the iterations left of max_iter. The options of the first solve are kept in the result, so that
-# a run repeated from its record does the same; the rule says what was done.
+# The second solve has the iterations left of max_iter, and uses LDLSolver whatever the linear solver of the first one:
+# after a first solve with MUMPS, a second one with MUMPS stopped falsely again from 3 of 14 such points (and a third
+# one, MUMPS again, from 1 of these 3, without moving), while LDLSolver converged from all of them; the options of
+# MUMPS only of madnlp_options are not passed to it. The options of the first solve are kept in the result, so that a
+# run repeated from its record does the same; the rule says what was done.
 _second_barrier(o::SolveOptions) = o.barrier === :loqo ? :loqo : :monotone
+_second_options(o::SolveOptions, st) =
+    _set(o; barrier = _second_barrier(o), mu_init = _WARM_MU_INIT, max_iter = o.max_iter - st.iter,
+         linear_solver = :ldl, madnlp_options = _without_mumps_keys(o.madnlp_options))
 _false_infeasible_rule(o::SolveOptions) =
     "after infeasible_problem_detected at a point that meets the constraints: a second solve from that point, " *
-    "warm-started ($(_second_barrier(o)), mu_init = $(_WARM_MU_INIT))"
+    "warm-started ($(_second_barrier(o)), mu_init = $(_WARM_MU_INIT), LDLSolver" *
+    (_mumps_keys(o) ? ", without the options of MUMPS of madnlp_options" : "") * ")"
 function _second_solve(nlp::quNLPModel, o::SolveOptions, st, clock)
     (o.solver === :madnlp && st !== nothing && st.status === :infeasible_problem_detected &&
      st.iter < o.max_iter && time() < clock.deadline && _feasible(nlp, st.x)) || return nothing
     x0 = copy(nlp.meta.x0)
     copyto!(nlp.meta.x0, st.x)
-    ow = _set(o; barrier = _second_barrier(o), mu_init = _WARM_MU_INIT, max_iter = o.max_iter - st.iter)
+    ow = _second_options(o, st)
     try
         return _run_solver(nlp, ow, nothing, clock)
     finally
@@ -665,13 +679,13 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                     if _keep_second(nlp, st, st2)
                         # one entry of history per solve: the first one here, the second one as the stage, below
                         push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = NaN, retried = false))
-                        push!(notes, found * "; a second solve from it, warm-started, ended $(st2.status) and is returned")
+                        push!(notes, found * "; a second solve from it, warm-started, with LDLSolver, ended $(st2.status) and is returned")
                         _stopped(st2.status) && (stopped = st2.status)
                         st = st2
                         secondsolve = true
                     else
                         push!(history, (substeps = s, status = st2.status, iterations = st2.iter, Δ = NaN, retried = true))
-                        push!(notes, found * ", and is no minimum; a second solve from it ended $(st2.status) " *
+                        push!(notes, found * ", and is no minimum; a second solve from it, with LDLSolver, ended $(st2.status) " *
                                      "and is not kept; the point is returned (try u0 = r.u, v0 = r.v, or solver = :ipopt)")
                     end
                 end
@@ -778,7 +792,9 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
     ro = _resolved_options(prob, o, nlp, explicit; s, warm = ranwarm, init_value = get(st, :init_value, nothing))
     warmstart && !ranwarm && (ro = _merge_options(ro, (; mu_init = _WARM_MU_INIT), (; mu_init = _WARM_START_RULE)))
     # the options are those of the first solve (a record repeats the run); the rule says that a second solve followed
-    secondsolve && (ro = _merge_options(ro, NamedTuple(), (; barrier = string(ro.rules.barrier, "; ", _false_infeasible_rule(o)))))
+    secondsolve && (ro = _merge_options(ro, NamedTuple(), (; barrier = string(ro.rules.barrier, "; ", _false_infeasible_rule(o)),
+                                                            linear_solver = string(ro.rules.linear_solver, "; the second solve, " *
+                                                                                   "returned: LDLSolver"))))
     return SolveResult(collect(range(0, prob.tf; length = N + 1)), Matrix(U), collect(v), e.f, Dict{Symbol,Array{Float64}}(),
                        Matrix(c), d, collect(h), rep, s, history, status,
                        _solved(status) && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
