@@ -58,14 +58,14 @@ using quOC
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin
     t ∈ [0, 10], time
-    Q ∈ L(C² ⊗ C²), state
+    q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators
     H = Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂
-    Q̇(t) == -im * H * Q(t)
+    q̇(t) == -im * H * q(t)
     u₁(t)^2 + u₂(t)^2 ≤ 1, disk₁
     u₃(t)^2 + u₄(t)^2 ≤ 1, disk₂
-    gate_infidelity(Q(10), CNOT) → min
+    gate_infidelity(q(10), CNOT) → min
 end
 ```
 

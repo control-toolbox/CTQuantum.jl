@@ -20,18 +20,18 @@ J = 1.0
 
 cnot(tf) = @def begin
     t ∈ [0, tf], time
-    Q ∈ L(C² ⊗ C²), state
+    q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators
-    Q̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * Q(t)
+    q̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * q(t)
     -ones(4) ≤ u(t) ≤ ones(4)
-    gate_infidelity(Q(tf), CNOT) → min
+    gate_infidelity(q(tf), CNOT) → min
 end
 
 r = solve(cnot(10); N = 50)
 ```
 
-The first two lines are the ones to read first. The solver converged, and the cost `g`, here the infidelity ``1 - \lvert \mathrm{Tr}(V^* Q) \rvert^2 / 16`` between the target ``V`` and the gate ``Q`` obtained, is zero up to rounding. Almost all the time of a first call is compilation.
+The first two lines are the ones to read first. The solver converged, and the cost `g`, here the infidelity ``1 - \lvert \mathrm{Tr}(V^* q) \rvert^2 / 16`` between the target ``V`` and the gate ``q`` obtained, is zero up to rounding. Almost all the time of a first call is compilation.
 
 The controls are constant on each of the `N` intervals. `r.u` has one row per control and one column per interval, and `r.t` the `N + 1` instants of the grid.
 
@@ -62,7 +62,7 @@ auto = solve(cnot(10); N = 5)
 
 ```@example tutorial
 e = propagate_exact(cnot(10), r)
-plot(e.t, [abs2(Q[4, 3]) for Q in e.q]; label = "from |10⟩ to |11⟩", xlabel = "t")
+plot(e.t, [abs2(q[4, 3]) for q in e.q]; label = "from |10⟩ to |11⟩", xlabel = "t")
 ```
 
 ## Constraints
@@ -84,13 +84,13 @@ Now the duration is an unknown. It is declared as a variable, the cost is this v
 fastest = @def begin
     tf ∈ R, variable
     t ∈ [0, tf], time
-    Q ∈ L(C² ⊗ C²), state
+    q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators
-    Q̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * Q(t)
+    q̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * q(t)
     -ones(4) ≤ u(t) ≤ ones(4)
     [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ ones(2), amplitudes
-    gate_infidelity(Q(tf), CNOT) ≤ 1e-3, target
+    gate_infidelity(q(tf), CNOT) ≤ 1e-3, target
     1 ≤ tf ≤ 12
     tf → min
 end
@@ -125,12 +125,12 @@ function chain(p; tf = 20)
     V = Diagonal([(-1)^sum(bit(k, a) * bit(k, a + 1) for a in 1:p-1) for k in 0:2^p-1])
     return @def begin
         t ∈ [0, tf], time
-        Q ∈ L(C^fill(2, p)), state
+        q ∈ L(C^fill(2, p)), state
         u ∈ R^(2p), control
         (X, Y, Z) = spin_matrices, operators
-        Q̇(t) == -im * (∑(J*Z[a]*Z[a+1] for a in 1:p-1) + ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)) * Q(t)
+        q̇(t) == -im * (∑(J*Z[a]*Z[a+1] for a in 1:p-1) + ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)) * q(t)
         -ones(2p) ≤ u(t) ≤ ones(2p)
-        gate_infidelity(Q(tf), V) → min
+        gate_infidelity(q(tf), V) → min
     end
 end
 

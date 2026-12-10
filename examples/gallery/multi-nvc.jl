@@ -14,7 +14,7 @@ N, tf = 100, 5.0
 
 multi_nvc(V) = @def begin
     t ∈ [0, tf], time
-    Q ∈ L(C³ ⊗ C² ⊗ C³ ⊗ C²), state
+    q ∈ L(C³ ⊗ C² ⊗ C³ ⊗ C²), state
     u ∈ R², control
     (X, Y, Z) = spin_matrices, operators
     H₀ = D*Z₁^2 + ωS*Z₁ + Qquad*Z₂^2 + ωI*Z₂ +
@@ -22,9 +22,9 @@ multi_nvc(V) = @def begin
          Apar*Z₁*Z₂ + Aperp*(X₁*X₂ + Y₁*Y₂) +
          Apar*Z₃*Z₄ + Aperp*(X₃*X₄ + Y₃*Y₄) + A1*Z₁*Z₃
     H = H₀ + u₁(t)*(X₁ + X₃) + u₂(t)*(Y₁ + Y₃)
-    Q̇(t) == -im * H * Q(t)
+    q̇(t) == -im * H * q(t)
     u₁(t)^2 + u₂(t)^2 ≤ Ω^2, amplitude
-    gate_infidelity(Q(tf), V) → min
+    gate_infidelity(q(tf), V) → min
 end
 
 # The known control is on the circle of radius Ω; its phase is a sum of three sines and three cosines, with

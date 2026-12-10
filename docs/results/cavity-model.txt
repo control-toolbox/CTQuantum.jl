@@ -1,11 +1,11 @@
 Quantum optimal control problem (autonomous)
   time       t ∈ [t0, tf], t0 = 0.0, tf = 50.0
-  state      Q(t) ∈ L(C⁴ ⊗ C¹²)
+  state      q(t) ∈ L(C⁴ ⊗ C¹²)
   control    u(t) ∈ R², components u₁, u₂
-  initial    Q(t0) = identity
+  initial    q(t0) = identity
   operators  a, n
-  objective  minimise gate infidelity of Q(tf)
-  dynamics   dQ/dt = -i H Q, with 5 terms in H (3 drift)
+  objective  minimise gate infidelity of q(tf)
+  dynamics   dq/dt = -i H q, with 5 terms in H (3 drift)
       :term_1  0.1 on site 1
       :term_2  -3.0 on site 1
       :term_3  -0.5 on sites (1, 2)

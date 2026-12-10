@@ -14,15 +14,15 @@ number(d) = ladder_matrix(d)' * ladder_matrix(d)
 
 device(V) = @def begin
     t ∈ [0, 50], time
-    Q ∈ L(C⁴ ⊗ C^12), state
+    q ∈ L(C⁴ ⊗ C^12), state
     u ∈ R², control
     a = ladder_matrix, operator
     n = number, operator
     H₀ = Δ*n₁ + η*a₁'^2*a₁^2 + χ*n₁*n₂
     H = H₀ + u₁(t)*(a₁ + a₁')/2 + u₂(t)*im*(a₁' - a₁)/2
-    Q̇(t) == -im * H * Q(t)
+    q̇(t) == -im * H * q(t)
     u₁(t)^2 + u₂(t)^2 ≤ 1, disk
-    gate_infidelity(Q(50), V) → min
+    gate_infidelity(q(50), V) → min
 end
 
 V = only(propagate(device(Matrix(I, 48, 48)), target_controls(2, 1000); trajectory = false).q)

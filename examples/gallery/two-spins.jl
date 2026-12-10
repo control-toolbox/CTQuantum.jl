@@ -11,13 +11,13 @@ CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 
 qu = @def begin
     t ∈ [0, 60], time
-    Q ∈ L(C² ⊗ C²), state
+    q ∈ L(C² ⊗ C²), state
     u ∈ R², control
     (X, Y, Z) = spin_matrices, operators    # Pauli matrices / 2
     H = ω*Z₂ + A*Z₁*Z₂ + B*Z₁*X₂ + u₁(t)*X₁ + u₂(t)*Y₁
-    Q̇(t) == -im * H * Q(t)
+    q̇(t) == -im * H * q(t)
     u₁(t)^2 + u₂(t)^2 ≤ 1, amplitude
-    gate_infidelity(Q(60), CNOT) → min
+    gate_infidelity(q(60), CNOT) → min
 end
 
 options = (; N = 300, g_target = 1e-8)

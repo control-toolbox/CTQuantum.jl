@@ -1,11 +1,11 @@
 Quantum optimal control problem (autonomous)
   time       t ∈ [t0, tf], t0 = 0.0, tf = 20.0
-  state      Q(t) ∈ L(C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C²)
+  state      q(t) ∈ L(C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C²)
   control    u(t) ∈ R¹⁶, components u₁, u₂, u₃, u₄, u₅, u₆, u₇, u₈, u₉, u₁₀, u₁₁, u₁₂, u₁₃, u₁₄, u₁₅, u₁₆
-  initial    Q(t0) = identity
+  initial    q(t0) = identity
   operators  X, Y, Z
-  objective  minimise gate infidelity of Q(tf)
-  dynamics   dQ/dt = -i H Q, with 23 terms in H (7 drift)
+  objective  minimise gate infidelity of q(tf)
+  dynamics   dq/dt = -i H q, with 23 terms in H (7 drift)
       :term_1   1.0 on sites (1, 2)
       :term_2   1.0 on sites (2, 3)
       :term_3   1.0 on sites (3, 4)
