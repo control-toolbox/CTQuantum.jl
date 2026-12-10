@@ -63,12 +63,12 @@ using quOC
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin
     t ∈ [0, 10], time
-    U ∈ L(C² ⊗ C²), state
+    q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators
-    U̇(t) == -im * (Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    q̇(t) == -im * (Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * q(t)
     -ones(4) ≤ u(t) ≤ ones(4)
-    gate_infidelity(U(10), CNOT) → min
+    gate_infidelity(q(10), CNOT) → min
 end
 r = solve(qu)
 r.converged, r.g          # r.t and r.u have the grid and the controls

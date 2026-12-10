@@ -1,0 +1,38 @@
+Quantum optimal control problem (autonomous)
+  time       t ∈ [t0, tf], t0 = 0.0, tf = 20.0
+  state      q(t) ∈ L(C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C² ⊗ C²)
+  control    u(t) ∈ R¹⁶, components u₁, u₂, u₃, u₄, u₅, u₆, u₇, u₈, u₉, u₁₀, u₁₁, u₁₂, u₁₃, u₁₄, u₁₅, u₁₆
+  initial    q(t0) = identity
+  operators  X, Y, Z
+  objective  minimise gate infidelity of q(tf)
+  dynamics   dq/dt = -i H q, with 23 terms in H (7 drift)
+      :term_1   1.0 on sites (1, 2)
+      :term_2   1.0 on sites (2, 3)
+      :term_3   1.0 on sites (3, 4)
+      :term_4   1.0 on sites (4, 5)
+      :term_5   1.0 on sites (5, 6)
+      :term_6   1.0 on sites (6, 7)
+      :term_7   1.0 on sites (7, 8)
+      :term_8   u[1](t) on site 1
+      :term_9   u[2](t) on site 1
+      :term_10  u[3](t) on site 2
+      :term_11  u[4](t) on site 2
+      … and 12 more
+  constraints
+    control (16 rows)
+      :control_1  -1.0 ≤ u₁(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₂(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₃(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₄(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₅(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₆(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₇(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₈(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₉(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₁₀(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₁₁(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₁₂(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₁₃(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₁₄(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₁₅(t) ≤ 1.0
+      :control_1  -1.0 ≤ u₁₆(t) ≤ 1.0

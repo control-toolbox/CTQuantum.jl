@@ -28,16 +28,16 @@ J, Ω = 1.0, 1.0
 qu = @def begin
     δ ∈ R, variable
     t ∈ [0, 10], time
-    U ∈ L(C² ⊗ C²), state
+    q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators
     H₀ = J*Z₁*Z₂ + δ*Z₂
     H = H₀ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂
-    U̇(t) == -im * H * U(t)
+    q̇(t) == -im * H * q(t)
     -Ω*ones(4) ≤ u(t) ≤ Ω*ones(4)
     -0.5 ≤ δ ≤ 0.5
     [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ Ω^2*ones(2), amplitudes
-    gate_infidelity(U(10), CNOT) → min
+    gate_infidelity(q(10), CNOT) → min
 end
 ```
 
@@ -56,10 +56,10 @@ r = solve(qu; N = 50, g_target = 1e-8)
 | --- | --- |
 | `t ∈ [0, 10], time` | Fixed times. They can be constants of the program, as `[0, T]`. |
 | `t ∈ [0, tf], time` after `tf ∈ R, variable` | A free final time: see [below](@ref problem-free-time). |
-| `U ∈ L(C² ⊗ C²), state` | A gate on two sites of dimension 2. It starts from the identity. |
-| `U ∈ L(C^d), state` | The same, with the vector `d` of the dimensions of the sites. |
+| `q ∈ L(C² ⊗ C²), state` | A gate on two sites of dimension 2. It starts from the identity. |
+| `q ∈ L(C^d), state` | The same, with the vector `d` of the dimensions of the sites. |
 | `ψ ∈ C³ ⊗ C³, state` | A state, that is, a vector. Its initial value is needed: `ψ(0) == ...`. |
-| `U ∈ (C^d)^k, state` | `k` states at once, the columns of a matrix, for instance a gate on a subspace. Their initial values are needed. |
+| `q ∈ (C^d)^k, state` | `k` states at once, the columns of a matrix, for instance a gate on a subspace. Their initial values are needed. |
 | `u ∈ R⁴, control` | The controls, `u₁(t)`, ..., `u₄(t)`. With `u ∈ R^m`, also `u[i](t)`. |
 | `v = (δ, φ) ∈ R², variable` | The parameters to optimise, constant in time. |
 
@@ -87,8 +87,8 @@ The cost is a function of the final state and of the variable, to minimise (`→
 
 | Cost | Value, with ``k`` columns | Use |
 | --- | --- | --- |
-| `gate_infidelity(U(tf), V)` | ``1 - \lvert\mathrm{Tr}(V^* U)\rvert^2 / k^2`` | A gate, up to a global phase |
-| `gate_infidelity(U(tf), V; phase = :fixed)` | ``1 - \mathrm{Re}\,\mathrm{Tr}(V^* U) / k`` | A gate, with its phase |
+| `gate_infidelity(q(tf), V)` | ``1 - \lvert\mathrm{Tr}(V^* q)\rvert^2 / k^2`` | A gate, up to a global phase |
+| `gate_infidelity(q(tf), V; phase = :fixed)` | ``1 - \mathrm{Re}\,\mathrm{Tr}(V^* q) / k`` | A gate, with its phase |
 | `transfer_infidelity(ψ(tf), φ)` | ``1 - \frac 1k \sum_c \lvert\langle\varphi_c, \psi_c\rangle\rvert^2`` | A state, or several |
 | `expectation(ψ(tf), P)` | ``\frac 1k \sum_c \langle\psi_c, P\,\psi_c\rangle`` | A population, an energy. `P` is a matrix, or a formula with the operators of the model: `∑(Z[a]*Z[a+1] for a in 1:p-1)` |
 | `tf` | the variable | Minimum time |

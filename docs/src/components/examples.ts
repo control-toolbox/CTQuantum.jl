@@ -1,4 +1,4 @@
-// The cards of the example gallery, in reading order. The pages are made from examples/gallery by make.jl.
+// The cards of the example gallery, in reading order: by increasing dimension. The pages are made from examples/gallery by make.jl.
 export interface Example {
   id: string
   title: string
@@ -23,6 +23,13 @@ export const examples: Example[] = [
     facts: ['dimension 8', '6 controls', 'minimum time', '3 disks'],
   },
   {
+    id: 'transmons',
+    title: 'An entangled state of two transmons',
+    story: 'From the ground state to a Bell state, with little leakage on the way.',
+    introduces: 'a state in place of a gate, a constraint on the state at a given time.',
+    facts: ['dimension 9', '4 controls', 'state'],
+  },
+  {
     id: 'nv-centre',
     title: 'A gate on an NV centre',
     story: 'An electron spin of dimension 3 and two nuclear spins.',
@@ -37,11 +44,18 @@ export const examples: Example[] = [
     facts: ['dimension 12', '2 controls', '2 parameters', 'gate'],
   },
   {
-    id: 'transmons',
-    title: 'An entangled state of two transmons',
-    story: 'From the ground state to a Bell state, with little leakage on the way.',
-    introduces: 'a state in place of a gate, a constraint on the state at a given time.',
-    facts: ['dimension 9', '4 controls', 'state'],
+    id: 'heisenberg',
+    title: 'A Heisenberg chain',
+    story: 'Four coupled spins, each with two controls.',
+    introduces: 'named sums over the sites, a target value of the cost.',
+    facts: ['dimension 16', '8 controls', 'gate'],
+  },
+  {
+    id: 'multi-nvc',
+    title: 'Two coupled NV centres',
+    story: 'Two electron spins, each with its nuclear spin, driven by the same pair of global controls.',
+    introduces: 'four sites of dimensions 3 and 2, controls shared by two sites, a coupling between the electrons.',
+    facts: ['dimension 36', '2 controls', 'gate', 'disk'],
   },
   {
     id: 'cavity',
@@ -51,13 +65,6 @@ export const examples: Example[] = [
     facts: ['dimension 48', '2 controls', 'gate', 'disk'],
   },
   {
-    id: 'heisenberg',
-    title: 'A Heisenberg chain',
-    story: 'Four coupled spins, each with two controls.',
-    introduces: 'named sums over the sites, a target value of the cost.',
-    facts: ['dimension 16', '8 controls', 'gate'],
-  },
-  {
     id: 'ground-state',
     title: 'The lowest energy of a spin chain',
     story: 'Six spins are brought close to the ground state of their coupling, in a short time and without a target.',
@@ -65,17 +72,17 @@ export const examples: Example[] = [
     facts: ['dimension 64', '12 controls', 'energy', '6 disks'],
   },
   {
+    id: 'eight-spins',
+    title: 'A gate on eight spins',
+    story: 'An Ising chain of eight spins, each with two controls: a gate of size 256 × 256.',
+    introduces: 'many controls on a large system, where a gate is worth the GPU.',
+    facts: ['dimension 256', '16 controls', 'gate'],
+  },
+  {
     id: 'large-register',
     title: 'A large register',
     story: 'An electron and eight nuclear spins: a gate of size 768 × 768.',
     introduces: 'the GPU, where it matters most.',
     facts: ['dimension 768', '2 controls', 'gate', 'GPU'],
-  },
-  {
-    id: 'multi-nvc',
-    title: 'Two coupled NV centres',
-    story: 'Two electron spins, each with its nuclear spin, driven by the same pair of global controls.',
-    introduces: 'four sites of dimensions 3 and 2, controls shared by two sites, a coupling between the electrons.',
-    facts: ['dimension 36', '2 controls', 'gate', 'disk'],
   },
 ]

@@ -53,11 +53,21 @@ function results(name)
 end
 const PUBLIC = joinpath(SRC, "public")
 mkpath(joinpath(PUBLIC, "gallery"))
-const GALLERY = ["two-spins", "minimum-time", "nv-centre", "detuning", "transmons", "cavity", "heisenberg", "ground-state", "large-register", "multi-nvc"]
+const GALLERY = ["two-spins", "minimum-time", "transmons", "nv-centre", "detuning", "heisenberg", "multi-nvc", "cavity", "ground-state", "eight-spins", "large-register"]
+# the links to the previous and the next example, at the bottom of each page, with the titles of their scripts
+title(name) = strip(chopprefix(readline(joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")), "# #"))
+function neighbours(name)
+    k = findfirst(==(name), GALLERY)
+    links = String[]
+    k > 1 && push!(links, "← Previous: [$(title(GALLERY[k-1]))]($(GALLERY[k-1]).md)")
+    push!(links, "[All the examples](@ref examples-gallery)")
+    k < length(GALLERY) && push!(links, "Next: [$(title(GALLERY[k+1]))]($(GALLERY[k+1]).md) →")
+    return "\n---\n\n" * join(links, " · ") * "\n"
+end
 for name in GALLERY
     file = joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")
     Literate.markdown(file, joinpath(SRC, "examples"); name, execute = false, flavor = Literate.CommonMarkFlavor(), credit = false,
-                      postprocess = s -> s * model(name) * results(name))
+                      postprocess = s -> s * model(name) * results(name) * neighbours(name))
     for (file, svg) in figures(name), dir in (joinpath(PUBLIC, "gallery"), joinpath(SRC, "examples"))
         cp(joinpath(RESULTS, file), joinpath(dir, svg); force = true)
     end
