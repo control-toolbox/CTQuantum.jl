@@ -22,12 +22,12 @@ J, Ω = 1.0, 1.0                             # coupling, bound on the controls
 
 cnot(; tf = 10.0) = @def begin
     t ∈ [0, tf], time
-    U ∈ L(C² ⊗ C²), state
+    Q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators    # Pauli matrices / 2
-    U̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    Q̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * Q(t)
     -Ω*ones(4) ≤ u(t) ≤ Ω*ones(4)
-    gate_infidelity(U(tf), CNOT) → min
+    gate_infidelity(Q(tf), CNOT) → min
 end
 
 r = solve(cnot(); N = 50)
@@ -67,13 +67,13 @@ start = solve(with_amplitudes(cnot(; tf = 8.0)); N = 50, u0 = limited.u, g_targe
 fastest = @def begin
     tf ∈ R, variable
     t ∈ [0, tf], time
-    U ∈ L(C² ⊗ C²), state
+    Q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators
-    U̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    Q̇(t) == -im * (J*Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * Q(t)
     -Ω*ones(4) ≤ u(t) ≤ Ω*ones(4)
     [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ Ω^2*ones(2), amplitudes
-    gate_infidelity(U(tf), CNOT) ≤ 1e-3, target
+    gate_infidelity(Q(tf), CNOT) ≤ 1e-3, target
     1 ≤ tf ≤ 12
     tf → min
 end
@@ -96,12 +96,12 @@ function chain(p; tf = 20.0)
     V = Diagonal(signs)                             # a controlled-Z on every bond
     return @def begin
         t ∈ [0, tf], time
-        U ∈ L(C^fill(2, p)), state
+        Q ∈ L(C^fill(2, p)), state
         u ∈ R^(2p), control
         (X, Y, Z) = spin_matrices, operators
-        U̇(t) == -im * (∑(J*Z[a]*Z[a+1] for a in 1:p-1) + ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)) * U(t)
+        Q̇(t) == -im * (∑(J*Z[a]*Z[a+1] for a in 1:p-1) + ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)) * Q(t)
         -Ω*ones(2p) ≤ u(t) ≤ Ω*ones(2p)
-        gate_infidelity(U(tf), V) → min
+        gate_infidelity(Q(tf), V) → min
     end
 end
 

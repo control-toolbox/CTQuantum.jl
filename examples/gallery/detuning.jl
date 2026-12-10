@@ -13,15 +13,15 @@ m = repeat([1, 0, -1]; inner = 4)           # the electron's quantum number in e
 nv(V) = @def begin
     v = (δ, φ) ∈ R², variable
     t ∈ [0, 10], time
-    U ∈ L(C³ ⊗ C² ⊗ C²), state
+    Q ∈ L(C³ ⊗ C² ⊗ C²), state
     u ∈ R², control
     (X, Y, Z) = spin_matrices, operators
     H₀ = γ*Z₁^2 + ∑(ω*Z[k] + α[k-1]*Z[1]*Z[k] + β[k-1]*Z[1]*X[k] for k in 2:3)
-    U̇(t) == -im * (H₀ + δ*Z₁ + u₁(t)*X₁ + u₂(t)*Y₁) * U(t)
+    Q̇(t) == -im * (H₀ + δ*Z₁ + u₁(t)*X₁ + u₂(t)*Y₁) * Q(t)
     -ones(2) ≤ u(t) ≤ ones(2)
     -0.5 ≤ δ ≤ 0.5
     -π ≤ φ ≤ π
-    gate_infidelity(U(10), cis.(-φ*m) .* V) → min
+    gate_infidelity(Q(10), cis.(-φ*m) .* V) → min
 end
 
 V = only(propagate(nv(Matrix(I, 12, 12)), target_controls(2, 100), [0.2, 0.0]; trajectory = false).q)

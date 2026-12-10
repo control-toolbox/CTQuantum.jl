@@ -5,7 +5,7 @@ layout: home
 hero:
   name: quOC.jl
   text: Quantum optimal control in Julia
-  tagline: Part of the OptimalControl.jl ecosystem of control-toolbox. Write the quantum system as on paper with OptimalControlModels.Quantum, and compute its controls on CPU and GPU.
+  tagline: Part of the OptimalControl.jl ecosystem of control-toolbox. Write the quantum system as on paper with OptimalControlModels.jl, and compute its controls with the interior point solvers MadNLP and Ipopt, on CPU and GPU.
   actions:
     - theme: brand
       text: Get started
@@ -21,9 +21,12 @@ hero:
       link: https://control-toolbox.org
 
 features:
-  - title: Part of the control-toolbox ecosystem
-    details: quOC.jl belongs to the OptimalControl.jl ecosystem of control-toolbox.org. Its problems are the quantum models of OptimalControlModels.jl, written with the same <code>@def</code> syntax as every optimal control problem of the ecosystem.
-    link: https://control-toolbox.org
+  - title: Modelling with OptimalControlModels.jl
+    details: quOC.jl solves the quantum models of OptimalControlModels.jl, of the control-toolbox ecosystem, written with the same <code>@def</code> syntax as every optimal control problem of the ecosystem.
+    link: https://github.com/control-toolbox/OptimalControlModels.jl
+  - title: State-of-the-art solvers
+    details: The optimisation is done by MadNLP or Ipopt, interior point solvers for large nonlinear problems, with the gradient computed exactly by an adjoint.
+    link: /method#Optimisation
   - title: A modeller for quantum control
     details: Sites, operators, Hamiltonian, constraints and cost are written as formulas, with the <code>@def</code> macro of OptimalControlModels.Quantum.
     link: /problem
@@ -47,7 +50,7 @@ features:
 
 ## Basic usage
 
-The problem is a *model*, written with `@def` from [OptimalControlModels.Quantum](@ref problem): the sites, the operators, the Hamiltonian, the constraints and the cost, as on paper. Here, a CNOT gate on two coupled qubits, where the amplitude of the two controls of each qubit is limited:
+quOC.jl relies on [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl) for the modelling, and on the interior point solvers [MadNLP](https://github.com/MadNLP/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt) for the optimisation. The problem is a *model*, written with `@def` from [OptimalControlModels.Quantum](@ref problem): the sites, the operators, the Hamiltonian, the constraints and the cost, as on paper. Here, a CNOT gate on two coupled qubits, where the amplitude of the two controls of each qubit is limited:
 
 ```@example main
 using quOC
@@ -55,14 +58,14 @@ using quOC
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin
     t ∈ [0, 10], time
-    U ∈ L(C² ⊗ C²), state
+    Q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators
     H = Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂
-    U̇(t) == -im * H * U(t)
+    Q̇(t) == -im * H * Q(t)
     u₁(t)^2 + u₂(t)^2 ≤ 1, disk₁
     u₃(t)^2 + u₄(t)^2 ≤ 1, disk₂
-    gate_infidelity(U(10), CNOT) → min
+    gate_infidelity(Q(10), CNOT) → min
 end
 ```
 

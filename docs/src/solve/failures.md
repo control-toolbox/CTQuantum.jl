@@ -12,12 +12,12 @@ function chain(p; tf)
     V = Diagonal([(-1)^sum(bit(k, a) * bit(k, a + 1) for a in 1:p-1) for k in 0:2^p-1])
     return @def begin
         t ∈ [0, tf], time
-        U ∈ L(C^fill(2, p)), state
+        Q ∈ L(C^fill(2, p)), state
         u ∈ R^(2p), control
         (X, Y, Z) = spin_matrices, operators
-        U̇(t) == -im * (∑(Z[a]*Z[a+1] for a in 1:p-1) + ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)) * U(t)
+        Q̇(t) == -im * (∑(Z[a]*Z[a+1] for a in 1:p-1) + ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)) * Q(t)
         -ones(2p) ≤ u(t) ≤ ones(2p)
-        gate_infidelity(U(tf), V) → min
+        gate_infidelity(Q(tf), V) → min
     end
 end
 

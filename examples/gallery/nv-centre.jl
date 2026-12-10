@@ -12,13 +12,13 @@ include(joinpath(pkgdir(quOC), "bench", "target_controls.jl"))
 
 nv(V) = @def begin
     t ∈ [0, 10], time
-    U ∈ L(C³ ⊗ C² ⊗ C²), state
+    Q ∈ L(C³ ⊗ C² ⊗ C²), state
     u ∈ R², control
     (X, Y, Z) = spin_matrices, operators
     H₀ = γ*Z₁^2 + ∑(ω*Z[k] + α[k-1]*Z[1]*Z[k] + β[k-1]*Z[1]*X[k] for k in 2:3)
-    U̇(t) == -im * (H₀ + u₁(t)*X₁ + u₂(t)*Y₁) * U(t)
+    Q̇(t) == -im * (H₀ + u₁(t)*X₁ + u₂(t)*Y₁) * Q(t)
     -ones(2) ≤ u(t) ≤ ones(2)
-    gate_infidelity(U(10), V) → min
+    gate_infidelity(Q(10), V) → min
 end
 
 V = only(propagate(nv(Matrix(I, 12, 12)), target_controls(2, 100); trajectory = false).q)

@@ -49,12 +49,12 @@ using quOC
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin
     t ∈ [0, 10], time
-    U ∈ L(C² ⊗ C²), state
+    Q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators               # Pauli matrices / 2
-    U̇(t) == -im * (Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    Q̇(t) == -im * (Z₁*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * Q(t)
     -ones(4) ≤ u(t) ≤ ones(4)
-    gate_infidelity(U(10), CNOT) → min
+    gate_infidelity(Q(10), CNOT) → min
 end
 
 r = solve(qu; N = 50)                                  # 50 intervals

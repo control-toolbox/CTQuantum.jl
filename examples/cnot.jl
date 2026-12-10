@@ -11,14 +11,14 @@ J, Ω = 1.0, 1.0                                      # coupling, bound on the d
 qu = @def begin
     δ ∈ R, variable                                  # the detuning of the second qubit
     t ∈ [0, 10], time
-    U ∈ L(C² ⊗ C²), state
+    Q ∈ L(C² ⊗ C²), state
     u ∈ R⁴, control
     (X, Y, Z) = spin_matrices, operators             # Pauli matrices / 2
-    U̇(t) == -im * (J*Z₁*Z₂ + δ*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * U(t)
+    Q̇(t) == -im * (J*Z₁*Z₂ + δ*Z₂ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂ + u₄(t)*Y₂) * Q(t)
     -Ω*ones(4) ≤ u(t) ≤ Ω*ones(4)
     -0.5 ≤ δ ≤ 0.5
     [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ Ω^2*ones(2), amplitudes
-    gate_infidelity(U(10), CNOT) → min               # up to a global phase
+    gate_infidelity(Q(10), CNOT) → min               # up to a global phase
 end
 
 r = solve(qu; N = 50)
