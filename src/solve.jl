@@ -105,7 +105,9 @@ end
 # of multistart. With dual_initialized MadNLP 0.11.0 skips the only factorisation before its loop, and the
 # quality-function update then solves with a matrix that has no factors yet: every warm start throws at
 # iteration 0 (madsuite-org/MadNLP.jl#764). LOQOUpdate is not affected (MadNLP#764): barrier = :loqo keeps its
-# own update, also from mu_init = 1e-6.
+# own update, also from mu_init = 1e-6. With 0.12.0 the quality function runs, and monotone stays the better choice:
+# on 77 refined solves (CPU, n <= 64) the quality function takes 22% more iterations in the warm stages, for the
+# same costs; with mu_max and the bound multipliers at 1e-4 it takes 6% fewer, but not less time.
 const _WARM_MU_INIT = 1e-6
 _madnlp_warm_barrier(o::SolveOptions) =
     (o.barrier === :loqo ? MadNLP.LOQOUpdate : MadNLP.MonotoneUpdate){Float64}(; mu_min = min(1e-4, o.tol) / 11, mu_init = _WARM_MU_INIT)
