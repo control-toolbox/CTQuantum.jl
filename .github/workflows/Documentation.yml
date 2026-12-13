@@ -36,8 +36,6 @@ jobs:
       - uses: julia-actions/cache@v2
         with:
           cache-name: documentation
-      - name: Add the registries
-        run: julia --startup-file=no -e 'using Pkg; Pkg.Registry.add([RegistrySpec(name = "General"), RegistrySpec(url = "https://github.com/control-toolbox/ct-registry")])'
       - name: Install dependencies
         run: julia --startup-file=no --project=docs -e 'using Pkg; Pkg.instantiate()'
       - name: Build
