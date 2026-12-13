@@ -918,7 +918,7 @@ version = "0.5.6+0"
 [[deps.OptimalControlModels]]
 deps = ["Compat", "DocStringExtensions", "LinearAlgebra", "Logging", "OrderedCollections", "PrecompileTools", "Unicode"]
 git-tree-sha1 = "845f311e7ab08b558dfe0a90dc9045520dba0a71"
-registries = "ct-registry"
+registries = "General"
 uuid = "52a8b12f-c57c-45e4-b824-48f740bed6d1"
 version = "0.2.0"
 
@@ -1378,7 +1378,3 @@ version = "0.1.0+0"
 [registries.General]
 url = "https://github.com/JuliaRegistries/General.git"
 uuid = "23338594-aafe-5451-b93e-139f81909106"
-
-[registries.ct-registry]
-url = "https://github.com/control-toolbox/ct-registry"
-uuid = "cbe350a3-3b6e-4d25-82e7-2ace49268c64"

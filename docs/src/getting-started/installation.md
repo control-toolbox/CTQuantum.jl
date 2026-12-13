@@ -1,10 +1,9 @@
 # [Installation](@id installation)
 
-quOC.jl needs Julia 1.10 or later. It is not registered yet, and one of its dependencies, [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), is in the registry of control-toolbox, to be added once:
+quOC.jl needs Julia 1.10 or later. It is not registered yet:
 
 ```julia
 using Pkg
-Pkg.Registry.add([RegistrySpec(name = "General"), RegistrySpec(url = "https://github.com/control-toolbox/ct-registry")])
 Pkg.add(url = "https://github.com/control-toolbox/quOC.jl")
 ```
 
