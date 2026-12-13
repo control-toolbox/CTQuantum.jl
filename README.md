@@ -85,6 +85,12 @@ QUOC_TEST_GROUP=all julia --project -e 'using Pkg; Pkg.test()'           # with 
 julia --project=test/gpu test/gpu/runtests_gpu.jl                        # Julia 1.13, on an A100 or later
 ```
 
+## Acknowledgements
+
+This work has received financial support from the CNRS, through the project [conv](https://github.com/ljad-cnrs/conv-project) (control of NV centers) of the MITI interdisciplinary programs. The tests and the examples are run on Azzurra, the cluster of Université Côte d’Azur.[^azzurra]
+
+[^azzurra]: This work was supported by the French government through the France 2030 investment plan managed by the National Research Agency (ANR), as part of the Initiative of Excellence Université Côte d’Azur under reference number ANR-15-IDEX-01. The authors are grateful to the Université Côte d’Azur’s Center for High-Performance Computing (OPAL infrastructure) for providing resources and support.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).

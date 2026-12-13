@@ -23,7 +23,7 @@ quOC.jl solves quantum optimal control problems by direct shooting on the unitar
 - Check a new CPU kernel against the dense reference (`propagate_exact`, `test/oracles.jl`) and a gradient against finite differences, then the GPU kernel against the CPU.
 - Kernels are in KernelAbstractions; CUDA-only code stays in the extension.
 - An option of `solve` is described once, in `OPTION_SPECS` (`src/options.jl`).
-- MadNLP is pinned to 0.11.0 for performance: do not change it without measuring the benchmarks again.
+- MadNLP is restricted to the versions checked, 0.11.0 and 0.12.0 (`_MADNLP_CHECKED` in `src/solve.jl`), since part of the code mirrors its internals: do not add a version without checking this code and measuring the benchmarks again.
 - The environment `test/gpu` is committed with its `Manifest.toml`: do not update it as a side effect.
 - A change that affects speed is measured with `bench/run.jl` before and after, on the same machine. The records of the runs are kept outside this repository.
 - Every relevant finding made while solving a problem or a class of problems (a failure, a local minimum, a start or an option that changes the outcome) is analysed, and its runs are added to the dataset of the runs, kept outside this repository. The rules of `autotune` are improved from that dataset, step by step, and come here as code and as the texts of the options.
