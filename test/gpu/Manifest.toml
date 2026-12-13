@@ -917,10 +917,10 @@ version = "0.5.6+0"
 
 [[deps.OptimalControlModels]]
 deps = ["Compat", "DocStringExtensions", "LinearAlgebra", "Logging", "OrderedCollections", "PrecompileTools", "Unicode"]
-git-tree-sha1 = "d6fa59bc94e31f3df9add7685d1aa43b403cd59d"
+git-tree-sha1 = "845f311e7ab08b558dfe0a90dc9045520dba0a71"
 registries = "ct-registry"
 uuid = "52a8b12f-c57c-45e4-b824-48f740bed6d1"
-version = "0.0.4-beta"
+version = "0.2.0"
 
 [[deps.OrderedCollections]]
 git-tree-sha1 = "b079a6affebde167dad8ffe0d670b53917fbcb68"
