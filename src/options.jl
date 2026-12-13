@@ -23,7 +23,9 @@ const MADNLP_SET_BY_QUOC = Dict{Symbol,String}(
     :nlp_scaling_max_gradient => "nothing: lbfgs_init_value = :auto assumes MadNLP's objective scaling",
     :barrier_tol_factor => "nothing: the barrier updates of quOC assume MadNLP's barrier_tol_factor = 10",
     :print_level => "print_level", :intermediate_callback => "callback (and stall_window)",
-    :bound_mult_init_val => "bound_mult_init")
+    :bound_mult_init_val => "bound_mult_init",
+    # an option of MadNLP 0.12: a set of options (the refinement, the scaling, ...) that the check of the keys does not see
+    :preset => "nothing: quOC keeps MadNLP's default preset; pass the options of the preset one by one")
 const IPOPT_SET_BY_QUOC = Dict{Symbol,String}(
     :hessian_approximation => "nothing: quOC fixes it (limited-memory)",
     :limited_memory_max_history => "lbfgs_history", :limited_memory_initialization => "lbfgs_init",
@@ -154,7 +156,7 @@ const OPTION_SPECS = [
     _spec(:lbfgs_init_value, :auto, (:auto, "a number > 0"), "NLP solver",
           "`:auto`: MadNLP's first matrix is the identity of its scaled problem, as Ipopt's; a positive number is " *
           "passed to MadNLP as `init_value` (MadNLP only; madsuite-org/MadNLP.jl#751). `:auto` mirrors " *
-          "MadNLP 0.11.0 and throws on another MadNLP version. When to change: `1` gives MadNLP's own " *
+          "MadNLP 0.11.0 and 0.12.0 and throws on another MadNLP version. When to change: `1` gives MadNLP's own " *
           "first matrix, which stalls on the reproducer of that issue. Ignored with Ipopt. Resolved: the value passed " *
           "(`nothing` with Ipopt)."),
     _spec(:barrier, :auto, (:auto, :quality_function, :monotone, :loqo), "NLP solver",
@@ -203,16 +205,17 @@ const OPTION_SPECS = [
           "the default did not."),
     _spec(:bound_mult_init, 1.0, ("a number > 0",), "NLP solver",
           "The initial value of the bound multipliers `zL`, `zU` (Ipopt's `bound_mult_init_val`; for MadNLP, which " *
-          "has no such option up to 0.11, set after its initialisation). When to change: `1e-4` from a " *
+          "has this option since 0.12, set after its initialisation with 0.11). When to change: `1e-4` from a " *
           "start near a solution (warm starts, homotopy stages): with the quality function the default can throw " *
           "the iterate back to `g ≈ 1`; `1e-4` converged from every B5(a) `p = 6` mix where the default did not."),
     _spec(:madnlp_options, nothing, (nothing, "a NamedTuple or a Dict"), "NLP solver",
-          "Further options passed to MadNLP 0.11 as they are (with `solver = :madnlp` only, else an error), e.g. " *
+          "Further options passed to MadNLP as they are (with `solver = :madnlp` only, else an error), e.g. " *
           "`madnlp_options = (; bound_push = 1e-3)`. A key that quOC sets is an error naming the quOC option to use " *
           "instead; the reserved keys are `solver_reserved_options(:madnlp)`. MadNLP ignores an unknown " *
           "key silently at `print_level = 0`, so quOC checks each key against the options of MadNLP (its own, those of the " *
           "linear solver in use and of the iterative refinement): an unknown key is an error that lists the options " *
-          "at most two edits away or sharing a prefix of at least 4 characters."),
+          "at most two edits away or sharing a prefix of at least 4 characters. The feasibility fallback of MadNLP 0.12 " *
+          "(`feasibility_fallback`) is off unless set here: `max_iter` does not bound its iterations."),
     _spec(:ipopt_options, nothing, (nothing, "a NamedTuple or a Dict"), "NLP solver",
           "Further options passed to Ipopt as they are (with `solver = :ipopt` only, else an error), e.g. " *
           "`ipopt_options = (; mu_strategy = \"adaptive\")`. A key that quOC sets is an error naming the quOC option; " *

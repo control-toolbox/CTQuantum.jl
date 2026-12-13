@@ -436,6 +436,20 @@ registries = "General"
 uuid = "096a3bc2-3ced-46d0-87f4-dd12716f4bfc"
 version = "3.9.0"
 
+[[deps.HSL]]
+deps = ["CompilerSupportLibraries_jll", "HSL_jll", "Libdl", "LinearAlgebra", "OpenBLAS32_jll", "Quadmath", "SparseArrays"]
+git-tree-sha1 = "583ccaffbb5e6f300b65d89432703403381b4e68"
+registries = "General"
+uuid = "34c5aeac-e683-54a6-a0e9-6e0fdc586c50"
+version = "0.5.7"
+
+[[deps.HSL_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "4c6a01c7d6e6b5b726ba76951e76526b2cb39b13"
+registries = "General"
+uuid = "017b0a0e-03f4-516a-9b91-836bbd1904dd"
+version = "4.0.8+0"
+
 [[deps.HashArrayMappedTries]]
 git-tree-sha1 = "2eaa69a7cab70a52b9687c8bf950a5a93ec895ae"
 registries = "General"
@@ -535,6 +549,13 @@ git-tree-sha1 = "186547df6de1058ff20eef84c9aeb41368a18d6e"
 registries = "General"
 uuid = "4ee993da-d684-4d17-a7dd-4e58e78d92bf"
 version = "0.4.7"
+
+[[deps.Krylov]]
+deps = ["LinearAlgebra", "Printf", "SparseArrays"]
+git-tree-sha1 = "b13076e4fff6ea0d0a5ddd9b939a11ca2027755a"
+registries = "General"
+uuid = "ba0b0d4f-ebba-5204-a429-3ac8c609bfb7"
+version = "0.10.12"
 
 [[deps.LDLFactorizations]]
 deps = ["AMD", "LinearAlgebra", "SparseArrays", "Test"]
@@ -739,18 +760,80 @@ registries = "General"
 uuid = "1914dd2f-81c6-5fcd-8719-6d5c9610ff09"
 version = "0.5.17"
 
+[[deps.MadCore]]
+deps = ["LinearAlgebra", "NLPModels", "Printf", "SolverCore", "SparseArrays"]
+git-tree-sha1 = "2f3b2124ded9444a977f14c024fba95e0a87f943"
+registries = "General"
+uuid = "a65213e2-99b2-4dc2-8349-7a266ca2b67f"
+version = "0.12.0"
+
+    [deps.MadCore.extensions]
+    MadCoreAMDExt = "AMD"
+    MadCoreAMDGPUExt = ["AMDGPU", "KernelAbstractions"]
+    MadCoreAppleAccelerateExt = "AppleAccelerate"
+    MadCoreCUDAExt = ["CUDACore", "KernelAbstractions", "cuBLAS", "cuSOLVER", "cuSPARSE"]
+    MadCoreCUDSSExt = ["CUDACore", "CUDSS", "KernelAbstractions", "cuBLAS", "cuSOLVER", "cuSPARSE"]
+    MadCoreGPUExt = ["Adapt", "GPUArrays", "GPUArraysCore", "KernelAbstractions"]
+    MadCoreHSLExt = "HSL"
+    MadCoreKrylovExt = "Krylov"
+    MadCoreLDLExt = "LDLFactorizations"
+    MadCoreMUMPSExt = ["MUMPS_seq_jll", "OpenBLAS32_jll"]
+    MadCoreMetalExt = ["GPUArrays", "KernelAbstractions", "Metal"]
+    MadCoreMetisExt = "Metis"
+    MadCoreOneAPIExt = "oneAPI"
+    MadCorePardisoExt = "Pardiso"
+    MadCoreSDSExt = "SparseDirectSolver"
+    MadCoreSuiteSparseExt = "SuiteSparse"
+
+    [deps.MadCore.weakdeps]
+    AMD = "14f7f29c-3bd6-536c-9a0b-7339e30b5a3e"
+    AMDGPU = "21141c5a-9bdb-4563-92ae-f87d6854732e"
+    Adapt = "79e6a3ab-5dfb-504d-930d-738a2a938a0e"
+    AppleAccelerate = "13e28ba4-7ad8-5781-acae-3021b1ed3924"
+    CUDACore = "bd0ed864-bdfe-4181-a5ed-ce625a5fdea2"
+    CUDSS = "45b445bb-4962-46a0-9369-b4df9d0f772e"
+    GPUArrays = "0c68f7d7-f131-5f86-a1c3-88cf8149b2d7"
+    GPUArraysCore = "46192b85-c4d5-4398-a991-12ede77f4527"
+    HSL = "34c5aeac-e683-54a6-a0e9-6e0fdc586c50"
+    KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
+    Krylov = "ba0b0d4f-ebba-5204-a429-3ac8c609bfb7"
+    LDLFactorizations = "40e66cde-538c-5869-a4ad-c39174c6795b"
+    MUMPS_seq_jll = "d7ed1dd3-d0ae-5e8e-bfb4-87a502085b8d"
+    Metal = "dde4c033-4e86-420c-a63e-0dd931031962"
+    Metis = "2679e427-3c69-5b7f-982b-ece356f1e94b"
+    OpenBLAS32_jll = "656ef2d0-ae68-5445-9ca0-591084a874a2"
+    Pardiso = "46dd5b70-b6fb-5a00-ae2d-e8fea33afaf2"
+    SparseDirectSolver = "dc8e0fd9-41f1-440b-9624-22817132f700"
+    SuiteSparse = "4607b0f0-06f3-5cda-b6b1-a6196a1729e9"
+    cuBLAS = "182d3088-87b7-4494-8cad-fc6afaa545bc"
+    cuSOLVER = "887afef0-6a32-4de5-add4-7827692ba8fc"
+    cuSPARSE = "b26da814-b3bc-49ef-b0ee-c816305aa060"
+    oneAPI = "8f75cd03-7ff8-4ecb-9b8f-daf728133b1b"
+
 [[deps.MadNLP]]
-deps = ["LDLFactorizations", "LinearAlgebra", "Logging", "MUMPS_seq_jll", "NLPModels", "OpenBLAS32_jll", "Pkg", "PrecompileTools", "Printf", "SolverCore", "SparseArrays", "SuiteSparse"]
-git-tree-sha1 = "b82ad9ba469372af51e67fc64f289be387b7a760"
+deps = ["HSL", "Krylov", "LDLFactorizations", "LinearAlgebra", "MUMPS_seq_jll", "MadCore", "MadNLPCore", "NLPModels", "OpenBLAS32_jll", "PrecompileTools", "SuiteSparse"]
+git-tree-sha1 = "f54f08f5c6f1236881324d333506027963934e45"
 registries = "General"
 uuid = "2621e9c9-9eb4-46b1-8089-e8c72242dfb6"
-version = "0.11.0"
+version = "0.12.0"
 
     [deps.MadNLP.extensions]
     MadNLPMOI = "MathOptInterface"
 
     [deps.MadNLP.weakdeps]
     MathOptInterface = "b8f27783-ece8-5eb3-8dc8-9495eed66fee"
+
+[[deps.MadNLPCore]]
+deps = ["LinearAlgebra", "MadCore", "NLPModels", "Printf", "SolverCore"]
+git-tree-sha1 = "dc81485b9b9c8e2dc21279b5b4dc3a9ddbb804c9"
+registries = "General"
+uuid = "38486723-7c71-48b9-ad12-dc22a86097e8"
+version = "0.12.0"
+weakdeps = ["CUDACore", "GPUArraysCore"]
+
+    [deps.MadNLPCore.extensions]
+    MadNLPCoreCUDAExt = "CUDACore"
+    MadNLPCoreGPUExt = "GPUArraysCore"
 
 [[deps.Markdown]]
 deps = ["Base64", "JuliaSyntaxHighlighting", "StyledStrings"]
@@ -977,6 +1060,17 @@ version = "3.5.1"
 deps = ["Unicode"]
 uuid = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 version = "1.11.0"
+
+[[deps.Quadmath]]
+deps = ["Compat", "Printf", "Random"]
+git-tree-sha1 = "fc861299ef1c23d1985de276b2233db4a980a55c"
+registries = "General"
+uuid = "be4d8f0f-7fa4-5f49-b795-2f01399ab2dd"
+version = "1.1.0"
+weakdeps = ["SpecialFunctions"]
+
+    [deps.Quadmath.extensions]
+    QuadmathSpecialFunctionsExt = ["SpecialFunctions"]
 
 [[deps.REPL]]
 deps = ["Base64", "Dates", "FileWatching", "InteractiveUtils", "JuliaSyntaxHighlighting", "Markdown", "Sockets", "StyledStrings", "Unicode"]
