@@ -104,7 +104,7 @@ end
     e = try solve_options(; madnlp_options = (; hessian_approximation = 1)) catch err; err end
     @test e isa ArgumentError && occursin("cannot be passed", e.msg)
     # options that quOC's rules assume at MadNLP's defaults, and the warm start: refused
-    for k in (:nlp_scaling_max_gradient, :barrier_tol_factor, :dual_initialized)
+    for k in (:nlp_scaling_max_gradient, :barrier_tol_factor, :dual_initialized, :preset)
         e = try solve_options(; madnlp_options = NamedTuple{(k,)}((1,))) catch err; err end
         @test e isa ArgumentError && occursin("cannot be passed", e.msg)
     end
@@ -151,6 +151,15 @@ end
     prob = _opt_problem()
     r = solve_problem(prob; substeps = 1, verify = false, retry = :none, madnlp_options = (; diverging_iterates_tol = 1e-30))
     @test r.status === :diverging_iterates
+    # the feasibility fallback of MadNLP 0.12, which max_iter does not bound, is off unless it is asked for
+    if hasfield(quOC.MadNLP.MadNLPOptions, :feasibility_fallback)
+        @test quOC._NO_FALLBACK == (; feasibility_fallback = false)
+        @test solve_options(; madnlp_options = (; feasibility_fallback = true)) isa SolveOptions
+        @test solve_problem(prob; substeps = 1, verify = false, retry = :none, max_iter = 2,
+                            madnlp_options = (; feasibility_fallback = true)).status === :max_iter
+    else
+        @test quOC._NO_FALLBACK == (;)
+    end
     r = solve_problem(prob; substeps = 1, solver = :ipopt, ipopt_options = Dict("mu_strategy" => "adaptive"))
     @test r.converged && r.options.barrier === :adaptive
 end

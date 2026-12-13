@@ -425,6 +425,10 @@ end
 # the second solve is kept when it converges, or ends at a feasible point at a cost no higher
 _keep_second(nlp, st, st2) = st2 !== nothing &&
     (_solved(st2.status) || (_feasible(nlp, st2.x) && st2.f <= st.f))
+# The feasibility fallback of MadNLP 0.12 (a descent on the constraint violation after a failed restoration, up to 3 times
+# 10000 iterations) is off unless madnlp_options sets it: its iterations are not counted, so max_iter would not bound a
+# solve, and the callback would be called for each of them with the same iteration. MadNLP 0.11 does not have it
+const _NO_FALLBACK = hasfield(MadNLP.MadNLPOptions, :feasibility_fallback) ? (; feasibility_fallback = false) : (;)
 function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = nothing)
     user = o.callback === nothing && o.g_target === nothing ? nothing : _UserCallback(o, clock.t0)
     if o.solver === :madnlp
@@ -432,7 +436,7 @@ function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = 
         iv = _lbfgs_init_value(nlp, o, nlp.meta.x0)
         LS = _madnlp_linear_solver(nlp, _linear_solver(o))
         pt = _check_madnlp_keys(_passthrough(o.madnlp_options, :madnlp_options, MADNLP_SET_BY_QUOC), LS)
-        st = _madnlp_z(nlp, z; pt..., _wall_kw(clock)...,
+        st = _madnlp_z(nlp, z; _NO_FALLBACK..., pt..., _wall_kw(clock)...,
                            cbkw..., hessian_approximation = MadNLP.CompactLBFGS, kkt_system = MadNLP.SparseKKTSystem,
                            linear_solver = LS,
                            tol = o.tol, acceptable_tol = o.tol, acceptable_iter = typemax(Int) ÷ 2,

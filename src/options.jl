@@ -23,7 +23,9 @@ const MADNLP_SET_BY_QUOC = Dict{Symbol,String}(
     :nlp_scaling_max_gradient => "nothing: lbfgs_init_value = :auto assumes MadNLP's objective scaling",
     :barrier_tol_factor => "nothing: the barrier updates of quOC assume MadNLP's barrier_tol_factor = 10",
     :print_level => "print_level", :intermediate_callback => "callback (and stall_window)",
-    :bound_mult_init_val => "bound_mult_init")
+    :bound_mult_init_val => "bound_mult_init",
+    # an option of MadNLP 0.12: a set of options (the refinement, the scaling, ...) that the check of the keys does not see
+    :preset => "nothing: quOC keeps MadNLP's default preset; pass the options of the preset one by one")
 const IPOPT_SET_BY_QUOC = Dict{Symbol,String}(
     :hessian_approximation => "nothing: quOC fixes it (limited-memory)",
     :limited_memory_max_history => "lbfgs_history", :limited_memory_initialization => "lbfgs_init",
@@ -212,7 +214,8 @@ const OPTION_SPECS = [
           "instead; the reserved keys are `solver_reserved_options(:madnlp)`. MadNLP ignores an unknown " *
           "key silently at `print_level = 0`, so quOC checks each key against the options of MadNLP (its own, those of the " *
           "linear solver in use and of the iterative refinement): an unknown key is an error that lists the options " *
-          "at most two edits away or sharing a prefix of at least 4 characters."),
+          "at most two edits away or sharing a prefix of at least 4 characters. The feasibility fallback of MadNLP 0.12 " *
+          "(`feasibility_fallback`) is off unless set here: `max_iter` does not bound its iterations."),
     _spec(:ipopt_options, nothing, (nothing, "a NamedTuple or a Dict"), "NLP solver",
           "Further options passed to Ipopt as they are (with `solver = :ipopt` only, else an error), e.g. " *
           "`ipopt_options = (; mu_strategy = \"adaptive\")`. A key that quOC sets is an error naming the quOC option; " *
