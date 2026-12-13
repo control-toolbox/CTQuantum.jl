@@ -43,15 +43,16 @@ end
 
 # The code that mirrors MadNLP internals: `lbfgs_init_value = :auto` inverts MadNLP 0.11.0's start of the compact
 # L-BFGS, and `_madnlp_z` without the option bound_mult_init_val writes the bound multipliers between initialize!
-# and solve!. Both were written and checked against MadNLP 0.11.0 only. Project.toml pins MadNLP to =0.11.0; this
+# and solve!. The first was checked against MadNLP 0.11.0 and 0.12.0 (the same start), the second is used with 0.11.0
+# only (0.12 has the option). Project.toml accepts these two versions only; this
 # check stops a solve that would run them on another version (a compat bumped without re-checking them) instead of
 # letting it mis-scale silently.
-const _MADNLP_CHECKED = v"0.11.0"
+const _MADNLP_CHECKED = (v"0.11.0", v"0.12.0")
 const _MADNLP_VERSION = pkgversion(MadNLP)          # nothing for a MadNLP without a version (a source tree): unchecked
 function _check_madnlp_internals(what::AbstractString, remedy::AbstractString; loaded::Union{Nothing,VersionNumber} = _MADNLP_VERSION)
-    loaded == _MADNLP_CHECKED && return nothing
+    loaded in _MADNLP_CHECKED && return nothing
     loaded = something(loaded, "(no version)")
-    throw(ErrorException("quOC: $what mirrors the internals of MadNLP $_MADNLP_CHECKED, and MadNLP $loaded is loaded. " *
+    throw(ErrorException("quOC: $what mirrors the internals of MadNLP $(join(_MADNLP_CHECKED, " and ")), and MadNLP $loaded is loaded. " *
                          "$remedy, or re-check that code against MadNLP $loaded and update _MADNLP_CHECKED."))
 end
 
@@ -59,7 +60,7 @@ end
 _madnlp_init(s::Symbol) = s === :scalar1 ? MadNLP.SCALAR1 : s === :scalar2 ? MadNLP.SCALAR2 :
                           s === :scalar3 ? MadNLP.SCALAR3 : MadNLP.SCALAR4
 
-# MadNLP's `init_value`. MadNLP 0.11.0 starts its compact L-BFGS at B0 = 2 ρ0 init_value I with ρ0 = |f0|/‖g0‖²
+# MadNLP's `init_value`. MadNLP (0.11.0 and 0.12.0) starts its compact L-BFGS at B0 = 2 ρ0 init_value I with ρ0 = |f0|/‖g0‖²
 # (the Gilbert-Lemaréchal scaling of the inverse Hessian, used as the Hessian), on its scaled problem: f0 and
 # g0 times the objective scale min(1, 100/‖g0‖∞). Near g = 1 with a small gradient B0 is huge, every update
 # then fails the curvature test and the solve stalls (madsuite-org/MadNLP.jl#751). `:auto` inverts the same

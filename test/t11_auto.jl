@@ -203,9 +203,9 @@ Base.getproperty(c::_StubClock, f::Symbol) = f === :deadline ? (getfield(c, :spe
 end
 
 @testset "MadNLP internals: checked version only" begin
-    @test quOC._MADNLP_VERSION == quOC._MADNLP_CHECKED             # Project.toml pins MadNLP = "=0.11.0"
+    @test quOC._MADNLP_VERSION in quOC._MADNLP_CHECKED             # the versions that Project.toml accepts
     @test quOC._check_madnlp_internals("x", "y") === nothing
-    @test_throws r"mirrors the internals of MadNLP 0.11.0, and MadNLP 0.12.0 is loaded" quOC._check_madnlp_internals("x", "y"; loaded = v"0.12.0")
+    @test_throws r"mirrors the internals of MadNLP 0.11.0 and 0.12.0, and MadNLP 0.12.1 is loaded" quOC._check_madnlp_internals("x", "y"; loaded = v"0.12.1")
     @test quOC._madnlp_warm_barrier(solve_options(; barrier = :loqo)) isa quOC.MadNLP.LOQOUpdate
     @test quOC._madnlp_warm_barrier(solve_options(; barrier = :loqo)).mu_init == quOC._WARM_MU_INIT
     @test_throws r"and MadNLP \(no version\) is loaded" quOC._check_madnlp_internals("x", "y"; loaded = nothing)
