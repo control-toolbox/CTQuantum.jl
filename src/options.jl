@@ -154,7 +154,7 @@ const OPTION_SPECS = [
     _spec(:lbfgs_init_value, :auto, (:auto, "a number > 0"), "NLP solver",
           "`:auto`: MadNLP's first matrix is the identity of its scaled problem, as Ipopt's; a positive number is " *
           "passed to MadNLP as `init_value` (MadNLP only; madsuite-org/MadNLP.jl#751). `:auto` mirrors " *
-          "MadNLP 0.11.0 and throws on another MadNLP version. When to change: `1` gives MadNLP's own " *
+          "MadNLP 0.11.0 and 0.12.0 and throws on another MadNLP version. When to change: `1` gives MadNLP's own " *
           "first matrix, which stalls on the reproducer of that issue. Ignored with Ipopt. Resolved: the value passed " *
           "(`nothing` with Ipopt)."),
     _spec(:barrier, :auto, (:auto, :quality_function, :monotone, :loqo), "NLP solver",
@@ -203,11 +203,11 @@ const OPTION_SPECS = [
           "the default did not."),
     _spec(:bound_mult_init, 1.0, ("a number > 0",), "NLP solver",
           "The initial value of the bound multipliers `zL`, `zU` (Ipopt's `bound_mult_init_val`; for MadNLP, which " *
-          "has no such option up to 0.11, set after its initialisation). When to change: `1e-4` from a " *
+          "has this option since 0.12, set after its initialisation with 0.11). When to change: `1e-4` from a " *
           "start near a solution (warm starts, homotopy stages): with the quality function the default can throw " *
           "the iterate back to `g ≈ 1`; `1e-4` converged from every B5(a) `p = 6` mix where the default did not."),
     _spec(:madnlp_options, nothing, (nothing, "a NamedTuple or a Dict"), "NLP solver",
-          "Further options passed to MadNLP 0.11 as they are (with `solver = :madnlp` only, else an error), e.g. " *
+          "Further options passed to MadNLP as they are (with `solver = :madnlp` only, else an error), e.g. " *
           "`madnlp_options = (; bound_push = 1e-3)`. A key that quOC sets is an error naming the quOC option to use " *
           "instead; the reserved keys are `solver_reserved_options(:madnlp)`. MadNLP ignores an unknown " *
           "key silently at `print_level = 0`, so quOC checks each key against the options of MadNLP (its own, those of the " *

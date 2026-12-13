@@ -10,8 +10,8 @@ Pkg.add(url = "https://github.com/control-toolbox/quOC.jl")
 
 `using quOC` is then enough to write a problem and to solve it: the names of OptimalControlModels.jl are exported again, and the solvers MadNLP and Ipopt are installed with the package.
 
-!!! warning "MadNLP 0.11"
-    quOC.jl requires MadNLP 0.11.0 exactly. It cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
+!!! warning "MadNLP 0.11 or 0.12"
+    quOC.jl requires MadNLP 0.11.0 or 0.12.0. It cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
 
 ## With a GPU
 
