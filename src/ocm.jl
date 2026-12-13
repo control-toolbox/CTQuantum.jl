@@ -15,7 +15,7 @@ The quantum model `qu` of OptimalControlModels (a `quModel`) on a uniform grid o
 - A `:point` constraint is imposed at the nearest instant of the grid, with a warning when its own is not on it.
 - Times are counted from the initial time `t0`. With a free final time, the component `i` of `v`, the horizon
   is 1 and the coefficients are multiplied by `v[i] - t0`, which does not change the drift terms; `v` keeps its
-  meaning, with `v[i] ≥ t0` added to its bounds. `time_grid` gives the instants in the time of the model.
+  meaning, with `v[i] ≥ t0` added to its bounds. `shooting_grid` gives the instants in the time of the model.
 
 A model outside the scope of quOC is refused by an `ArgumentError` that lists the reasons. `warn = false` silences the
 warnings, not the errors.
@@ -76,12 +76,12 @@ function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true)
 end
 
 """
-    time_grid(qu, v, N) -> Vector{Float64}
+    shooting_grid(qu, v, N) -> Vector{Float64}
 
 The `N + 1` instants of the uniform grid, in the time of the model `qu`, for the value `v` (a vector) of its
 variable. A final time that is not after the initial time is refused.
 """
-function time_grid(qu::OCMQuantum.quModel, v::AbstractVector, N::Integer)
+function shooting_grid(qu::OCMQuantum.quModel, v::AbstractVector, N::Integer)
     length(v) == OCM.variable_dimension(qu) ||
         throw(DimensionMismatch("v has length $(length(v)), expected $(OCM.variable_dimension(qu))"))
     t0, tf = Float64(OCM.initial_time(qu, v)), Float64(OCM.final_time(qu, v))

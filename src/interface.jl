@@ -16,7 +16,7 @@ function _problem_options(qu::quModel, prob::quProblem, options)
     if OCM.has_free_final_time(qu)
         v0 = get(kw, :v0, nothing)
         if v0 !== nothing
-            time_grid(qu, v0, 1)                     # its length, and a final time after the initial one
+            shooting_grid(qu, v0, 1)                     # its length, and a final time after the initial one
         elseif _reference_point(prob.vlo, prob.vup)[OCM.final_time_index(qu)] <= OCM.initial_time(qu)
             throw(ArgumentError("the final time is free, without a bound from which to choose a start: give bounds for it in " *
                                 "the model, or the start `v0` of the variable"))
@@ -38,7 +38,7 @@ _model_options(qu, ro::ResolvedOptions) =
     _maximised(qu) && ro.g_target !== nothing ? _merge_options(ro, (; g_target = -ro.g_target)) : ro
 
 function _model_result(qu::quModel, r::SolveResult)
-    # not `time_grid`, which refuses a final time that is not after t0: a solve that fails can end there
+    # not `shooting_grid`, which refuses a final time that is not after t0: a solve that fails can end there
     N, t0, tf = size(r.u, 2), Float64(OCM.initial_time(qu, r.v)), Float64(OCM.final_time(qu, r.v))
     t = isfinite(tf) ? collect(range(t0, tf; length = N + 1)) : fill(NaN, N + 1)
     r = _with(r; t, constraints = labelled_constraints(qu, r.c, r.d, r.h, r.u, r.v),
@@ -119,7 +119,7 @@ function _propagation(qu::quModel, u, v, trajectory)
         throw(DimensionMismatch("u must be a matrix with $m row(s), one per control, and one column per interval"))
     N = size(U, 2)
     w = v isa Real ? [Float64(v)] : collect(Float64, v)
-    t = time_grid(qu, w, N)
+    t = shooting_grid(qu, w, N)
     p = convert_problem(qu; N, warn = false)
     points = [PointCondition(j * p.tf / N, (v, Q) -> [0.0], [0.0], [0.0]) for j in 1:(trajectory ? N - 1 : 0)]
     prob = quProblem(p.model; p.N, p.tf, g = (v, Q) -> 0.0, points, p.vlo, p.vup, p.columns, check = false)

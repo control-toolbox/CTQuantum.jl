@@ -5,7 +5,7 @@ module OCMTests
 
 using Test
 import ForwardDiff
-using quOC: quOC, convert_problem, time_grid, gradient_check, analyze_layers, propagate_exact
+using quOC: quOC, convert_problem, shooting_grid, gradient_check, analyze_layers, propagate_exact
 include("ocm_benchmarks.jl")
 
 near(a, b) = isapprox(a, b; atol = 1e-12, rtol = 1e-12)
@@ -306,9 +306,9 @@ end
     @test p.tf == 1 && p.vlo == [2] && p.vup == [13] && p.points[1].tau == 1
     @test [t.drift for t in p.model.terms] == [true, false, false, false, false]
     @test p.model.coef([1.0, 2, 3, 4], [6.0]) == 5 * [1, 1, 2, 3, 4]
-    @test time_grid(qu, [6.0], 5) == 1:6 && time_grid(in_time(3.0), Float64[], 4) == 1:0.5:3
-    @test_throws "not after the initial time" time_grid(qu, [1.0], 5)
-    @test_throws DimensionMismatch time_grid(qu, Float64[], 5)
+    @test shooting_grid(qu, [6.0], 5) == 1:6 && shooting_grid(in_time(3.0), Float64[], 4) == 1:0.5:3
+    @test_throws "not after the initial time" shooting_grid(qu, [1.0], 5)
+    @test_throws DimensionMismatch shooting_grid(qu, Float64[], 5)
 
     # with a target: without it, the last digits can take more than max_iter iterations, depending on the rounding. From
     # seed 1 every solver ends at a local minimum near 1.05e-4 (MadNLP with both barriers, Ipopt); seed 2 reaches 4e-12
@@ -327,7 +327,7 @@ end
     r = quOC.solve_problem(p; u0 = start.u, v0 = [8.5])
     @test r.options.barrier === :monotone && (r.options.mu_init == 1e-6 || r.options.substeps > 1)
     @test r.converged || r.status in (:infeasible_problem_detected, :max_iter)   # a second solve can end at max_iter, lower
-    ts = time_grid(qu, r.v, n)
+    ts = shooting_grid(qu, r.v, n)
     @test ts[1] == SWITCH && ts[end] ≈ r.v[1] && r.g ≈ r.v[1]
     @test r.v[1] < 8.49                                      # it was 8.5
     q = integrate(qu, ts, r.u, r.v[1])
