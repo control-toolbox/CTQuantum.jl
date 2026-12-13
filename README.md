@@ -36,7 +36,7 @@ quOC.jl needs Julia 1.10 or later and is not registered yet. From a clone of thi
 julia --project -e 'using Pkg; Pkg.instantiate()'
 ```
 
-quOC.jl requires MadNLP 0.11.0 exactly, so it cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
+quOC.jl requires MadNLP 0.11.0 or 0.12.0, so it cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
 
 ## Example
 
