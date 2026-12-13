@@ -1,0 +1,57 @@
+name: GPU
+
+# The tests of test/gpu on the self-hosted runner kkt of the organisation (4 x H200,
+# driver for CUDA 13.0). The label kkt selects it among the other runners labelled cuda.
+#
+# - Correctness only: kkt is a shared machine, so its timings are not measured here.
+# - Triggers: pushes and pull requests to main, and manual dispatch. Pull requests run
+#   only from branches of this repository, never from forks, since the job runs code on
+#   a machine shared with other users.
+# - One GPU per job, the one with the least memory in use. The runner takes one job at
+#   a time; a newer run of the same ref cancels the older one.
+# - LD_LIBRARY_PATH is cleared: on kkt it points at another Julia and at the system
+#   CUDA, and CUDA.jl must use the runtime pinned by test/gpu/LocalPreferences.toml.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gpu:
+    name: GPU (kkt), Julia ${{ matrix.version }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, cuda, kkt]
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # the minor version of the pinned test/gpu/Manifest.toml
+        version: ['1.13']
+    env:
+      LD_LIBRARY_PATH: ''
+      JULIA_PKG_PRECOMPILE_AUTO: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+      - name: Select the least loaded GPU
+        run: |
+          nvidia-smi --query-gpu=index,name,memory.used,utilization.gpu --format=csv
+          gpu=$(nvidia-smi --query-gpu=index,memory.used --format=csv,noheader,nounits | sort -t, -k2 -n | head -1 | cut -d, -f1 | tr -d ' ')
+          echo "CUDA_VISIBLE_DEVICES=$gpu" >> "$GITHUB_ENV"
+          echo "Selected GPU $gpu"
+      - name: Instantiate test/gpu
+        run: julia --startup-file=no --project=test/gpu -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
+      - name: Run the gpu group
+        run: julia --startup-file=no --color=yes --project=test/gpu test/gpu/runtests_gpu.jl
