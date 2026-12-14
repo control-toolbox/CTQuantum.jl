@@ -34,7 +34,7 @@ cost(x) = abs(x) < 1e-2 ? @sprintf("%.1e", x) : @sprintf("%.5g", x)
 function with_problem(name, page)
     text = read(joinpath(@__DIR__, "problems", "$name.md"), String)
     image = "```@raw html\n<img class=\"oc-illustration\" src=\"./$name-problem.svg\" alt=\"Illustration of the problem: $(title(name))\" />\n```"
-    k = findfirst("```julia", page)
+    k = findfirst(r"^`{3,}julia"m, page)
     k === nothing && error("no code in the page $name")
     return page[1:prevind(page, first(k))] * "## The problem\n\n$image\n\n$text\n## The program\n\n" * page[first(k):end]
 end
