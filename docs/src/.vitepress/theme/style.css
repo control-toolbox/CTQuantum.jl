@@ -397,10 +397,9 @@ mjx-container svg path {
 .oc-card-thumb {
   position: relative;
   aspect-ratio: 16 / 10;
-  background: #ffffff; /* the figures are drawn on white */
+  background: #0b1130; /* the illustrations have their own dark background, in both themes */
   border-bottom: 1px solid var(--vp-c-divider);
 }
-.dark .oc-card-thumb { filter: invert(0.894) hue-rotate(180deg); } /* as the figures of the pages */
 .oc-card-thumb img {
   position: absolute; /* the box keeps its ratio, whatever the figure's */
   inset: 0;
@@ -409,6 +408,7 @@ mjx-container svg path {
   object-fit: contain;
   margin: 0;
 }
+.vp-doc img.oc-illustration { display: block; width: 100%; max-width: 640px; margin: 1rem auto 1.5rem; border-radius: 12px; }
 .oc-card-body { padding: 12px 16px 16px; }
 .oc-card-title { font-weight: 600; line-height: 1.4; }
 .vp-doc .oc-card-story,

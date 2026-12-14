@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The example gallery as cards, in reading order: a thumbnail of the solution, the title,
-// the story, what the example introduces, and its facts. Data in examples.ts. A thumbnail
-// is saved by its example page at build time; when it is missing (a page built in draft
-// mode), the card shows no image.
+// The example gallery as cards, in reading order: an illustration of the problem, the title,
+// the story, what the example introduces, and its facts. Data in examples.ts. The
+// illustrations are drawn by docs/illustrations.jl at build time; when one is missing, the
+// card shows no image.
 import { reactive } from 'vue'
 import { withBase } from 'vitepress'
 import { examples } from './examples'
@@ -21,7 +21,7 @@ const missing = reactive<Record<string, boolean>>({})
       <div v-if="!missing[ex.id]" class="oc-card-thumb">
         <img
           :src="withBase(`/gallery/${ex.id}.svg`)"
-          :alt="`The solution of ${ex.title}`"
+          :alt="`Illustration of the problem: ${ex.title}`"
           loading="lazy"
           @error="missing[ex.id] = true"
         />
