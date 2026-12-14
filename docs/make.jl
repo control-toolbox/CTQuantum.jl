@@ -8,6 +8,9 @@
 using Documenter, DocumenterVitepress, Literate, TOML, Printf
 using quOC, Plots
 
+include("illustrations.jl")
+using .Illustrations
+
 const SRC = joinpath(@__DIR__, "src")
 const RESULTS = joinpath(@__DIR__, "results")
 const REPO = "github.com/control-toolbox/quOC.jl"
@@ -25,6 +28,16 @@ figures(name) = isempty(devices(name)) ? Pair{String,String}[] :
     [f => (k == 1 ? "$name.svg" : "$name-$k.svg") for k in 1:9 for f in ("$name-$(last(devices(name)))-$k.svg",) if isfile(joinpath(RESULTS, f))]
 # a small cost as a power of ten, a time or an energy with its digits
 cost(x) = abs(x) < 1e-2 ? @sprintf("%.1e", x) : @sprintf("%.5g", x)
+
+# The statement of the problem, before the first block of code: the illustration (illustrations.jl), then the text of
+# docs/problems/NAME.md. The image is in raw HTML, with a real `alt`, so that the dark theme does not invert it.
+function with_problem(name, page)
+    text = read(joinpath(@__DIR__, "problems", "$name.md"), String)
+    image = "```@raw html\n<img class=\"oc-illustration\" src=\"./$name-problem.svg\" alt=\"Illustration of the problem: $(title(name))\" />\n```"
+    k = findfirst(r"^`{3,}julia"m, page)
+    k === nothing && error("no code in the page $name")
+    return page[1:prevind(page, first(k))] * "## The problem\n\n$image\n\n$text\n## The program\n\n" * page[first(k):end]
+end
 
 # the model as Julia displays it
 function model(name)
@@ -67,10 +80,13 @@ end
 for name in GALLERY
     file = joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")
     Literate.markdown(file, joinpath(SRC, "examples"); name, execute = false, flavor = Literate.CommonMarkFlavor(), credit = false,
-                      postprocess = s -> s * model(name) * results(name) * neighbours(name))
-    for (file, svg) in figures(name), dir in (joinpath(PUBLIC, "gallery"), joinpath(SRC, "examples"))
-        cp(joinpath(RESULTS, file), joinpath(dir, svg); force = true)
+                      postprocess = s -> with_problem(name, s) * model(name) * results(name) * neighbours(name))
+    for (file, svg) in figures(name)
+        cp(joinpath(RESULTS, file), joinpath(SRC, "examples", svg); force = true)
     end
+    # on the page of the example, and on its card in the gallery
+    write(joinpath(PUBLIC, "gallery", "$name.svg"), illustration(name))
+    write(joinpath(SRC, "examples", "$name-problem.svg"), illustration(name))
 end
 
 # No deployment while the repository is private: the site is built, and the CI keeps it as an artifact of the run
