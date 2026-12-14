@@ -11,7 +11,7 @@ The state is a vector ``\psi(t) \in \mathbf{C}^{64}`` of norm 1, which starts fr
 \begin{aligned}
 \min_{u}\quad & \langle \psi(t_f), H_c\, \psi(t_f)\rangle \\
 \text{subject to}\quad & \dot\psi(t) = -i\,H(u(t))\,\psi(t), \quad t \in [0, t_f], \qquad \psi(0) = |010101\rangle, \\
-& u_{2a-1}(t)^2 + u_{2a}(t)^2 \le 1, \quad a = 1, \dots, p, \quad t \in [0, t_f].
+& u_{2a-1}^2(t) + u_{2a}^2(t) \le 1, \quad a = 1, \dots, p, \quad t \in [0, t_f].
 \end{aligned}
 ```
 

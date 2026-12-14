@@ -11,7 +11,7 @@ The state is a vector ``\psi(t) \in \mathbf{C}^8`` of norm 1. It starts from ``|
 \min_{u,\,t_f}\quad & t_f \\
 \text{subject to}\quad & \dot\psi(t) = -i\,H(u(t))\,\psi(t), \quad t \in [0, t_f], \qquad \psi(0) = |100\rangle, \\
 & 1 - \bigl|\langle 001 | \psi(t_f)\rangle\bigr|^2 \le 10^{-3}, \\
-& u_{2a-1}(t)^2 + u_{2a}(t)^2 \le 1, \quad a = 1, 2, 3, \quad t \in [0, t_f], \\
+& u_{2a-1}^2(t) + u_{2a}^2(t) \le 1, \quad a = 1, 2, 3, \quad t \in [0, t_f], \\
 & 1 \le t_f \le 20.
 \end{aligned}
 ```

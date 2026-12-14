@@ -12,7 +12,7 @@ The state is the propagator ``q(t)``, a unitary matrix of size ``4 \times 4``. T
 \begin{aligned}
 \min_{u}\quad & 1 - \frac{1}{16}\,\bigl|\mathrm{tr}\bigl(\mathrm{CNOT}^\dagger\, q(t_f)\bigr)\bigr|^2 \\
 \text{subject to}\quad & \dot q(t) = -i\,H(u(t))\,q(t), \quad t \in [0, t_f], \qquad q(0) = I, \\
-& u_1(t)^2 + u_2(t)^2 \le 1, \quad t \in [0, t_f].
+& u_1^2(t) + u_2^2(t) \le 1, \quad t \in [0, t_f].
 \end{aligned}
 ```
 
