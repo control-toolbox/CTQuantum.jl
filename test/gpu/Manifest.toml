@@ -123,6 +123,38 @@ registries = "General"
 uuid = "fa961155-64e5-5f13-b03f-caf6b980ea82"
 version = "0.5.0"
 
+[[deps.CTBase]]
+deps = ["ADTypes", "DocStringExtensions"]
+git-tree-sha1 = "8fa44bb5399fce78ad4d4351f91643e54bb49e7e"
+registries = "General"
+uuid = "54762871-cc72-4466-b8e8-f6c8b58076cd"
+version = "0.30.20"
+
+    [deps.CTBase.extensions]
+    CTBaseAqua = ["Aqua", "Test"]
+    CTBaseDifferentiationInterface = ["DifferentiationInterface"]
+    CTBaseForwardDiff = ["ForwardDiff"]
+    CTBaseMakie = ["Makie"]
+    CTBaseMooncake = ["Mooncake"]
+    CTBasePlots = ["Plots"]
+    CoveragePostprocessing = ["Coverage"]
+    DocumenterProgress = ["Documenter"]
+    DocumenterReference = ["Documenter", "Markdown", "MarkdownAST"]
+    TestRunner = ["Test"]
+
+    [deps.CTBase.weakdeps]
+    Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+    Coverage = "a2441757-f6aa-5fb2-8edb-039e3f45d037"
+    DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
+    Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+    ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+    Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
+    Markdown = "d6f4376e-aef5-505a-96c1-9c027394607a"
+    MarkdownAST = "d0879d2d-cac2-40c8-9cee-1863dc0c7391"
+    Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+    Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
+    Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
 [[deps.CUDA]]
 deps = ["CUDACore", "CUDATools", "Preferences", "Reexport", "cuBLAS", "cuFFT", "cuRAND", "cuSOLVER", "cuSPARSE"]
 git-tree-sha1 = "7c9bdc26acb52bb37177cec72fd207e12cfa9608"
@@ -999,11 +1031,11 @@ uuid = "efe28fd5-8261-553b-a9e1-b2916fc3738e"
 version = "0.5.6+0"
 
 [[deps.OptimalControlModels]]
-deps = ["Compat", "DocStringExtensions", "LinearAlgebra", "Logging", "OrderedCollections", "PrecompileTools", "Unicode"]
-git-tree-sha1 = "845f311e7ab08b558dfe0a90dc9045520dba0a71"
+deps = ["CTBase", "Compat", "DocStringExtensions", "LinearAlgebra", "Logging", "OrderedCollections", "PrecompileTools", "Unicode"]
+git-tree-sha1 = "64004dab74efe59e2d357cb133bd3f171d36693d"
 registries = "General"
 uuid = "52a8b12f-c57c-45e4-b824-48f740bed6d1"
-version = "0.2.0"
+version = "0.3.0"
 
 [[deps.OrderedCollections]]
 git-tree-sha1 = "b079a6affebde167dad8ffe0d670b53917fbcb68"
