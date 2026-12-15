@@ -33,7 +33,7 @@ jobs:
           version: '1.13'
       # the depot (packages, artifacts, compiled caches) from the last run: Pkg.instantiate still resolves and installs what
       # changed, and Julia recompiles any stale cache
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
         with:
           cache-name: documentation
       - name: Install dependencies
