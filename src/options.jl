@@ -22,7 +22,7 @@ const MADNLP_SET_BY_QUOC = Dict{Symbol,String}(
     :nlp_scaling => "nothing: lbfgs_init_value = :auto assumes MadNLP's objective scaling",
     :nlp_scaling_max_gradient => "nothing: lbfgs_init_value = :auto assumes MadNLP's objective scaling",
     :barrier_tol_factor => "nothing: the barrier updates of quOC assume MadNLP's barrier_tol_factor = 10",
-    :print_level => "print_level", :intermediate_callback => "callback (and stall_window)",
+    :print_level => "print_level", :intermediate_callback => "callback (and stall_window, lbfgs_reset)",
     :bound_mult_init_val => "bound_mult_init",
     # an option of MadNLP 0.12: a set of options (the refinement, the scaling, ...) that the check of the keys does not see
     :preset => "nothing: quOC keeps MadNLP's default preset; pass the options of the preset one by one")
@@ -54,7 +54,8 @@ const OPTION_SPECS = [
           "When to change: Ipopt as a second opinion where MadNLP stalls (both are run in robustness studies); " *
           "with quOC's default settings neither is uniformly better (same order of iterations and time per " *
           "iteration); MadNLP converges on the B4 gates where Ipopt stalls (`p = 3` to 5), and on the B5(a) chains " *
-          "Ipopt was 1.4 to 15 times faster, with MUMPS in MadNLP (not measured again with `LDLSolver`). `barrier`, `linear_solver`, `lbfgs_init_value` and `stall_window` are MadNLP only."),
+          "Ipopt was 1.4 to 15 times faster, with MUMPS in MadNLP (not measured again with `LDLSolver`). `barrier`, " *
+          "`linear_solver`, `lbfgs_init_value`, `lbfgs_reset` and `stall_window` are MadNLP only."),
     _spec(:substeps, :auto, (:auto, "an integer ≥ 1"), "discretisation",
           "The substeps `s` per interval. `:auto`: solve with `s = 1`, verify, and while `Δ > refine_tol` and fewer " *
           "than `max_doublings` doublings, double `s` and solve again warm-started. " *
@@ -165,6 +166,19 @@ const OPTION_SPECS = [
           "MadNLP 0.11.0 and 0.12.0 and throws on another MadNLP version. When to change: `1` gives MadNLP's own " *
           "first matrix, which stalls on the reproducer of that issue. Ignored with Ipopt. Resolved: the value passed " *
           "(`nothing` with Ipopt)."),
+    _spec(:lbfgs_reset, :auto, (:auto, :none), "NLP solver",
+          "`:auto`: when MadNLP's limited-memory matrix has lost its memory (two updates skipped in a row, for want of " *
+          "curvature) and has stayed so for 10 iterations in a row, its diagonal is set to the identity of the scaled " *
+          "problem, as at the start; MadNLP keeps the last diagonal, and if every later update is skipped the solve goes " *
+          "on with that fixed, often tiny, step until `max_iter` (madsuite-org/MadNLP.jl#751). A shorter spell ends with " *
+          "the next accepted update, and is left alone. Measured: a one-qubit gate with bounded controls, two " *
+          "variables and equality and nonlinear constraints converges for 14 of 14 numbers of steps from 6 to 40 " *
+          "(10 of 14 with `:none`, which stops at `max_iter` for 20 to 26 steps); the constrained examples of OptimalControlModels and the benchmark cases B4 (3 to 6 " *
+          "sites) and B5(a) (4 to 6 sites) on CPU give the same result and iterations as `:none`, in the same time; " *
+          "B4 (8 sites, gate) on GPU converges in 372 iterations (377 with `:none`). Mirrors MadNLP 0.11.0 and 0.12.0 " *
+          "and throws on another version. When to change: `:none` gives MadNLP's own behaviour. Ignored with Ipopt. " *
+          "Resolved: `nothing` with Ipopt; the number of resets (a diagonal different from 1 set, and kept by the next " *
+          "iteration) is in `lbfgs_resets` of the history of the result."),
     _spec(:barrier, :auto, (:auto, :quality_function, :monotone, :loqo), "NLP solver",
           "MadNLP's barrier update: `:monotone` (MadNLP's default), the adaptive quality function, `:loqo`. `:auto` " *
           "takes `:monotone` for a minimum time (a free final time) or a constraint at the final time, and for a gate " *
@@ -453,6 +467,7 @@ Base.@kwdef struct SolveOptions
     lbfgs_history::Int = 100
     lbfgs_init::Symbol = :scalar2
     lbfgs_init_value::Any = :auto
+    lbfgs_reset::Symbol = :auto
     barrier::Symbol = :auto
     linear_solver::Symbol = :auto
     mu_init::Float64 = 0.1
@@ -546,6 +561,7 @@ function solve_options(; kwargs...)
         throw(ArgumentError("lbfgs_init must be :scalar1, :scalar2, :scalar3 or :scalar4 (CONSTANT is not offered: it throws in MadNLP 0.11.0, madsuite-org/MadNLP.jl#740, fixed in 0.12.0 but not measured)"))
     (o.lbfgs_init_value === :auto || (o.lbfgs_init_value isa Real && isfinite(o.lbfgs_init_value) && o.lbfgs_init_value > 0)) ||
         throw(ArgumentError("lbfgs_init_value must be :auto or a positive number, got $(o.lbfgs_init_value)"))
+    o.lbfgs_reset in (:auto, :none) || throw(ArgumentError("lbfgs_reset must be :auto or :none, got :$(o.lbfgs_reset)"))
     o.linear_solver in (:auto, :ldl, :mumps) ||
         throw(ArgumentError("linear_solver must be :auto, :ldl or :mumps, got :$(o.linear_solver)"))
     o.barrier in (:auto, :monotone, :quality_function, :loqo) ||

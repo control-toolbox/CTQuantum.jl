@@ -28,9 +28,9 @@ import quOC.Benchmarks as B
     @info "T12: B5(a) p = 5, N = 1000, 25 iterations, lbfgs_init_value = :auto" r.g r.iterations
     @test r.g < 1e-2
     # sentinel: MadNLP's own first matrix (init_value = 1) still stalls with MadNLP's own barrier (monotone;
-    # the quality function, the default, leaves this stall: 0.016); when this fails, MadNLP
-    # has fixed madsuite-org/MadNLP.jl#751 and the default :auto can be revisited
-    r1 = solve_problem(prob; kw..., lbfgs_init_value = 1.0, barrier = :monotone)
+    # the quality function, the default, leaves this stall: 0.016) and its own reset of the memory (lbfgs_reset =
+    # :none); when this fails, MadNLP has fixed madsuite-org/MadNLP.jl#751 and the default :auto can be revisited
+    r1 = solve_problem(prob; kw..., lbfgs_init_value = 1.0, barrier = :monotone, lbfgs_reset = :none)
     @info "T12: the same with init_value = 1 (MadNLP's own B0)" r1.g
     @test r1.g > 0.9
 

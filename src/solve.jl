@@ -160,13 +160,54 @@ end
 (u::_UserCallback)(alg_mod, iter_count, obj_value, inf_pr, inf_du, mu, d_norm, regularization_size, alpha_du, alpha_pr,
                    ls_trials) = !_user_stop!(u, alg_mod == 0, iter_count, obj_value, inf_pr, inf_du, mu)
 
-# MadNLP's intermediate callback: the stall stop (stall_window) and the user callback (with the target),
-# either may be nothing
-struct _MadNLPCallback{S,U} <: MadNLP.AbstractUserCallback
+# lbfgs_reset = :auto: the diagonal of MadNLP's compact L-BFGS set to 1 (B0 = I on its scaled problem, as
+# lbfgs_init_value = :auto at the start) once the memory has been empty at LBFGS_RESET_AFTER regular iterations in a
+# row. MadNLP (0.11.0 and 0.12.0)
+# skips a pair with sᵀy < √ε ‖s‖ ‖y‖, and after two skips `_reset!` empties the memory but keeps the diagonal
+# `kkt.hess` at its last σ; if every later pair is skipped (constraints keep sᵀy < 0), the solve is a steepest descent
+# with a fixed small step until max_iter (madsuite-org/MadNLP.jl#751). The intermediate callback runs at the
+# convergence test of an iteration, before the update of the matrix and the factorisation: an empty memory there
+# (k ≥ 2: an update was tried) means that the last update was skipped. A skipped update leaves `kkt.hess` as it is,
+# and it is the diagonal of the KKT matrix (SparseKKTSystem: a view of its values), so the reset is factorised at
+# this iteration; an accepted update overwrites it with its own σ, and the reset had no effect. Regular iterations only
+# (the restoration phase has its own problem). The diagonal is set only if it differs from 1 (once set, it stays at 1
+# while the updates are skipped). `resets` counts the resets that were factorised: those followed by a skipped update,
+# seen at the next iteration (`lbfgs_resets` in the history of the result).
+# the empty memory must last this many regular iterations in a row before the reset: a short spell ends with the next
+# accepted update, and a reset then would only move the path (measured: see the text of the option)
+const LBFGS_RESET_AFTER = Ref(10)
+mutable struct _LBFGSReset
+    after::Int          # LBFGS_RESET_AFTER at the start of the solve
+    empty::Int          # regular iterations in a row with an empty memory
+    pending::Bool       # the diagonal was set at the last regular iteration
+    resets::Int         # the iterations factorised with the diagonal set (an accepted update overwrites it)
+end
+_LBFGSReset() = (_check_madnlp_internals("lbfgs_reset = :auto", "Use lbfgs_reset = :none");
+                 _LBFGSReset(LBFGS_RESET_AFTER[], 0, false, 0))
+function _lbfgs_reset!(r::_LBFGSReset, solver, mode)
+    mode isa MadNLP.UserCallbackRegular && MadNLP.get_cnt(solver).k >= 2 || return nothing
+    kkt = MadNLP.get_kkt(solver)
+    qn = kkt.quasi_newton
+    qn isa MadNLP.CompactLBFGS || return nothing
+    empty = qn.current_mem == 0
+    r.pending && empty && (r.resets += 1)       # the update after the last reset was skipped: it was factorised
+    r.empty = empty ? r.empty + 1 : 0
+    h = kkt.hess
+    o = one(eltype(h))
+    r.pending = r.empty >= r.after && any(!=(o), h)  # a diagonal already at 1 is left as it is, and not counted
+    r.pending && fill!(h, o)
+    return nothing
+end
+
+# MadNLP's intermediate callback: the stall stop (stall_window), the user callback (with the target) and the reset of
+# the L-BFGS diagonal (lbfgs_reset); each may be nothing
+struct _MadNLPCallback{S,U,R} <: MadNLP.AbstractUserCallback
     stall::S
     user::U
+    reset::R
 end
 function (cb::_MadNLPCallback)(solver, mode::MadNLP.AbstractUserCallbackStatus)
+    cb.reset === nothing || _lbfgs_reset!(cb.reset, solver, mode)
     cb.user !== nothing &&
         _user_stop!(cb.user, mode isa MadNLP.UserCallbackRegular, MadNLP.get_cnt(solver).k,
                     MadNLP.unpack_obj(MadNLP.get_cb(solver), MadNLP.get_obj_val(solver)),
@@ -434,7 +475,9 @@ const _NO_FALLBACK = hasfield(MadNLP.MadNLPOptions, :feasibility_fallback) ? (; 
 function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = nothing)
     user = o.callback === nothing && o.g_target === nothing ? nothing : _UserCallback(o, clock.t0)
     if o.solver === :madnlp
-        cbkw = callback === nothing && user === nothing ? (;) : (; intermediate_callback = _MadNLPCallback(callback, user))
+        reset = o.lbfgs_reset === :auto ? _LBFGSReset() : nothing
+        cbkw = callback === nothing && user === nothing && reset === nothing ? (;) :
+               (; intermediate_callback = _MadNLPCallback(callback, user, reset))
         iv = _lbfgs_init_value(nlp, o, nlp.meta.x0)
         LS = _madnlp_linear_solver(nlp, _linear_solver(o))
         pt = _check_madnlp_keys(_passthrough(o.madnlp_options, :madnlp_options, MADNLP_SET_BY_QUOC), LS)
@@ -458,7 +501,8 @@ function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = 
         user !== nothing && user.reached[] && (status = :target)                # g_target
         return (status = status, raw = st.status, x = copy(st.solution), y = copy(st.multipliers),
                 zL = copy(st.multipliers_L), zU = copy(st.multipliers_U), iter = st.iter,
-                dual = Float64(st.dual_feas), primal = Float64(st.primal_feas), f = Float64(st.objective), init_value = iv)
+                dual = Float64(st.dual_feas), primal = Float64(st.primal_feas), f = Float64(st.objective), init_value = iv,
+                resets = reset === nothing ? nothing : reset.resets)
     end
     kw = warm === nothing ? (;) : (; x0 = warm.x, y0 = warm.y, zL0 = warm.zL, zU0 = warm.zU)
     ckw = user === nothing ? (;) : (; callback = user)
@@ -606,7 +650,7 @@ _stage_model(prob, o::SolveOptions, U, v, s, y0, knobs) =
                 v_measure = v, device = o.device, backward_kernel = o.backward_kernel, gpu_knobs = knobs)
 
 # the options of MadNLP that Ipopt ignores (stall_window is refused with Ipopt, by solve_options)
-const _MADNLP_ONLY = (:barrier, :linear_solver, :lbfgs_init_value)
+const _MADNLP_ONLY = (:barrier, :linear_solver, :lbfgs_init_value, :lbfgs_reset)
 
 # a solve that converges at the cost of its start: its start is stationary (a plateau, zero controls), the result may be
 # no minimum; the retry treats such a solve as unconverged (_solve_retry looks for this note)
@@ -687,13 +731,15 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                     it += st2.iter
                     if _keep_second(nlp, st, st2)
                         # one entry of history per solve: the first one here, the second one as the stage, below
-                        push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = NaN, retried = false))
+                        push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = NaN, retried = false,
+                                         lbfgs_resets = get(st, :resets, nothing)))
                         push!(notes, found * "; a second solve from it, warm-started, with LDLSolver, ended $(st2.status) and is returned")
                         _stopped(st2.status) && (stopped = st2.status)
                         st = st2
                         secondsolve = true
                     else
-                        push!(history, (substeps = s, status = st2.status, iterations = st2.iter, Δ = NaN, retried = true))
+                        push!(history, (substeps = s, status = st2.status, iterations = st2.iter, Δ = NaN, retried = true,
+                                         lbfgs_resets = get(st2, :resets, nothing)))
                         push!(notes, found * ", and is no minimum; a second solve from it, with LDLSolver, ended $(st2.status) " *
                                      "and is not kept; the point is returned (try it as the start u0, v0, or solver = :ipopt)")
                     end
@@ -728,7 +774,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                 push!(notes, "substeps = :auto: the refinement stage s = $s ended $(st.status); the stage " *
                              "s = $(prev.s) is returned, not refined")
             push!(history, (substeps = s, status = failed || st === nothing ? :failed : st.status, iterations = it,
-                            Δ = NaN, retried = retried))
+                            Δ = NaN, retried = retried, lbfgs_resets = st === nothing ? nothing : get(st, :resets, nothing)))
             (; nlp, st, rep, s, U, v, ranwarm) = prev
             doublings -= 1
             stagefailed = true
@@ -742,7 +788,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
         rep === nothing || (timings[:verification] += rep.time)
         nlp.tables_valid[] = false          # verification ran on the propagator of the model
         push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = rep === nothing ? NaN : rep.Δ,
-                        retried = retried))
+                        retried = retried, lbfgs_resets = get(st, :resets, nothing)))
         # no refinement after an unconverged stage: its duals are no start, and Δ of an
         # unconverged solve says little. With g_target, also while the model is at the target and the reference is not
         if o.substeps === :auto && o.verify && _solved(st.status) && doublings < o.max_doublings &&
@@ -999,6 +1045,7 @@ function _resolved_options(prob::quProblem, o::SolveOptions, nlp, explicit; s::I
     vals[:threaded] = length(P.blocks) > 1
     vals[:backward_kernel] = kern(bwd)
     vals[:lbfgs_init_value] = madnlp ? init_value : nothing
+    vals[:lbfgs_reset] = madnlp ? o.lbfgs_reset : nothing
     vals[:linear_solver] = madnlp ? _linear_solver(o) :
                            Symbol(get(ipo, :linear_solver, "mumps"))
     vals[:barrier] = madnlp ? (warm ? (o.barrier === :loqo ? :loqo : :monotone) : _barrier(prob, o)) :
@@ -1025,6 +1072,8 @@ function _resolved_options(prob::quProblem, o::SolveOptions, nlp, explicit; s::I
         lbfgs_history = _src(:lbfgs_history, explicit, "default: 100"),
         lbfgs_init = _src(:lbfgs_init, explicit, "default: :scalar2"),
         lbfgs_init_value = !madnlp ? "Ipopt: not used" : o.lbfgs_init_value === :auto ? "B0 = I on MadNLP's scaled problem at the start" : "given",
+        lbfgs_reset = !madnlp ? "Ipopt: not used" :
+                      o.lbfgs_reset === :auto ? "the diagonal set to 1 when the memory has been empty at $(LBFGS_RESET_AFTER[]) iterations in a row" : "given",
         linear_solver = !madnlp ? "Ipopt: its default unless ipopt_options sets it" :
                         o.linear_solver === :auto ? (_mumps_keys(o) ? "MUMPS: madnlp_options sets options of MUMPS" : "LDLSolver") : "given",
         barrier = !madnlp ? "Ipopt: its mu_strategy (monotone unless ipopt_options sets it)" :
