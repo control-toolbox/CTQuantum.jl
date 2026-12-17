@@ -34,6 +34,7 @@ include("options.jl")
 include("result.jl")
 include("solve.jl")
 include("record.jl")
+include("trajectory.jl")
 include("interface.jl")
 include("Benchmarks.jl")
 
