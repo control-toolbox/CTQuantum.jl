@@ -161,26 +161,38 @@ end
                    ls_trials) = !_user_stop!(u, alg_mod == 0, iter_count, obj_value, inf_pr, inf_du, mu)
 
 # lbfgs_reset = :auto: the diagonal of MadNLP's compact L-BFGS set to 1 (B0 = I on its scaled problem, as
-# lbfgs_init_value = :auto at the start) when the memory is empty after the first update. MadNLP (0.11.0 and 0.12.0)
+# lbfgs_init_value = :auto at the start) once the memory has been empty at LBFGS_RESET_AFTER regular iterations in a
+# row. MadNLP (0.11.0 and 0.12.0)
 # skips a pair with sᵀy < √ε ‖s‖ ‖y‖, and after two skips `_reset!` empties the memory but keeps the diagonal
 # `kkt.hess` at its last σ; if every later pair is skipped (constraints keep sᵀy < 0), the solve is a steepest descent
 # with a fixed small step until max_iter (madsuite-org/MadNLP.jl#751). The intermediate callback runs at the
 # convergence test of an iteration, before the update of the matrix and the factorisation: an empty memory there
 # (k ≥ 2: an update was tried) means that the last update was skipped. A skipped update leaves `kkt.hess` as it is,
 # and it is the diagonal of the KKT matrix (SparseKKTSystem: a view of its values), so the reset is factorised at
-# this iteration; an accepted update overwrites it with its own σ. Regular iterations only (the restoration phase
-# has its own problem). `resets` counts the iterations where it was set (`lbfgs_resets` in the history of the result).
-struct _LBFGSReset
-    resets::Base.RefValue{Int}
+# this iteration; an accepted update overwrites it with its own σ, and the reset had no effect. Regular iterations only
+# (the restoration phase has its own problem). `resets` counts the resets that were factorised: those followed by a
+# skipped update, seen at the next iteration (`lbfgs_resets` in the history of the result).
+# the empty memory must last this many regular iterations in a row before the reset: a short spell ends with the next
+# accepted update, and a reset then would only move the path (measured: see the text of the option)
+const LBFGS_RESET_AFTER = Ref(10)
+mutable struct _LBFGSReset
+    after::Int          # LBFGS_RESET_AFTER at the start of the solve
+    empty::Int          # regular iterations in a row with an empty memory
+    pending::Bool       # the diagonal was set at the last regular iteration
+    resets::Int         # the iterations factorised with the diagonal set (an accepted update overwrites it)
 end
-_LBFGSReset() = (_check_madnlp_internals("lbfgs_reset = :auto", "Use lbfgs_reset = :none"); _LBFGSReset(Ref(0)))
+_LBFGSReset() = (_check_madnlp_internals("lbfgs_reset = :auto", "Use lbfgs_reset = :none");
+                 _LBFGSReset(LBFGS_RESET_AFTER[], 0, false, 0))
 function _lbfgs_reset!(r::_LBFGSReset, solver, mode)
     mode isa MadNLP.UserCallbackRegular && MadNLP.get_cnt(solver).k >= 2 || return nothing
     kkt = MadNLP.get_kkt(solver)
     qn = kkt.quasi_newton
-    qn isa MadNLP.CompactLBFGS && qn.current_mem == 0 || return nothing
-    fill!(kkt.hess, one(eltype(kkt.hess)))
-    r.resets[] += 1
+    qn isa MadNLP.CompactLBFGS || return nothing
+    empty = qn.current_mem == 0
+    r.pending && empty && (r.resets += 1)       # the update after the last reset was skipped: it was factorised
+    r.empty = empty ? r.empty + 1 : 0
+    r.pending = r.empty >= r.after
+    r.pending && fill!(kkt.hess, one(eltype(kkt.hess)))
     return nothing
 end
 
@@ -487,7 +499,7 @@ function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = 
         return (status = status, raw = st.status, x = copy(st.solution), y = copy(st.multipliers),
                 zL = copy(st.multipliers_L), zU = copy(st.multipliers_U), iter = st.iter,
                 dual = Float64(st.dual_feas), primal = Float64(st.primal_feas), f = Float64(st.objective), init_value = iv,
-                resets = reset === nothing ? nothing : reset.resets[])
+                resets = reset === nothing ? nothing : reset.resets)
     end
     kw = warm === nothing ? (;) : (; x0 = warm.x, y0 = warm.y, zL0 = warm.zL, zU0 = warm.zU)
     ckw = user === nothing ? (;) : (; callback = user)
