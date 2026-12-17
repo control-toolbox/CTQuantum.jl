@@ -1,4 +1,4 @@
-# The state of a solve as a trajectory of OptimalControlModels (OCM) that is propagated when it is read. Nothing here is
+# The state and the costate of a solve as trajectories of OptimalControlModels (OCM) that are propagated when they are read. Nothing here is
 # exported.
 
 import OptimalControlModels.Trajectories as OCMTrajectories
@@ -23,7 +23,8 @@ One value is kept at most, that of the last instant of the grid reached. Increas
 time one pass at most. The value at a time does not depend on the readings before it, since a pass does the same operations
 wherever it is cut. The readings from several tasks are done one after the other.
 
-- `start`: a function without argument that gives the value at `t0`, an array that the trajectory may change;
+- `start`: a function without argument that gives the value at `t0`, an array that the trajectory may change; its method
+  of `_jumps` gives those of the trajectory, at instants of the grid. The value at such an instant is that on the right;
 - `h`: the step of the converted problem, whose horizon is 1 for a free final time (`convert_problem`), while `times` is
   `(t0, tf)` in the time of the model. The conversion between the two is in `value_at` only;
 - `domain`: `times`, or an interval inside it (`with_domain`).
@@ -103,11 +104,19 @@ function _value_on_grid!(X::PropagatedTrajectory, j::Int)
     if i < j
         # nothing is kept while the matrix changes: a pass that throws leaves no wrong value
         L.Q, L.j = nothing, 0
-        run_intervals!(Q, X.layout, X.model, view(X.u, :, i+1:j), X.v, X.h; X.nblocks)
+        for (k, J) in _jumps(X.start)
+            i < k <= j || continue
+            run_intervals!(Q, X.layout, X.model, view(X.u, :, i+1:k), X.v, X.h; X.nblocks)
+            Q .+= J
+            i = k
+        end
+        i < j && run_intervals!(Q, X.layout, X.model, view(X.u, :, i+1:j), X.v, X.h; X.nblocks)
         L.Q, L.j = Q, j
     end
     return copy(Q)
 end
+# the jumps, (instant, jump), in increasing order of the instants; known once `start` has been called
+_jumps(start) = Pair{Int,Matrix{ComplexF64}}[]
 _start_matrix(X::PropagatedTrajectory) = (x = X.start(); convert(Matrix{ComplexF64}, reshape(x, size(x, 1), :)))
 
 """
@@ -130,7 +139,114 @@ of the solve, that of the split propagation. It holds no state until it is read.
 function state_trajectory(qu::OCMQuantum.quModel, prob::quProblem, r)
     t = shooting_grid(qu, r.v, prob.N)
     E() = OCMQuantum.initial_state(qu)                   # made by the model at each call
-    k = size(reshape(E(), dimension(prob.model), :), 2)
-    nblocks = r.options.threaded === true ? pass_blocks(:auto, dimension(prob.model), k) : 1
-    return PropagatedTrajectory{size(E())}(solve_layout(prob, r), prob.model, r.u, r.v, timestep(prob), (t[1], t[end]), E; nblocks)
+    return PropagatedTrajectory{size(E())}(solve_layout(prob, r), prob.model, r.u, r.v, timestep(prob), (t[1], t[end]), E;
+                                           nblocks = _solve_blocks(prob, r, E()))
+end
+_solve_blocks(prob, r, E) =
+    r.options.threaded === true ? pass_blocks(:auto, dimension(prob.model), length(E) ÷ dimension(prob.model)) : 1
+
+"""
+    CostateStart
+
+The value of the costate at `t0`, and its jumps, computed at the first call after `built` is set, and kept; the problem is
+then released. Before, the call gives the initial state: the constructor `Solution` evaluates every trajectory at `t0`, to
+check the shape of its value, and the costate costs two passes.
+
+With `Λ_ℓ = ∂J_ℓ/∂conj(Q)` the seeds of the outputs of the problem (the cost `f` to minimise, `ℓ = 0`, and the constraints
+on the state) and `y` the multipliers of the solver, the costate is
+
+    p(tf) = -2 (Λ_0 + Σ_ℓ y_ℓ Λ_ℓ),    p' = -i H p,    p(τ⁺) - p(τ⁻) = 2 Σ_ℓ y_ℓ Λ_ℓ(τ),
+
+with the sums over the constraints at `tf` and at the interior instant `τ`. The forward pass gives the states where the seeds
+are evaluated; none of them is kept.
+"""
+mutable struct CostateStart{E}
+    prob::Union{Nothing,quProblem}
+    layout::GateLayout
+    u::Matrix{Float64}
+    v::Vector{Float64}
+    y::Vector{Float64}                          # of the constraints on the state, in the order of prob.points
+    functional_backend::Any
+    nblocks::Int
+    initial::E                                  # the initial state, a function without argument
+    built::Bool
+    p0::Union{Nothing,Matrix{ComplexF64}}
+    jumps::Vector{Pair{Int,Matrix{ComplexF64}}}
+end
+
+_jumps(S::CostateStart) = S.jumps
+function (S::CostateStart)()
+    S.built || return S.initial()
+    S.p0 === nothing && _compute!(S)
+    return copy(S.p0)
+end
+
+# the combined seed at the instant j of the grid, from the state Q there
+function _combined_seed(S::CostateStart, j::Int, Q)
+    prob = S.prob
+    n, k = size(Q)
+    q = length(S.v)
+    Λ = zeros(ComplexF64, n, k)
+    function add(f, y)
+        seeds = [similar(Λ) for _ in y]
+        D = FunctionalDiff(f, length(y), q, n, k; backend = S.functional_backend)
+        functional_seeds!(seeds, zeros(length(y), q), D, S.v, Q)
+        foreach((y, s) -> Λ .+= y .* s, y, seeds)
+    end
+    j == prob.N && add(prob.g, [1.0])
+    i = 0
+    for (pt, jp) in zip(prob.points, point_indices(prob))
+        y = view(S.y, i+1:i+length(pt.lo))
+        i += length(pt.lo)
+        jp == j && add(pt.d, y)
+    end
+    return Λ
+end
+
+function _compute!(S::CostateStart)
+    prob = S.prob
+    N, h, model = prob.N, timestep(prob), prob.model
+    x = S.initial()
+    Q = convert(Matrix{ComplexF64}, reshape(x, size(x, 1), :))
+    instants = sort!(unique([point_indices(prob); N]))
+    seeds = Pair{Int,Matrix{ComplexF64}}[]
+    i = 0
+    for j in instants
+        run_intervals!(Q, S.layout, model, view(S.u, :, i+1:j), S.v, h; S.nblocks)
+        push!(seeds, j => _combined_seed(S, j, Q))
+        i = j
+    end
+    # back to t0: the compositions are symmetric, so the inverse of a pass is the pass with the step -h over the
+    # intervals in reverse order
+    Λ = copy(last(seeds).second)
+    for l in length(seeds):-1:1
+        j, i = seeds[l].first, l == 1 ? 0 : seeds[l-1].first
+        run_intervals!(Λ, S.layout, model, view(S.u, :, j:-1:i+1), S.v, -h; S.nblocks)
+        l > 1 && (Λ .+= seeds[l-1].second)
+    end
+    S.jumps = [j => 2 .* s for (j, s) in seeds if j < N]
+    S.p0 = -2 .* Λ
+    S.prob = nothing
+    return S
+end
+
+"""
+    costate_trajectory(qu, prob, r; functional_backend) -> PropagatedTrajectory
+
+The costate of the model `qu` at the result `r` of `solve_problem(prob)`, with the normalisation of OptimalControlModels, -1
+for a criterion `:min` and +1 for `:max`, and the multipliers of the solution (`solution_multipliers`). Nothing is computed before its first reading
+(`CostateStart`); `X.start.built` is to be set once the solution is built.
+"""
+function costate_trajectory(qu::OCMQuantum.quModel, prob::quProblem, r; functional_backend = DEFAULT_FUNCTIONAL_BACKEND)
+    t = shooting_grid(qu, r.v, prob.N)
+    lay = solve_layout(prob, r)
+    E() = OCMQuantum.initial_state(qu)
+    nblocks = _solve_blocks(prob, r, E())
+    nc, nd = length(prob.clo), sum(p -> length(p.lo), prob.points; init = 0)
+    # as the solution gives them: a solve that stops early can leave a multiplier of the wrong sign, read as zero
+    bounds(f) = reduce(vcat, (getfield(p, f) for p in prob.points); init = Float64[])
+    μ = _row_parts(r.multipliers.y[nc*prob.N+1:nc*prob.N+nd], bounds(:lo), bounds(:up))
+    y = μ.upper .- μ.lower .- μ.equality
+    start = CostateStart(prob, lay, copy(r.u), copy(r.v), y, functional_backend, nblocks, E, false, nothing, Pair{Int,Matrix{ComplexF64}}[])
+    return PropagatedTrajectory{size(E())}(lay, prob.model, r.u, r.v, timestep(prob), (t[1], t[end]), start; nblocks)
 end
