@@ -204,6 +204,10 @@ end
     zL = zeros(7); zL[7] = 2.0
     s = quOC._with(r; multipliers = (y = r.multipliers.y, zL, zU = zeros(7)))
     @test quOC.solution_multipliers(qu, prob, s).variable.lower == 0
+    # a final time that is not after the initial one
+    for tf in (1.0, 1 - 1e-8, NaN)
+        @test_throws ArgumentError quOC.solution_multipliers(qu, prob, quOC._with(r; v = [tf]))
+    end
 end
 
 # -∫ ∂H/∂u over each interval, without the multipliers, against the gradient of the solver weighted by the multipliers of the
