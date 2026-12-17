@@ -63,6 +63,16 @@ points() = @def begin
     0.1 ≤ expectation(ψ(1.5), [0 1; 1 0]) ≤ 0.5, second
     expectation(ψ(3), [0 0; 0 1]) → max
 end
+# two spins, whose propagation is split when the dense layout is excluded
+pair() = @def begin
+    t ∈ [0, 3], time
+    U ∈ L(C² ⊗ C²), state
+    u ∈ R³, control
+    (X, Y, Z) = spin_matrices, operators
+    U̇(t) == -im * (0.8*(X₁*X₂ + Y₁*Y₂ + Z₁*Z₂) + 0.3*Z₁ + u₁(t)*X₁ + u₂(t)*Y₁ + u₃(t)*X₂) * U(t)
+    -ones(3) ≤ u(t) ≤ ones(3)
+    gate_infidelity(U(3), [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]) → min
+end
 # no bound at all
 free() = @def begin
     t ∈ [0, 2], time
@@ -246,7 +256,7 @@ middles(sol) = (t = OCM.time_grid(sol); (t[1:end-1] .+ t[2:end]) ./ 2)
 @testset "solution and costate: $name" for (name, qu, kw) in (
         ("max, interior point", flip(), (;)), ("free final time", shortest(), (; u0 = fill(0.8, 1, 20), v0 = 3.5)),
         ("variable, static, equal bounds", gate(), (; solver = :ipopt)), ("several points", points(), (;)), ("no bounds", free(), (;)),
-        ("split", gate(), (; solver = :ipopt, dense_max = 0, substeps = 4)))
+        ("split", pair(), (; solver = :ipopt, dense_max = 0, substeps = 4)))
     N = 20
     prob, r = solved(qu; N, kw...)
     sol = quOC.build_solution(qu, prob, r)
@@ -270,6 +280,7 @@ middles(sol) = (t = OCM.time_grid(sol); (t[1:end-1] .+ t[2:end]) ./ 2)
         @test vec(P(t[j+1])) - vec(P(t[j+1] - 1e-9)) ≈ vec(J) atol = 1e-6
     end
     e = average_error(qu, prob, r, sol)
+    name == "split" && @test S.layout.L > 1
     @test e <= (name == "split" ? 1e-7 : 1e-9)
     # the maximum principle: only the stationarity, which holds on average over an interval, and the jump are reported
     issues = check_solution(sol; grid = middles(sol))
