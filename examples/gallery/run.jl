@@ -3,7 +3,7 @@
 #     julia --startup-file=no --project -t 16 examples/gallery/run.jl cpu [name ...]
 #     julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu [name ...]
 #
-# An example is evaluated up to the line `r = solve(...)`. A short solve comes first, so that the time has no compilation.
+# An example is evaluated up to the line `sol = solve(...)`. A short solve comes first, so that the time has no compilation.
 using quOC, Printf
 const DEVICE = Symbol(ARGS[1])
 DEVICE in (:cpu, :gpu) || error("the device is cpu or gpu, not $DEVICE")
@@ -19,7 +19,7 @@ function definition(name)
     Core.eval(M, :(include(f) = Base.include($M, f)))
     file = joinpath(@__DIR__, name * ".jl")
     for ex in Meta.parseall(read(file, String); filename = file).args
-        ex isa Expr && ex.head === :(=) && ex.args[1] === :r && break
+        ex isa Expr && ex.head === :(=) && ex.args[1] === :sol && break
         Core.eval(M, ex)
     end
     return M
@@ -37,20 +37,24 @@ function run(name, qu, options)
     short = (; device = DEVICE, max_iter = 3, substeps = 1, verify = false)
     solve(qu; options..., short...)
     autotune(qu; options..., device = DEVICE).retry === :multistart && solve(qu; options..., short..., stall_window = 500)
-    r = solve(qu; options..., device = DEVICE)
-    time = r.timings[:preprocessing] + r.timings[:solver]
-    v = r.verification
+    sol = solve(qu; options..., device = DEVICE)
+    d = infos(sol)
+    time = d[:timings][:preprocessing] + d[:timings][:solver]
+    v = d[:verification]
+    w = something(variable(sol), ())                  # nothing, a number or a vector
     open(joinpath(OUT, "$name-$DEVICE.toml"), "w") do io
         @printf(io, "hardware = \"%s\"\nstatus = \"%s\"\nconverged = %s\ncost = %.9e\nchecked = %.9e\niterations = %d\nsubsteps = %d\ntime = %.1f\nverification = %.1f\n",
-                hardware(), r.status, r.converged, r.g, v.g_exact, r.total_iterations, r.substeps, time, v.time)
-        println(io, "v = [", join(r.v, ", "), "]\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in r.constraints), ", "), "}")
+                hardware(), status(sol), successful(sol), objective(sol), v.g_exact, iterations(sol), d[:substeps], time, v.time)
+        println(io, "v = [", join(w, ", "), "]\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in d[:constraints]), ", "), "}")
     end
     write(joinpath(OUT, "$name-model.txt"), sprint(show, MIME("text/plain"), qu))
     print(name, " ", DEVICE, "\n", read(joinpath(OUT, "$name-$DEVICE.toml"), String), "\n")
-    r.converged || @warn "$name does not converge on $DEVICE" r.status
-    for (k, I) in enumerate(Iterators.partition(axes(r.u, 1), 4))          # at most four controls on a figure
-        series = Any[("u$i", r.t, r.u[i, :], true) for i in I]
-        name in DISKS && push!(series, ("|u|", r.t, hypot.(r.u[1, :], r.u[2, :]), true))
+    successful(sol) || @warn "$name does not converge on $DEVICE" status(sol)
+    t, u = time_grid(sol), values(control(sol))
+    u = u isa AbstractVector ? reshape(u, 1, :) : u
+    for (k, I) in enumerate(Iterators.partition(axes(u, 1), 4))          # at most four controls on a figure
+        series = Any[("u$i", t, u[i, :], true) for i in I]
+        name in DISKS && push!(series, ("|u|", t, hypot.(u[1, :], u[2, :]), true))
         svg_plot(joinpath(OUT, "$name-$DEVICE-$k.svg"), series; title = "Controls", xlabel = "t", ylabel = "u", ylims = (-1.2, 1.2))
     end
 end

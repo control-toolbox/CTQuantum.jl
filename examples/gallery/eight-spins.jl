@@ -32,4 +32,4 @@ qu = chain(V)
 # the same on these neighbouring intervals, so an oscillation of mean zero changes the gate very little, and nothing in
 # the problem removes it. The start of `seed = 4` leads to smooth controls, and to an infidelity far below the target.
 options = (; N = 200, g_target = 1e-8, seed = 4)
-r = solve(qu; options...)
+sol = solve(qu; options...)

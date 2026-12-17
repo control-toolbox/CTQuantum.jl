@@ -27,4 +27,4 @@ V = V ./ norm.(eachcol(V))'                  # the columns of a target have norm
 qu = chain(V)
 
 options = (; N = 1000, g_target = 1e-8)
-r = solve(qu; options...)
+sol = solve(qu; options...)

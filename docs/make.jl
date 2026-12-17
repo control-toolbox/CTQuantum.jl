@@ -47,6 +47,7 @@ end
 
 # the pages of the gallery: the script, then its results on each device
 duration(t) = t < 120 ? @sprintf("%.1f s", t) : t < 7200 ? @sprintf("%.0f min", t / 60) : @sprintf("%.1f h", t / 3600)
+found(v) = length(v) == 1 ? string(round(only(v); digits = 3)) : "[" * join(round.(v; digits = 3), ", ") * "]"
 function results(name)
     rows = [d => TOML.parsefile(joinpath(RESULTS, "$name-$d.toml")) for d in devices(name)]
     isempty(rows) && return "\n## Results\n\n*To come: this example has not been run yet.*\n"
@@ -55,10 +56,10 @@ function results(name)
     for (d, r) in rows
         @printf(io, "| `:%s` | %s | `:%s` | %s | %s | %d | %s |\n", d, r["hardware"], r["status"], cost(r["cost"]), cost(r["checked"]), r["iterations"], duration(r["time"]))
     end
-    println(io, "\nOn the GPU, the calls are `using CUDA`, then `solve(qu; options..., device = :gpu)`. The cost checked is `r.verification.g_exact`, ",
+    println(io, "\nOn the GPU, the calls are `using CUDA`, then `solve(qu; options..., device = :gpu)`. The cost checked is `infos(sol)[:verification].g_exact`, ",
             "computed by a more accurate propagation of the controls found. The time is that of a second call, so without the compilation, and it does not include this check. ",
             "Another machine can follow another path: rounding differs, and these problems have many solutions.")
-    isempty(last(rows)[2]["v"]) || println(io, "\nThe variable found: `r.v = [", join(round.(last(rows)[2]["v"]; digits = 3), ", "), "]`.")
+    isempty(last(rows)[2]["v"]) || println(io, "\nThe variable found: `variable(sol) = ", found(last(rows)[2]["v"]), "`.")
     isempty(figures(name)) && return String(take!(io))
     foreach(f -> println(io, "\n![The controls found, constant on each interval of the grid.]($(last(f)))"), figures(name))
     println(io, "\n*The controls found, in the units of the model: they are constant on each interval of the grid.*")

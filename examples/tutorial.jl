@@ -30,39 +30,41 @@ cnot(; tf = 10.0) = @def begin
     gate_infidelity(q(tf), CNOT) → min
 end
 
-r = solve(cnot(); N = 50)
-display(r)
+sol = solve(cnot(); N = 50)
+display(sol)
 
-@show r.converged r.g size(r.u)
+@show successful(sol) objective(sol) size(values(control(sol)))
 
-stairs(r) = [("u$i", r.t, r.u[i, :], true) for i in axes(r.u, 1)]
-svg_plot(joinpath(figures, "cnot.svg"), stairs(r);
+stairs(sol) = [("u$i", time_grid(sol), values(control(sol))[i, :], true) for i in 1:4]
+svg_plot(joinpath(figures, "cnot.svg"), stairs(sol);
          title = "CNOT, controls", xlabel = "t", ylabel = "u", ylims = (-1.2, 1.2))
 
 section("2. Checking the result")
 
 coarse = solve(cnot(); N = 5, substeps = 1)
-@show coarse.converged coarse.refined coarse.g coarse.verification.g_exact
+exact(sol) = infos(sol)[:verification].g_exact
+@show successful(coarse) infos(coarse)[:refined] objective(coarse) exact(coarse)
 
 for s in (2, 4, 8)
-    local r = solve(cnot(); N = 5, substeps = s)
-    @printf("s = %d   model %9.1e   exact %9.1e\n", s, r.g, r.verification.g_exact)
+    local sol = solve(cnot(); N = 5, substeps = s)
+    @printf("s = %d   model %9.1e   exact %9.1e\n", s, objective(sol), exact(sol))
 end
 
 auto = solve(cnot(); N = 5)
-@show auto.substeps auto.refined auto.verification.g_exact
+@show infos(auto)[:substeps] infos(auto)[:refined] exact(auto)
 
 section("3. Constraints")
 
 with_amplitudes(qu) = @update qu [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ Ω^2*ones(2), amplitudes
 
 limited = solve(with_amplitudes(cnot()); N = 50)
-@show limited.converged limited.g maximum(limited.constraints[:amplitudes])
+amplitudes(sol) = maximum(infos(sol)[:constraints][:amplitudes])
+@show successful(limited) objective(limited) amplitudes(limited)
 
 section("3. Minimum time")
 
-start = solve(with_amplitudes(cnot(; tf = 8.0)); N = 50, u0 = limited.u, g_target = 1e-8)
-@show start.converged start.g maximum(start.constraints[:amplitudes])
+start = solve(with_amplitudes(cnot(; tf = 8.0)); N = 50, u0 = values(control(limited)), g_target = 1e-8)
+@show successful(start) objective(start) amplitudes(start)
 
 fastest = @def begin
     tf ∈ R, variable
@@ -78,13 +80,14 @@ fastest = @def begin
     tf → min
 end
 
-quick = [solve(fastest; N = 50, solver, u0 = start.u, v0 = 8.0) for solver in (:madnlp, :ipopt)]
-for r in quick
-    @printf("%-6s  %s   T = %.3f   infidelity %.2e\n", r.options.solver, r.status, r.t[end], only(r.constraints[:target]))
+quick = [solve(fastest; N = 50, solver, u0 = values(control(start)), v0 = 8.0) for solver in (:madnlp, :ipopt)]
+for sol in quick
+    @printf("%-6s  %s   T = %.3f   infidelity %.2e\n", infos(sol)[:options].solver, status(sol), final_time(sol),
+            only(infos(sol)[:constraints][:target]))
 end
 
-best = argmin(r -> r.v[1], filter(r -> r.converged, quick))
-@show maximum(best.constraints[:amplitudes]) best.active_path
+best = argmin(variable, filter(successful, quick))
+@show amplitudes(best) infos(best)[:active_path]
 svg_plot(joinpath(figures, "minimum-time.svg"), stairs(best);
          title = "CNOT in minimum time, controls", xlabel = "t", ylabel = "u", ylims = (-1.2, 1.2))
 
@@ -105,8 +108,8 @@ function chain(p; tf = 20.0)
     end
 end
 
-report(r) = @printf("%s  infidelity %.1e   %d iterations   %.1f s\n",
-                    r.status, r.verification.g_exact, r.total_iterations, r.timings[:solver])
+report(sol) = @printf("%s  infidelity %.1e   %d iterations   %.1f s\n",
+                    status(sol), exact(sol), iterations(sol), infos(sol)[:timings][:solver])
 
 solve(chain(4); N = 100, seed = 2, g_target = 1e-8)                  # compiles: not timed
 for p in (4, 6, 8)
@@ -138,16 +141,16 @@ println()
 section("5. When a solve does not converge")
 
 trapped = solve(chain(3; tf = 10.0); N = 50, retry = :none)
-@show trapped.status trapped.g
+@show status(trapped) objective(trapped)
 
 rescued = solve(chain(3; tf = 10.0); N = 50, g_target = 1e-8)
-@show rescued.status rescued.g
-for h in rescued.history
+@show status(rescued) objective(rescued)
+for h in infos(rescued)[:history]
     println(h)
 end
 
 durations = 4.0:0.5:8.0
-least = [solve(cnot(; tf); N = 50).verification.g_exact for tf in durations]
+least = [exact(solve(cnot(; tf); N = 50)) for tf in durations]
 for (tf, g) in zip(durations, least)
     @printf("tf = %.1f   infidelity %.1e\n", tf, g)
 end

@@ -37,4 +37,4 @@ V = V ./ norm.(eachcol(V))'
 qu = multi_nvc(V)
 
 options = (; N, max_iter = 3000, tol = 1e-8, composition = :bm4, solver = :ipopt)
-r = solve(qu; options...)
+sol = solve(qu; options...)

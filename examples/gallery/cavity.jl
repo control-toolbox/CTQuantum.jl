@@ -30,4 +30,4 @@ V = V ./ norm.(eachcol(V))'                  # the columns of a target have norm
 qu = device(V)
 
 options = (; N = 1000)
-r = solve(qu; options...)
+sol = solve(qu; options...)

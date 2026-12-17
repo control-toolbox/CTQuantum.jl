@@ -28,16 +28,16 @@ cnot(tf) = @def begin
     gate_infidelity(q(tf), CNOT) → min
 end
 
-r = solve(cnot(10); N = 50)
+sol = solve(cnot(10); N = 50)
 ```
 
-The first two lines are the ones to read first. The solver converged, and the cost `g`, here the infidelity ``1 - \lvert \mathrm{Tr}(V^* q) \rvert^2 / 16`` between the target ``V`` and the gate ``q`` obtained, is zero up to rounding. Almost all the time of a first call is compilation.
+Read first whether the solve is successful, and the objective. The solver converged, and the cost, here the infidelity ``1 - \lvert \mathrm{Tr}(V^* q) \rvert^2 / 16`` between the target ``V`` and the gate ``q`` obtained, is zero up to rounding. Almost all the time of a first call is compilation.
 
-The controls are constant on each of the `N` intervals. `r.u` has one row per control and one column per interval, and `r.t` the `N + 1` instants of the grid.
+The controls are constant on each of the `N` intervals. The solution is read with functions: `control(sol)` is itself a function of the time, `time_grid(sol)` has the `N + 1` instants of the grid, and `values(control(sol))` is the matrix of the controls, with one row per control and one column per interval.
 
 ```@example tutorial
-controls(r) = plot(r.t, [r.u r.u[:, end]]'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" "u₄"], xlabel = "t", ylims = (-1.2, 1.2))
-controls(r)
+controls(sol) = plot(time_grid(sol), control(sol)(time_grid(sol))'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" "u₄"], xlabel = "t", ylims = (-1.2, 1.2))
+controls(sol)
 ```
 
 ## Checking the result
@@ -46,22 +46,23 @@ On each interval, `solve` multiplies small gates, one per group of terms, instea
 
 ```@example tutorial
 coarse = solve(cnot(10); N = 5, substeps = 1)
-(coarse.converged, coarse.refined, coarse.g, coarse.verification.g_exact)
+exact(sol) = infos(sol)[:verification].g_exact
+(successful(coarse), infos(coarse)[:refined], objective(coarse), exact(coarse))
 ```
 
-The third number is the infidelity of the model, the last one that of the same controls under an exact propagation. It is computed by the *verification* that ends every solve, and it is the number to quote.
+The third number is the infidelity of the model, the last one that of the same controls under an exact propagation. It is computed by the *verification* that ends every solve, and it is the number to quote. `infos(sol)` has what is specific to quOC.jl, among which this check.
 
 You do not have to choose the number of steps. By default `solve` starts with one per interval, verifies, and doubles it until the gap is below `refine_tol`, which is ``10^{-8}``:
 
 ```@example tutorial
 auto = solve(cnot(10); N = 5)
-(auto.substeps, auto.refined, auto.verification.g_exact)
+(infos(auto)[:substeps], infos(auto)[:refined], exact(auto))
 ```
 
-`propagate` and `propagate_exact` give the state at all the instants, for instance to draw a population:
+`state(sol)` is the state along the propagation of the solve, at any time. `propagate_exact` gives it without the error of the splitting, at all the instants of the grid, for instance to draw a population:
 
 ```@example tutorial
-e = propagate_exact(cnot(10), r)
+e = propagate_exact(sol)
 plot(e.t, [abs2(q[4, 3]) for q in e.q]; label = "from |10⟩ to |11⟩", xlabel = "t")
 ```
 
@@ -73,7 +74,7 @@ Suppose that the amplitude of the drive of each qubit is limited, ``u_1^2 + u_2^
 limit(qu) = @update qu [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ ones(2), amplitudes
 
 limited = solve(limit(cnot(10)); N = 50)
-(limited.converged, limited.g, maximum(limited.constraints[:amplitudes]))
+(successful(limited), objective(limited), maximum(infos(limited)[:constraints][:amplitudes]))
 ```
 
 ## Minimum time
@@ -100,15 +101,15 @@ nothing # hide
 Minimum time is harder than a fixed duration, because the cost and the constraint pull against each other. Two habits help: start from controls that already reach the gate, and try both solvers.
 
 ```@example tutorial
-start = solve(limit(cnot(8)); N = 50, u0 = limited.u, g_target = 1e-8)
-quick = [solve(fastest; N = 50, solver, u0 = start.u, v0 = 8.0) for solver in (:madnlp, :ipopt)]
-[(r.options.solver, r.status, r.solver_status, r.g, only(r.constraints[:target])) for r in quick]
+start = solve(limit(cnot(8)); N = 50, u0 = values(control(limited)), g_target = 1e-8)
+quick = [solve(fastest; N = 50, solver, u0 = values(control(start)), v0 = 8.0) for solver in (:madnlp, :ipopt)]
+[(infos(s)[:options].solver, status(s), infos(s)[:solver_status], objective(s), only(infos(s)[:constraints][:target])) for s in quick]
 ```
 
-The two solvers can end at different durations from the same start, and one of them can stop without converging: Ipopt then returns `:unknown`, with its own reason in `solver_status`, at a point that may still meet the constraints. Each converged result is a *local* minimum: the shorter one is an upper bound on the least duration, not a proof that nothing shorter exists. Another start, even a random one, can give a shorter duration.
+The two solvers can end at different durations from the same start, and one of them can stop without converging: Ipopt then returns `:unknown`, with its own reason in `infos(sol)[:solver_status]`, at a point that may still meet the constraints. Each converged result is a *local* minimum: the shorter one is an upper bound on the least duration, not a proof that nothing shorter exists. Another start, even a random one, can give a shorter duration.
 
 ```@example tutorial
-controls(argmin(r -> r.g, filter(r -> r.converged, quick)))
+controls(argmin(objective, filter(successful, quick)))
 ```
 
 Each pair of controls turns at full amplitude almost all the time.
@@ -134,8 +135,8 @@ function chain(p; tf = 20)
     end
 end
 
-r = solve(chain(4); N = 100, seed = 2, g_target = 1e-8)
-(r.status, r.verification.g_exact, r.total_iterations)
+sol = solve(chain(4); N = 100, seed = 2, g_target = 1e-8)
+(status(sol), exact(sol), iterations(sol))
 ```
 
 By default the solver stops on its optimality conditions, not on the infidelity, and it can spend many iterations on a gate that is already good enough. `g_target` gives the infidelity you need, and the solve stops there, with the status `:target`. `seed` chooses the random start.

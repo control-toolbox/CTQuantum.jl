@@ -31,4 +31,4 @@ V ./= norm.(eachcol(V))'                    # norm 1 up to rounding
 qu = register(V)
 
 options = (; N = 1000)
-r = solve(qu; options...)
+sol = solve(qu; options...)

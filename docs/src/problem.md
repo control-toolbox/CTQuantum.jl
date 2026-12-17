@@ -46,8 +46,8 @@ Julia displays the model as it was understood, with the terms of the Hamiltonian
 `g_target` is the infidelity needed: the solve stops there, with the status `:target`. Without it, the solver goes on to its own tolerance, which can take many more iterations, and the path it takes can change with the version of Julia (see the [tutorial](@ref tutorial)).
 
 ```@example problem
-r = solve(qu; N = 50, g_target = 1e-8)
-(r.status, r.g, r.v, maximum(r.constraints[:amplitudes]))
+sol = solve(qu; N = 50, g_target = 1e-8)
+(status(sol), objective(sol), variable(sol), maximum(infos(sol)[:constraints][:amplitudes]))
 ```
 
 ## Time, state, control, variable
@@ -109,8 +109,8 @@ split = @def begin
     -ones(4) ≤ u(t) ≤ ones(4)
     (abs2(ψ₂(6)) - 0.5)^2 + (abs2(ψ₃(6)) - 0.5)^2 → min
 end
-r = solve(split; N = 60)
-(r.converged, r.g, abs2.(propagate_exact(split, r).q[end]))
+sol = solve(split; N = 60)
+(successful(sol), objective(sol), abs2.(propagate_exact(sol).q[end]))
 ```
 
 Its gradient comes from [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl), the default of the option `functional_backend`, which takes any backend of [ADTypes.jl](https://github.com/SciML/ADTypes.jl): `functional_backend = AutoForwardDiff()`, after `using ADTypes, ForwardDiff`, compiles much faster on a small cost (seconds instead of minutes for the first solve above). The cost must be written with functions that the backend can differentiate.
@@ -119,7 +119,7 @@ The columns of a target must have norm 1 up to rounding. After a long computatio
 
 ## Constraints
 
-Each line can end with a label, as `, amplitudes` above, by which the result gives the values in `r.constraints`; a line without one has a label given automatically (`constraint_labels(qu)` lists them all). The value of a line of bounds is that of the components it bounds: the rows of `r.u`, or the entries of `r.v`.
+Each line can end with a label, as `, amplitudes` above, by which the result gives the values, in `infos(sol)[:constraints]`, and the multipliers, by `multiplier(sol, :amplitudes)`; a line without one has a label given automatically (`constraint_labels(qu)` lists them all). The value of a line of bounds is that of the components it bounds: rows of the controls, or entries of the variable.
 
 | Line | Constraint | Imposed |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ t ∈ [0, tf], time
 tf → min
 ```
 
-The grid follows it, with the same number of intervals. `solve` starts from `v0`, or else from the middle of the bounds; with a lower bound only, from that bound; with an upper bound only, from the middle of the initial time and that bound; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
+The grid follows it, with the same number of intervals. Its lower bound should be strictly after the initial time: a solve that ends with no time left is an error. `solve` starts from `v0`, or else from the middle of the bounds; with a lower bound only, from that bound; with an upper bound only, from the middle of the initial time and that bound; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
 
 ## Changing and inspecting a model
 
@@ -158,7 +158,7 @@ The grid follows it, with the same number of intervals. `solve` starts from `v0`
 weaker = @update qu begin
     [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ 0.25*ones(2), amplitudes, replace
 end
-solve(weaker; N = 50).g
+objective(solve(weaker; N = 50))
 ```
 
 With drives half as strong, this solve does not reach the gate in the same time.

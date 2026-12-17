@@ -129,7 +129,7 @@ const OPTION_SPECS = [
     _spec(:g_target, nothing, (nothing, "a number (≥ 0 for an infidelity)"), "NLP solver",
           "The value of the cost that is good enough: the solve stops at the first iterate with `g ≤ g_target` and the " *
           "constraints met to `tol`, then verifies it and, with `substeps = :auto`, doubles the substeps while " *
-          "`Δ > refine_tol` or the reference value `g_exact` is above the target. `converged` then says whether the " *
+          "`Δ > refine_tol` or the reference value `g_exact` is above the target. `successful(sol)` then says whether the " *
           "target is reached (status `:target`, else `:target_missed` where the solver converged above it; as without a " *
           "target, it is also `false` when the doublings end with `Δ > refine_tol`), and " *
           "`retry`, where it applies, runs whenever the target is missed, also after a solve that converged to a poor " *
@@ -347,7 +347,7 @@ function _options_doc()
     The options of `solve`, $(length(OPTION_SPECS)) of them, checked at construction (`solve_options(; kwargs...)`)
     and grouped by purpose. The same list, as data, is `option_table()`; the options `solve` would use for a problem
     on this host and device, every `:auto` resolved, are `autotune(qu; device, ...)`, and those a solve used are in
-    `SolveResult.options`. The GPU options are ignored with `device = :cpu`. A GPU
+    `infos(sol)[:options]`. The GPU options are ignored with `device = :cpu`. A GPU
     option left to its default leaves the choice to the process-wide default of the extension (its `Ref`, set by
     benches and tests); an option given explicitly overrides it. The cases (B0 to B5) are
     the models of `quOC.Benchmarks`; "When to change" gives the measured
@@ -376,13 +376,13 @@ function _options_page()
     `autotune`. None is needed for a first call. This page is made from `option_table()`, which gives the same list as data.
 
     An unknown name or a value that is not allowed is an error that says what is allowed. `:auto` means that `solve` chooses;
-    `r.options` has the choice made, and `r.options.rules` its reason.
+    after `o = infos(sol)[:options]`, `o` has the choice made, and `o.rules` its reason.
 
     ## The options to know first
 
     | Option | When |
     | --- | --- |
-    | `g_target` | The infidelity needed is known: the solve stops there, and `converged` means that it is reached |
+    | `g_target` | The infidelity needed is known: the solve stops there, and `successful(sol)` means that it is reached |
     | `max_time` | Always, when trying things: a limit in seconds |
     | `device` | `:gpu` for a gate from a dimension of about 50, after `using CUDA` |
     | `seed`, `multistart` | The cost stays too high: other starts |
@@ -394,7 +394,7 @@ function _options_page()
 
     1. `autotune(qu; N, device)` shows what would be used, without solving.
     2. For a short trial: `substeps = 1, verify = false`, a small `max_iter` (below `retry_after` it also disables `retry`) and a `max_time`.
-    3. Change one option at a time, and compare `r.options`, `r.total_iterations` and `r.timings`.
+    3. Change one option at a time, and compare `infos(sol)[:options]`, `iterations(sol)` and `infos(sol)[:timings]`.
     4. The options of MadNLP and Ipopt that are not below go through `madnlp_options` and `ipopt_options`.
        `solver_reserved_options(:madnlp)` lists those that quOC.jl sets itself, with the option to use instead.
 
@@ -411,7 +411,7 @@ function _options_page()
             print(io, "| `", s.name, "` | ", _fmt_default(s.default), " | ", _fmt_allowed(s.allowed), " |\n")
         end
         for s in specs
-            print(io, "\n### `", s.name, "`\n\n", replace(s.doc, r"When to change( \(.*?\))?:" => m -> "\n\n*$m*", "Resolved:" => "\n\n*In `r.options`:*"), "\n")
+            print(io, "\n### `", s.name, "`\n\n", replace(s.doc, r"When to change( \(.*?\))?:" => m -> "\n\n*$m*", "Resolved:" => "\n\n*In `infos(sol)[:options]`:*"), "\n")
         end
     end
     return String(take!(io))

@@ -21,6 +21,6 @@ qu = @def begin
     gate_infidelity(q(10), CNOT) → min               # up to a global phase
 end
 
-r = solve(qu; N = 50)
-println((r.status, r.g, r.v))                        # r.u is the 4 × 50 matrix of controls
-println(maximum(r.constraints[:amplitudes]))
+sol = solve(qu; N = 50)
+println((status(sol), objective(sol), variable(sol)))  # values(control(sol)) is the 4 × 50 matrix of controls
+println(maximum(infos(sol)[:constraints][:amplitudes]))

@@ -6,8 +6,8 @@ This page is for a program, or a language model, that writes and calls quOC.jl o
 
 1. The only entry point is `solve(qu; N = 250, options...)`. `qu` is a model written with `@def`; everything else is a keyword.
 2. All the options are in `option_table()`, as data: name, default, values allowed, group, description. A wrong name or value is an `ArgumentError` that says what is allowed, also for a start `u0` or `v0` outside the bounds and for a key of `madnlp_options` or `ipopt_options` that the solver does not know; a start of a wrong size is a `DimensionMismatch`. No option is needed for a first call.
-3. A call always ends with a `SolveResult` or with an error. A solve that fails is not an error: read `status`.
-4. **Success is `r.converged && r.verification.g_exact ≤ target`**, with the target you need, or `≥ target` for a cost to maximise. With `g_target`, `r.converged` is enough.
+3. A call always ends with a `Solution` or with an error. A solve that fails is not an error: read `status(sol)`. The only exception is a free final time that ends at or before the initial one: give it a lower bound strictly after the initial time in the model.
+4. **Success is `successful(sol) && infos(sol)[:verification].g_exact ≤ target`**, with the target you need, or `≥ target` for a cost to maximise. With `g_target`, `successful(sol)` is enough.
 5. `print_level = 0` by default: nothing is printed except warnings.
 
 ```@example agents
@@ -20,18 +20,18 @@ first(option_table(), 2)
 1. Write the model. If `solve` refuses it, the error lists what to change.
 2. `autotune(qu; N, device)` shows the choices without solving: an error in the model or in an option appears here, at a low cost: `autotune` runs the same checks as `solve`.
 3. First call: `solve(qu; N, g_target, max_time)`. Always give `max_time`, in seconds, and `g_target` when the infidelity needed is known.
-4. Read `r.status`, and act:
+4. Read `status(sol)`, and act:
 
 | `status` | Next call |
 | --- | --- |
 | `:target` | Done |
 | `:converged` | Done if `g_exact` is low enough, otherwise as `:target_missed` |
-| `:target_missed` | If `r.g` reaches the target but `g_exact` does not, the propagation is not accurate enough: more `substeps`, or a larger `max_doublings`. Otherwise another `seed`, then `multistart = 8`, then a longer duration with more intervals |
-| `:max_time`, `:max_iter` | If the cost was still falling, continue with `u0 = r.u, v0 = r.v, mu_init = 1e-5, bound_mult_init = 1e-4` and the same `N`; otherwise as `:target_missed` |
+| `:target_missed` | If `objective(sol)` reaches the target but `g_exact` does not, the propagation is not accurate enough: more `substeps`, or a larger `max_doublings`. Otherwise another `seed`, then `multistart = 8`, then a longer duration with more intervals |
+| `:max_time`, `:max_iter` | If the cost was still falling, continue with `u0 = values(control(sol)), v0 = variable(sol), mu_init = 1e-5, bound_mult_init = 1e-4` and the same `N`; otherwise as `:target_missed` |
 | `:stalled` | As `:target_missed` |
-| other | the barrier update that `:auto` did not take, as named by `autotune(qu)` (`:monotone` or `:quality_function`; `r.options.barrier` is that of the last stage), then `solver = :ipopt` |
+| other | the barrier update that `:auto` did not take, as named by `autotune(qu)` (`:monotone` or `:quality_function`; `infos(sol)[:options].barrier` is that of the last stage), then `solver = :ipopt` |
 
-5. Change one option at a time, and compare `r.options`, where every `:auto` is replaced by the value used.
+5. Change one option at a time, and compare `infos(sol)[:options]`, where every `:auto` is replaced by the value used.
 
 ```@example agents
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
@@ -45,8 +45,8 @@ qu = @def begin
     gate_infidelity(q(10), CNOT) → min
 end
 
-r = solve(qu; N = 50, g_target = 1e-8, max_time = 300)
-(; r.converged, r.status, cost = r.verification.g_exact, iterations = r.total_iterations)
+sol = solve(qu; N = 50, g_target = 1e-8, max_time = 300)
+(; success = successful(sol), status = status(sol), cost = infos(sol)[:verification].g_exact, iterations = iterations(sol))
 ```
 
 ## Following and recording
@@ -64,5 +64,5 @@ solve(qu; callback = s -> (s.iteration % 50 == 0 && println(s.iteration, " ", s.
 1. To ask for a gate when one state matters: the cost of a solve is proportional to the number of columns.
 2. To use `device = :gpu` on a small system: below a dimension of about 50, the CPU is faster.
 3. To forget that `spin_matrices` gives the Pauli matrices *divided by 2*, and that site 1 is the slowest index of the basis.
-4. To read `r.g` alone: `r.verification.g_exact` is the value to report.
+4. To read `objective(sol)` alone: `infos(sol)[:verification].g_exact` is the value to report.
 5. To give `u0` with another number of intervals than `N`.

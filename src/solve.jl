@@ -562,12 +562,13 @@ by what was chosen, with the rule behind each choice; `autotune(prob; device, op
 the same without solving and `option_table()` lists every option.
 """
 function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _model = nothing, _note_start::Bool = true,
-                       kwargs...)
+                       _kept = nothing, kwargs...)
     # `_clock` (internal): the start and the deadline of the outermost solve (option max_time), passed to the
     # inner solves of the retry and of multistart. `_notes` (internal): the warnings about the result, which an inner
     # solve leaves to the outermost one, so that only those about the result returned are shown. `_model` (internal): what
     # the run record says of the model of OptimalControlModels. `_note_start` (internal): false for the continuation of
-    # multistart, whose start is a solution already (no note when it converges where it started)
+    # multistart, whose start is a solution already (no note when it converges where it started). `_kept` (internal): a
+    # vector that gets the warnings shown
     o = solve_options(; kwargs...)
     _check_device(prob, o)
     _check_start(prob, o)
@@ -578,6 +579,7 @@ function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _mod
         push!(notes, "solver = :ipopt: " * join(ign, ", ") * " (MadNLP only) not used; see ipopt_options for the options of Ipopt")
     r = _solve(prob, o, clock, notes, _note_start; kwargs..., record = false)
     _notes === nothing && foreach(n -> (@warn n), notes)
+    _kept === nothing || append!(_kept, notes)
     o.record === false && return r
     U0, v0 = initial_guess(prob; u0 = o.u0, v0 = o.v0, seed = o.seed)
     write_record(_record_dir(o.record), prob, o, r; start = (; u0 = U0, v0 = v0), model = _model)
@@ -680,7 +682,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                 found = "the solver stopped with infeasible_problem_detected at a point that meets the constraints (to 1e-6)"
                 thrown === nothing ||
                     push!(notes, found * "; a second solve from it threw ($(first(sprint(showerror, thrown), 200))); the " *
-                                 "point is returned, and is no minimum (try u0 = r.u, v0 = r.v, or solver = :ipopt)")
+                                 "point is returned, and is no minimum (try it as the start u0, v0, or solver = :ipopt)")
                 if st2 !== nothing
                     it += st2.iter
                     if _keep_second(nlp, st, st2)
@@ -693,7 +695,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                     else
                         push!(history, (substeps = s, status = st2.status, iterations = st2.iter, Δ = NaN, retried = true))
                         push!(notes, found * ", and is no minimum; a second solve from it, with LDLSolver, ended $(st2.status) " *
-                                     "and is not kept; the point is returned (try u0 = r.u, v0 = r.v, or solver = :ipopt)")
+                                     "and is not kept; the point is returned (try it as the start u0, v0, or solver = :ipopt)")
                     end
                 end
             end
@@ -773,8 +775,8 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
         push!(notes, o.substeps === :auto ?
             "substeps = :auto: Δ = $(rep.Δ) above refine_tol = $(o.refine_tol) after $(doublings) doublings (s = $s); " *
             "the result is not refined (raise max_doublings, or refine_tol)" :
-            "substeps = $s (fixed): Δ = $(rep.Δ) above refine_tol = $(o.refine_tol) (reported in `refined`" *
-            (o.g_target === nothing ? "; `converged` follows the solver)" : ")"))
+            "substeps = $s (fixed): Δ = $(rep.Δ) above refine_tol = $(o.refine_tol) (reported in `infos(sol)[:refined]`" *
+            (o.g_target === nothing ? "; `successful(sol)` follows the solver)" : ")"))
     elseif refined === false && !stagefailed && stopped === :user_stop
         push!(notes, _user_stop_note(rep, o))
     end

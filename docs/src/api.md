@@ -8,7 +8,6 @@ solve
 autotune
 propagate
 propagate_exact
-SolveResult
 ResolvedOptions
 option_table
 solver_reserved_options

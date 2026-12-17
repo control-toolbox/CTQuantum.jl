@@ -42,6 +42,6 @@ include("Benchmarks.jl")
 using .Layers: analyze_layers, LayerAnalysis
 
 export solve, autotune, propagate, propagate_exact, option_table, solver_reserved_options, gpu_available
-export SolveResult, ResolvedOptions
+export ResolvedOptions
 
 end

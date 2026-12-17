@@ -69,6 +69,15 @@ end
     @info "solution on the device, $name" status = r.status first_costate = s iteration = r.timings[:solver] / max(r.total_iterations, 1)
 end
 
+@testset "solve and propagate on the device" begin
+    sol = solve(chain(5, 4.0); N = 20, v0 = 3.0, device = :gpu, substeps = 2, max_iter = 30)
+    @test sol isa Solution && infos(sol)[:options].device === :gpu
+    for device in (:cpu, :gpu)
+        p = propagate(sol; device)
+        @test p.t == time_grid(sol) && all(isapprox(state(sol)(t), q; atol = 1e-10) for (t, q) in zip(p.t, p.q))
+    end
+end
+
 @testset "the memory of a pass: $name" for (name, dense_max, on) in (("(2b)", 0, true), ("(2a)", 0, false), ("dense", 64, false))
     qu = chain(5, 4.0)
     prob = quOC.convert_problem(qu; N = 10, warn = false)

@@ -56,11 +56,12 @@ qu = @def begin
     gate_infidelity(q(10), CNOT) → min
 end
 
-r = solve(qu; N = 50)                                  # 50 intervals
-r.status, r.g                                          # the status and the infidelity; r.t and r.u have the grid and the controls
+sol = solve(qu; N = 50)                                # 50 intervals
+status(sol), objective(sol)                            # the status and the infidelity
+control(sol)(1.5), state(sol)(1.5)                     # the controls and the state are functions of the time
 ```
 
-The problem is written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), whose names quOC.jl exports again.
+The problem is written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), whose names quOC.jl exports again, and the result is a `Solution` of that package: `costate(sol)` and `multiplier(sol, label)` are there too.
 
 With `using CUDA`, `solve(qu; device = :gpu)` runs the propagation on the GPU, which pays off from a dimension of about 50 to 100. The GPU code is tested on the A100 and the H100, with the CUDA 13.0 runtime.
 
