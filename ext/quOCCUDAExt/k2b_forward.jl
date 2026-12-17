@@ -385,7 +385,8 @@ function _k2b_theta_bound(DT::DeviceTables)
     T = DT.host
     lay = T.layout
     isempty(lay.dterms) && return 0.0
-    ωmax = substep(lay, T.h) * maximum(w -> maximum(abs, w; init = 0.0), lay.weights; init = 0.0) * 2
+    ωmax = abs(substep(lay, T.h)) *          # the step is negative on the way back of a costate
+            maximum(w -> maximum(abs, w; init = 0.0), lay.weights; init = 0.0) * 2
     return ωmax * sum(i -> maximum(abs, view(T.dcoef, :, i); init = 0.0) * maximum(abs, view(lay.dg, i, :); init = 0.0),
                       eachindex(lay.dterms); init = 0.0)
 end
