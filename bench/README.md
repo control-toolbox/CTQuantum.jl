@@ -20,6 +20,8 @@ The models are in `src/Benchmarks.jl`, with dimensionless coefficients. Each pro
 
 A target computed again differs slightly, by $10^{-12}$ to $10^{-10}$, with the machine and the number of threads, which can change the path of the solver. `targets.sha256` has the checksums of the targets used for the recorded runs. The files themselves (49 MB) are not in the repository; with a copy of them, set `QUOC_TARGETS` to its folder.
 
+The target controls and the starts must come from different seeds. The coefficients of `target_controls.tsv` are those of the start of seed 11 (`TARGET_SEED`), and a run tries consecutive seeds (its seed, then those of a multistart or of the retry): `bench/run.jl` refuses a run whose starts include seed 11. With the defaults (the retry tries 8 starts), take a seed from 1 to 3, or 12 and above.
+
 The start of a run is drawn from its seed, whose numbers may change with a future version of Julia. Each record holds the controls of its start: compare them before comparing runs made with different versions.
 
 ## Running a case
