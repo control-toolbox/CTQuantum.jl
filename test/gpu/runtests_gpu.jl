@@ -120,6 +120,7 @@ end
             @test abs(rg.g - rc.g) <= 1e-8 && rg.verification.Δ <= 1e-8
         end
         include(joinpath(@__DIR__, "t09_options.jl"))       # the GPU options of solve
+        include(joinpath(@__DIR__, "t18_solution_gpu.jl"))  # the state and the costate of a solution
         @testset "refinement check on the device" begin
             # verification above dense_max_verify: s against 2s on the device propagator, the same
             # report as on the host (forced with dense_max_verify = 0), and close to the exact one

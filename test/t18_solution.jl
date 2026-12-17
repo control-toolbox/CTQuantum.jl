@@ -274,7 +274,7 @@ middles(sol) = (t = OCM.time_grid(sol); (t[1:end-1] .+ t[2:end]) ./ 2)
     # the costate, at its first reading at the final time, is the one that the seeds give there
     ptf = copy(P(tf))
     @test S.p0 !== nothing && S.prob === nothing && length(S.jumps) == length(unique(j for j in quOC.point_indices(prob) if j < N))
-    Λ = quOC.CostateStart(prob, S.layout, r.u, r.v, S.y, quOC.DEFAULT_FUNCTIONAL_BACKEND, 1, S.initial, true, nothing, S.jumps)
+    Λ = quOC.CostateStart(prob, S.layout, r.u, r.v, S.y, quOC.DEFAULT_FUNCTIONAL_BACKEND, 1, nothing, S.initial, true, nothing, S.jumps)
     @test vec(ptf) ≈ -2 .* vec(quOC._combined_seed(Λ, N, reshape(X(tf), quOC.dimension(prob.model), :))) atol = 1e-11
     for (j, J) in S.jumps
         @test vec(P(t[j+1])) - vec(P(t[j+1] - 1e-9)) ≈ vec(J) atol = 1e-6
