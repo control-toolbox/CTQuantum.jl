@@ -2,7 +2,7 @@
 # to OCM are in this file, in interface.jl, in trajectory.jl and in solution.jl. Nothing here is exported.
 
 """
-    convert_problem(qu; N, warn = true) -> quProblem
+    convert_problem(qu; N, warn = true, notes = String[]) -> quProblem
 
 The quantum model `qu` of OptimalControlModels (a `quModel`) on a uniform grid of `N` intervals.
 
@@ -18,9 +18,10 @@ The quantum model `qu` of OptimalControlModels (a `quModel`) on a uniform grid o
   meaning, with `v[i] ≥ t0` added to its bounds. `shooting_grid` gives the instants in the time of the model.
 
 A model outside the scope of quOC is refused by an `ArgumentError` that lists the reasons. `warn = false` silences the
-warnings, not the errors.
+warnings, not the errors. The warnings about the instants of the constraints are added to `notes`, for the message of the
+solution.
 """
-function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true)
+function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true, notes = String[])
     N >= 1 || throw(ArgumentError("N = $N: at least one interval"))
     reasons = refusals(qu)
     isempty(reasons) || throw(ArgumentError("quOC cannot solve this model:" * join("\n  - " .* reasons)))
@@ -56,9 +57,11 @@ function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true)
         d = OCM.constraint(qu, l)
         tau = d.time == "tf" ? tf : Float64(OCM.time_value(OCM.time_point(qu, d.time), nothing)) - t0
         j = point_index(tau, N, tf)
-        !warn || abs(tau - j * tf / N) <= 1e-8 * tf / N ||
-            @warn "the constraint :$l is at the time $(t0 + tau), which is not on the grid of $N intervals: " *
-                  "it is imposed at $(t0 + j * tf / N)"
+        if abs(tau - j * tf / N) > 1e-8 * tf / N
+            push!(notes, "the constraint :$l is at the time $(t0 + tau), which is not on the grid of $N intervals: " *
+                         "it is imposed at $(t0 + j * tf / N)")
+            warn && @warn last(notes)
+        end
         lo, up = OCM.constraint_bounds(qu, l)
         f! = OCM.block_function(OCM.constraint_block(qu, :point), l)
         return PointCondition(tau, something(_functional(d.f), _PointFunction(f!, length(lo), S, V)), lo, up)

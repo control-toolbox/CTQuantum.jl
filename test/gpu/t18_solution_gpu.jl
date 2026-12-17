@@ -5,7 +5,7 @@ module SolutionGPUTests
 
 using quOC, CUDA, Test, LinearAlgebra
 import quOC
-import OptimalControlModels as OCM
+const OCM = quOC.OCM
 
 chain(p, T) = @def begin
     tf ∈ R, variable

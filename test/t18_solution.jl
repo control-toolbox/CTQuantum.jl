@@ -230,7 +230,12 @@ function average_error(qu, prob, r, sol)
     x = vcat(vec(r.u), r.v) ./ κ
     y = zeros(nlp.meta.ncon)
     i = nlp.nc*N+1:nlp.nc*N+nlp.nd
-    y[i] = r.multipliers.y[i]
+    if !isempty(i)
+        # those of the solution, where a multiplier of the wrong sign is zero
+        μ, b = OCM.multipliers(sol, :point), OCM.constraint_block(qu, :point)
+        z = vcat(μ.upper) .- vcat(μ.lower) .- vcat(μ.equality)
+        y[i] = reduce(vcat, (z[OCM.rows(b, l)] for l in quOC._point_labels(qu)))
+    end
     G = NLPModels.grad(nlp, x) ./ κ
     isempty(y) || (G += NLPModels.jtprod(nlp, x, y) ./ κ)
     G = reshape(G[1:m*N], m, N)
@@ -315,6 +320,21 @@ end
         @test OCM.costate(sol)(0.3) isa Vector{ComplexF64}
         @test average_error(qu, prob, r, sol) <= 1e-9
     end
+    # multipliers of the wrong sign: the costate is that of the multipliers of the solution
+    for qu in (flip(), points())
+        prob, r = solved(qu; N = 24, max_iter = 2, retry = :none)
+        for σ in (-1, 1)
+            x = quOC._with(r; multipliers = merge(r.multipliers, (; y = σ .* (1 .+ abs.(r.multipliers.y)))))
+            sol = quOC.build_solution(qu, prob, x)
+            # the multipliers of an early iterate can be large, and the error of the quadrature follows the costate
+            @test average_error(qu, prob, x, sol) <= 1e-10 * max(1, norm(OCM.costate(sol)(OCM.initial_time(sol))))
+        end
+    end
+    # an instant that is not on the grid is said in the message
+    notes = String[]
+    @test_logs quOC.convert_problem(flip(); N = 11, warn = false, notes)
+    prob, r = solved(flip(); N = 11, max_iter = 1, retry = :none)
+    @test occursin("not on the grid of 11 intervals", OCM.message(quOC.build_solution(flip(), prob, r; notes)))
     qu = shortest()
     prob, r = solved(qu; N = 6, max_iter = 1, retry = :none, u0 = fill(0.8, 1, 6), v0 = 3.5)
     @test_throws "not after the initial time" quOC.build_solution(qu, prob, quOC._with(r; v = [1 - 1e-8]))
