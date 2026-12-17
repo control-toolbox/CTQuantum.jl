@@ -48,7 +48,7 @@ cases() = (("free final time", flip(), (; v0 = 3.5, substeps = 1)), ("gate, spli
     N = 12
     prob, r = solved(qu; N, kw..., (haskey(kw, :v0) ? (; v0 = [kw.v0]) : (;))...)
     X = quOC.state_trajectory(qu, prob, r)
-    p = propagate(qu, quOC._model_result(qu, r))
+    p = propagate(quOC.build_solution(qu, prob, r))
     t0, tf = OCM.initial_time(qu, r.v), OCM.final_time(qu, r.v)
     # the time is that of the model, also with a free final time
     @test Tr.domain(X) == (t0, tf) && Tr.time_grid(X) == p.t && first(p.t) == t0 && last(p.t) == tf
