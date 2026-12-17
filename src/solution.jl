@@ -1,5 +1,5 @@
-# The result of a solve in the conventions of OptimalControlModels (OCM): the multipliers of the constraints, and the
-# largest violation. Nothing here is exported.
+# The result of a solve as a `Solution` of OptimalControlModels (OCM): the multipliers of the constraints in its
+# conventions, the largest violation, and the solution itself. Nothing here is exported.
 
 """
     solution_multipliers(qu, prob, r; vscale = 1) -> NamedTuple
@@ -110,4 +110,56 @@ function largest_violation(qu::OCMQuantum.quModel, prob::quProblem, r)
     foreach((p, d) -> add(d, p.lo, p.up), prob.points, r.d)
     add(r.h, prob.hlo, prob.hup)
     return worst
+end
+
+"""
+    build_solution(qu, prob, r; vscale = 1, functional_backend, notes = String[]) -> OptimalControlModels.Solution
+
+The result `r` of `solve_problem(prob)`, `prob` being the conversion of the model `qu`, as a solution of this model. The
+state and the costate are propagated when they are read (`PropagatedTrajectory`): no pass runs here. What OCM has no field
+for is in `infos` (`solution_infos`). `vscale` and `functional_backend` are the options of the solve, `notes` its warnings.
+
+A solution has a final time after the initial one: when the solver stops elsewhere, with a free final time, this is an error.
+"""
+function build_solution(qu::OCMQuantum.quModel, prob::quProblem, r; vscale = 1.0, functional_backend = DEFAULT_FUNCTIONAL_BACKEND,
+                        notes = String[])
+    t = _grid(qu, r.v, prob.N)
+    t[1] < t[end] ||
+        throw(ErrorException("the solve ended ($(r.status), $(r.solver_status)) at a final time that is not after the initial " *
+                             "time $(t[1]): variable = $(r.v). Give bounds for the final time in the model, or another start"))
+    m, q = prob.model.m, prob.model.q
+    P = costate_trajectory(qu, prob, r; functional_backend)
+    sol = OCM.Solution(qu; state = state_trajectory(qu, prob, r), costate = P,
+                       (m == 0 ? (;) : (; control = (t[1:end-1], m == 1 ? vec(r.u) : r.u)))...,
+                       (q == 0 ? (;) : (; variable = q == 1 ? r.v[1] : r.v))...,
+                       multipliers = solution_multipliers(qu, prob, r; vscale),
+                       objective = _maximised(qu) ? -r.g : r.g, successful = r.converged, r.status,
+                       message = _solution_message(r, notes), iterations = r.total_iterations,
+                       constraints_violation = largest_violation(qu, prob, r), infos = solution_infos(qu, r))
+    P.start.built = true
+    return sol
+end
+
+# the status of the solver and the warnings of the solve; `refined = false` says why a solve that converged is no success
+function _solution_message(r, notes)
+    s = string(r.options.solver === :ipopt ? "Ipopt: " : "MadNLP: ", r.solver_status)
+    r.refined === false && isempty(notes) && (s *= "; not refined: the error of the splitting is above refine_tol")
+    return join([s; notes], "; ")
+end
+
+"""
+    solution_infos(qu, r) -> Dict{Symbol,Any}
+
+What quOC says of a solve beyond the fields of a solution, in the terms of the model (the sign of the cost, the labels):
+the fields of `SolveResult` under their names, but for `:solver_multipliers`, those of the solver as it returns them,
+`:last_iterations`, the iterations of the last solve, and `:constraints`, the values of the constraints by label.
+"""
+function solution_infos(qu::OCMQuantum.quModel, r)
+    x = _model_result(qu, r)
+    infos = Dict{Symbol,Any}(k => getfield(x, k) for k in (:verification, :substeps, :refined, :history, :solver_status, :optimality,
+                                                          :primal_infeasibility, :options, :timings, :passes, :counters, :drift,
+                                                          :layout, :analysis, :active_path, :constraints))
+    infos[:last_iterations] = x.iterations
+    infos[:solver_multipliers] = x.multipliers
+    return infos
 end

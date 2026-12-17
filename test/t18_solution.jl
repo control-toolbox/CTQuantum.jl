@@ -6,6 +6,7 @@ module SolutionTests
 using quOC, Test, LinearAlgebra, Random
 import quOC, NLPModels
 import OptimalControlModels as OCM
+using OptimalControlModels.TestKit: check_solution
 
 # a criterion to maximise, two constraints on the control, one on the state at an interior instant
 flip() = @def begin
@@ -203,6 +204,117 @@ end
     zL = zeros(7); zL[7] = 2.0
     s = quOC._with(r; multipliers = (y = r.multipliers.y, zL, zU = zeros(7)))
     @test quOC.solution_multipliers(qu, prob, s).variable.lower == 0
+end
+
+# -∫ ∂H/∂u over each interval, without the multipliers, against the gradient of the solver weighted by the multipliers of the
+# constraints on the state (Gauss, 3 points): the costate is right when they are equal
+function average_error(qu, prob, r, sol)
+    m, N, q = prob.model.m, prob.N, prob.model.q
+    o = r.options
+    nlp = quOC.quNLPModel(prob; r.substeps, layout = o.layout.candidate, o.composition, o.grouping, o.dense_max, threaded = false)
+    κ = vcat(repeat(nlp.κu, N), nlp.κv)
+    x = vcat(vec(r.u), r.v) ./ κ
+    y = zeros(nlp.meta.ncon)
+    i = nlp.nc*N+1:nlp.nc*N+nlp.nd
+    y[i] = r.multipliers.y[i]
+    G = NLPModels.grad(nlp, x) ./ κ
+    isempty(y) || (G += NLPModels.jtprod(nlp, x, y) ./ κ)
+    G = reshape(G[1:m*N], m, N)
+    t = OCM.time_grid(sol)
+    h = t[2] - t[1]
+    f! = OCM.dynamics(qu)
+    arg(w) = m == 1 ? w[1] : w
+    H(s, w) = (X = OCM.state(sol)(s); d = zero(X); f!(d, s, X, arg(w), q == 0 ? nothing : OCM.variable(sol)); real(dot(OCM.costate(sol)(s), d)))
+    c = sqrt(3 / 5) / 2
+    e = 0.0
+    for j in 1:N, i in 1:m
+        δ = 1e-4 .* (1:m .== i)
+        I = h * sum(w * (H(s, r.u[:, j] + δ) - H(s, r.u[:, j] - δ)) / 2e-4 for (w, s) in
+                    ((5 / 18, t[j] + h * (0.5 - c)), (8 / 18, t[j] + h / 2), (5 / 18, t[j] + h * (0.5 + c))))
+        e = max(e, abs(I + G[i, j]))
+    end
+    return e
+end
+
+stationarity(issues) = [i for i in issues if occursin("stationarity in the control", i.msg)]
+middles(sol) = (t = OCM.time_grid(sol); (t[1:end-1] .+ t[2:end]) ./ 2)
+
+@testset "solution and costate: $name" for (name, qu, kw) in (
+        ("max, interior point", flip(), (;)), ("free final time", shortest(), (; u0 = fill(0.8, 1, 20), v0 = 3.5)),
+        ("variable, static, equal bounds", gate(), (; solver = :ipopt)), ("several points", points(), (;)), ("no bounds", free(), (;)),
+        ("split", gate(), (; solver = :ipopt, dense_max = 0, substeps = 4)))
+    N = 20
+    prob, r = solved(qu; N, kw...)
+    sol = quOC.build_solution(qu, prob, r)
+    @test sol isa OCM.Solution
+    X, P = OCM.state(sol), OCM.costate(sol)
+    # nothing is computed or kept before a reading
+    S = P.start
+    @test X.last.Q === nothing && P.last.Q === nothing && S.p0 === nothing && isempty(S.jumps) && S.built
+    t = OCM.time_grid(sol)
+    t0, tf = t[1], t[end]
+    @test t0 == OCM.initial_time(qu) && tf == OCM.final_time(qu, OCM.variable(sol))
+    @test OCM.objective(sol) ≈ OCM.mayer(qu)(X(t0), X(tf), OCM.variable(sol)) atol = 1e-12
+    @test OCM.successful(sol) && OCM.status(sol) === :converged && OCM.iterations(sol) == r.total_iterations
+    @test 0 <= OCM.constraints_violation(sol) <= 1e-6 && OCM.computed_violation(sol) <= 1e-6
+    # the costate, at its first reading at the final time, is the one that the seeds give there
+    ptf = copy(P(tf))
+    @test S.p0 !== nothing && S.prob === nothing && length(S.jumps) == length(unique(j for j in quOC.point_indices(prob) if j < N))
+    Λ = quOC.CostateStart(prob, S.layout, r.u, r.v, S.y, quOC.DEFAULT_FUNCTIONAL_BACKEND, 1, S.initial, true, nothing, S.jumps)
+    @test vec(ptf) ≈ -2 .* vec(quOC._combined_seed(Λ, N, reshape(X(tf), quOC.dimension(prob.model), :))) atol = 1e-11
+    for (j, J) in S.jumps
+        @test vec(P(t[j+1])) - vec(P(t[j+1] - 1e-9)) ≈ vec(J) atol = 1e-6
+    end
+    e = average_error(qu, prob, r, sol)
+    @test e <= (name == "split" ? 1e-7 : 1e-9)
+    # the maximum principle: only the stationarity, which holds on average over an interval, and the jump are reported
+    issues = check_solution(sol; grid = middles(sol))
+    other = [i.msg for i in issues if !occursin("stationarity in the control", i.msg) && !occursin("the jump of the costate", i.msg)]
+    @info "solution, $name" average = e length(issues) other
+    @test isempty(other)
+end
+
+@testset "the stationarity is that of the discretisation" begin
+    d = map((20, 40)) do N
+        prob, r = solved(gate(); N, solver = :ipopt)
+        sol = quOC.build_solution(gate(), prob, r)
+        tol = 1.0
+        while isempty(stationarity(check_solution(sol; grid = middles(sol), tol))) && tol > 1e-9
+            tol /= 1.2
+        end
+        tol
+    end
+    @info "largest defect of the stationarity at the middles, N = 20 and 40" d
+    @test d[1] >= 3 * d[2]
+end
+
+@testset "a solve that stops" begin
+    qu = free()
+    cases = [((; g_target = 0.2), :target), ((; callback = s -> s.iteration >= 2), :user_stop), ((; max_iter = 2), :max_iter),
+             ((; max_time = 1e-3), :max_time)]
+    for (kw, status) in cases
+        prob, r = solved(qu; N = 12, retry = :none, seed = 3, kw...)
+        sol = quOC.build_solution(qu, prob, r; notes = ["a warning"])
+        @test OCM.status(sol) === r.status === status
+        @test OCM.successful(sol) == r.converged && occursin("a warning", OCM.message(sol))
+        @test OCM.costate(sol)(0.3) isa Vector{ComplexF64}
+        @test average_error(qu, prob, r, sol) <= 1e-9
+    end
+    qu = shortest()
+    prob, r = solved(qu; N = 6, max_iter = 1, retry = :none, u0 = fill(0.8, 1, 6), v0 = 3.5)
+    @test_throws "not after the initial time" quOC.build_solution(qu, prob, quOC._with(r; v = [1 - 1e-8]))
+    @test_throws "not after the initial time" quOC.build_solution(qu, prob, quOC._with(r; v = [NaN]))
+end
+
+@testset "infos" begin
+    qu = flip()
+    prob, r = solved(qu; N = 10)
+    i = OCM.infos(quOC.build_solution(qu, prob, r))
+    @test Set(keys(i)) == Set([:verification, :substeps, :refined, :history, :solver_status, :last_iterations, :optimality,
+                               :primal_infeasibility, :options, :timings, :passes, :counters, :drift, :layout, :analysis, :active_path,
+                               :constraints, :solver_multipliers])
+    @test i[:verification].g_exact ≈ -r.verification.g_exact && Set(keys(i[:constraints])) == Set([:drives, :halfway])
+    @test i[:solver_multipliers].y == r.multipliers.y
 end
 
 end
