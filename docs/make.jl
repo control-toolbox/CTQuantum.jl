@@ -100,7 +100,7 @@ makedocs(;
         "Getting started" => ["Installation" => "getting-started/installation.md", "Tutorial" => "getting-started/tutorial.md",
                               "Examples" => "examples/gallery.md"],
         "Modelling" => ["Defining a problem" => "problem.md"],
-        "Solve" => ["Overview" => "solve/overview.md", "Options" => "solve/options.md", "GPU" => "solve/gpu.md",
+        "Solve" => ["Overview" => "solve/overview.md", "The solution" => "solve/solution.md", "Options" => "solve/options.md", "GPU" => "solve/gpu.md",
                     "When a solve fails" => "solve/failures.md", "With an agent" => "solve/agents.md"],
         "Reference" => ["Method" => "method.md", "API" => "api.md"],
     ])

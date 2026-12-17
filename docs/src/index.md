@@ -90,7 +90,7 @@ plot(t, control(sol)(t)'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" 
 | [Tutorial](@ref tutorial) | A first gate, how to check it, constraints, minimum time, a larger chain. |
 | [Examples](@ref examples-gallery) | Complete problems: gates, states, an energy, a minimum time, with their results on a GPU. |
 | [Defining a problem](@ref problem) | All that can be written in a model for quOC.jl, and what cannot. |
-| [Solve](@ref solve-overview) | How `solve` works, [all its options](@ref solve-options), the [GPU](@ref solve-gpu), [what to do when it fails](@ref solve-failures), and [how to call it from an agent](@ref solve-agents). |
+| [Solve](@ref solve-overview) | How `solve` works, [the solution](@ref solve-solution) it returns, [all its options](@ref solve-options), the [GPU](@ref solve-gpu), [what to do when it fails](@ref solve-failures), and [how to call it from an agent](@ref solve-agents). |
 | [Reference](@ref method) | The method in short, and the [API](@ref api). |
 
 ## Acknowledgements
