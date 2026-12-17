@@ -72,15 +72,15 @@ end
 No matrix of the whole system is written, nor formed: `Z₁*Z₂` is a term on two sites, and `solve` uses this structure.
 
 ```@example main
-r = solve(qu; N = 50)
-(r.converged, r.g)
+sol = solve(qu; N = 50)
 ```
 
-The controls are in `r.u`, one row per control and one column per interval of the grid `r.t`:
+The result is a *solution*, whose controls, state and costate are functions of the time:
 
 ```@example main
 using Plots
-plot(r.t, [r.u r.u[:, end]]'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" "u₄"], xlabel = "t")
+t = time_grid(sol)
+plot(t, control(sol)(t)'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" "u₄"], xlabel = "t")
 ```
 
 ## Where to go next

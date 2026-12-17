@@ -27,6 +27,6 @@ qu = @def begin
 end
 
 options = (; N = 200)
-r = solve(qu; options...)
+sol = solve(qu; options...)
 
-# The population of the third levels at half time is `r.constraints[:leakage]`.
+# The population of the third levels at half time is `infos(sol)[:constraints][:leakage]`.

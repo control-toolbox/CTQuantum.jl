@@ -21,6 +21,6 @@ qu = @def begin
 end
 
 options = (; N = 300, g_target = 1e-8)
-r = solve(qu; options...)
+sol = solve(qu; options...)
 
-# The values of the constraint on the 300 intervals are in `r.constraints[:amplitude]`.
+# The values of the constraint on the 300 intervals are in `infos(sol)[:constraints][:amplitude]`.

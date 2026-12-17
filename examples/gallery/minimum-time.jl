@@ -44,8 +44,8 @@ qu = @def begin
     tf → min
 end
 
-options = (; N = 100, u0 = start.u, v0 = 12.0, solver = :ipopt)
-r = solve(qu; options...)
+options = (; N = 100, u0 = values(control(start)), v0 = 12.0, solver = :ipopt)
+sol = solve(qu; options...)
 
-# The time found is `r.g`, which is also `r.v[1]`, and `r.t` is the grid in the time of the model. It is a local minimum:
-# try both solvers and several starts. Here, MadNLP ends at a longer time than Ipopt.
+# The time found is `objective(sol)`, which is also `variable(sol)`, and `time_grid(sol)` is the grid in the time of the
+# model. It is a local minimum: try both solvers and several starts. Here, MadNLP ends at a longer time than Ipopt.

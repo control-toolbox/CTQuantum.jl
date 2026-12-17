@@ -50,7 +50,7 @@ function _model_result(qu::quModel, r::SolveResult)
 end
 
 """
-    solve(qu; N = $DEFAULT_N, options...) -> SolveResult
+    solve(qu; N = $DEFAULT_N, options...) -> Solution
 
 Solves the quantum optimal control problem `qu`, a model of OptimalControlModels written with `@def` (or with its
 functional interface), for controls that are constant on each of the `N` intervals of a uniform grid.
@@ -68,8 +68,8 @@ qu = @def begin
     -ones(4) ≤ u(t) ≤ ones(4)
     gate_infidelity(q(10), CNOT) → min
 end
-r = solve(qu)
-r.converged, r.g          # r.t and r.u have the grid and the controls
+sol = solve(qu)
+successful(sol), objective(sol)      # control(sol) and state(sol) are functions of the time
 ```
 
 The main options; `option_table()` lists them all, as data, and `?quOC.SolveOptions` as a page:
@@ -82,9 +82,23 @@ The main options; `option_table()` lists them all, as data, and `?quOC.SolveOpti
 - `multistart`: the number of starts tried;
 - `solver`: `:madnlp` or `:ipopt`.
 
-The result is a `SolveResult`, in the terms of the model. Its controls are checked by a more accurate propagation, and the
-substeps of the integration are doubled when needed. `converged` says that the solver met its tolerance, or that the target
-is reached when there is one: a local minimum converges too, so look at `g` as well.
+The result is a `Solution` of OptimalControlModels, read with its functions: `time_grid(sol)`, `control(sol)`, `state(sol)`,
+`costate(sol)`, `variable(sol)`, `objective(sol)`, `status(sol)`, `successful(sol)`, `iterations(sol)`, `multiplier(sol, label)`.
+`values(control(sol))` has the controls on the intervals, one column each. The state and the costate are computed when they are
+read, with the propagation of the solve.
+
+The controls are checked by a more accurate propagation, and the substeps of the integration are doubled when needed.
+`successful(sol)` says that the solver met its tolerance, or that the target is reached when there is one: a local minimum
+converges too, so look at the cost as well. `infos(sol)` is a dictionary of what is specific to quOC.jl:
+
+- `:verification`: the check, where `g_exact` is the cost by the more accurate propagation, the value to report;
+- `:constraints`: the values of the constraints, by label;
+- `:options`: the options used, each `:auto` replaced by the choice made, with the `rules` behind them;
+- `:refined`, `:substeps`, `:history`, `:solver_status`, `:last_iterations`, `:optimality`, `:primal_infeasibility`,
+  `:timings`, `:passes`, `:counters`, `:drift`, `:layout`, `:analysis`, `:active_path`, `:solver_multipliers`: how it went.
+
+A solve that stops early, or fails, gives a solution too, with `successful(sol) == false`. It is an error only when it ends at
+a final time that is not after the initial one, which bounds on the final time prevent.
 
 **Scope.** The terms of the Hamiltonian act on one or two sites and do not depend explicitly on the time; the cost is a
 final cost; the state can be constrained at given instants. The final time can be free. Any other model is refused, with the
@@ -93,8 +107,11 @@ reasons. A constraint on the state is imposed at the nearest instant of the grid
 See also `autotune`, `propagate`, `propagate_exact`.
 """
 function solve(qu::quModel; N::Integer = DEFAULT_N, options...)
-    prob = convert_problem(qu; N)
-    return _model_result(qu, solve_problem(prob; _problem_options(qu, prob, options)..., _model = model_record(qu)))
+    notes = String[]
+    prob = convert_problem(qu; N, notes)
+    r = solve_problem(prob; _problem_options(qu, prob, options)..., _model = model_record(qu), _kept = notes)
+    return build_solution(qu, prob, r; notes, vscale = get(options, :vscale, 1.0),
+                          functional_backend = get(options, :functional_backend, DEFAULT_FUNCTIONAL_BACKEND))
 end
 
 """
@@ -102,7 +119,7 @@ end
 
 The options that `solve(qu; N, device, options...)` would use on this machine, without solving: every `:auto` is replaced by
 what is chosen, and `rules` gives the reason of each choice. The result is read as a `NamedTuple` (`a.barrier`,
-`a.rules.barrier`) and displayed as a table. `SolveResult.options` has the same fields after a solve.
+`a.rules.barrier`) and displayed as a table. `infos(sol)[:options]` has the same fields after a solve.
 """
 function autotune(qu::quModel; N::Integer = DEFAULT_N, device = :cpu, options...)
     prob = convert_problem(qu; N)
@@ -136,15 +153,15 @@ const PROPAGATE_KEYWORDS = (:device, :composition, :layout, :class_order, :group
 
 """
     propagate(qu, u, v = Float64[]; trajectory = true, substeps = 4, device = :cpu, ...) -> (; t, q)
-    propagate(qu, r::SolveResult; ...)
+    propagate(sol::Solution; ...)
 
 The state of the model `qu` under the controls `u`, constant on each interval of a uniform grid, and the variable `v`: the
 `N + 1` instants `t`, in the time of the model, and the state `q[j]` at `t[j]`. `u` has one row per control and one column
 per interval, and gives the number `N` of intervals. With `trajectory = false`, `t` and `q` have the final time only, which
-saves memory on a large problem.
+saves memory on a large problem. To read the state of a solution at a few instants, `state(sol)(t)` is enough.
 
-The propagation is that of `solve`, with `substeps` steps of splitting per interval. When a result is given, its steps, its
-composition and its layers are used, unless keywords say otherwise. See `propagate_exact` for a reference without splitting.
+The propagation is that of `solve`, with `substeps` steps of splitting per interval. For a solution of `solve`, its
+steps, its composition and its layers are used, unless keywords say otherwise. See `propagate_exact` for a reference without splitting.
 """
 function propagate(qu::quModel, u, v = Float64[]; trajectory::Bool = true, substeps::Integer = 4, kwargs...)
     for k in keys(kwargs)
@@ -154,14 +171,41 @@ function propagate(qu::quModel, u, v = Float64[]; trajectory::Bool = true, subst
     prob, U, w, t = _propagation(qu, u, v, trajectory)
     return _trajectory(qu, propagate(prob, U, w; substeps, v_measure = w, kwargs...), t, trajectory)
 end
-function propagate(qu::quModel, r::SolveResult; kwargs...)
-    o = r.options                                    # the same layers and composition as in the solve
-    return propagate(qu, r.u, r.v; r.substeps, o.composition, o.grouping, o.dense_max, layout = o.layout.candidate, o.class_order, kwargs...)
+function propagate(sol::OCM.Solution; kwargs...)
+    qu, u, v = _solved_controls(sol)
+    o = _solved_options(sol)                         # the same layers and composition as in the solve
+    o === nothing && return propagate(qu, u, v; kwargs...)
+    return propagate(qu, u, v; o.substeps, o.composition, o.grouping, o.dense_max, layout = o.layout.candidate, o.class_order, kwargs...)
+end
+
+# the model, the controls and the variable of a solution, as `propagate` takes them
+function _solved_controls(sol::OCM.Solution)
+    qu = OCM.model(sol)
+    qu isa quModel || throw(ArgumentError("the solution is not that of a quantum model"))
+    v = OCM.variable(sol)
+    v = v === nothing ? Float64[] : v isa Real ? [Float64(v)] : collect(Float64, v)
+    OCM.control_dimension(qu) == 0 && return qu, zeros(0, length(OCM.time_grid(sol)) - 1), v
+    X = OCM.control(sol)
+    u = values(X)
+    X isa OCM.Trajectories.SampledTrajectory && OCM.Trajectories.interpolation(X) isa OCM.Trajectories.PiecewiseConstant ||
+        throw(ArgumentError("the control of the solution is not given as constant on each interval of a grid"))
+    U = u isa AbstractMatrix ? Matrix{Float64}(u) : reshape(collect(Float64, u), 1, :)
+    t, t0, tf = OCM.time_grid(X), OCM.initial_time(sol), OCM.final_time(sol)
+    U = t[end] == tf ? U[:, 1:end-1] : U             # the value at the final time is of no interval
+    N = size(U, 2)
+    all(j -> abs(t[j] - (t0 + (j - 1) * (tf - t0) / N)) <= 1e-9 * (tf - t0), 1:N) ||
+        throw(ArgumentError("the grid of the control of the solution is not uniform"))
+    return qu, U, v
+end
+function _solved_options(sol)
+    d = OCM.infos(sol)
+    o = d isa AbstractDict ? get(d, :options, nothing) : nothing
+    return o isa ResolvedOptions ? o : nothing
 end
 
 """
     propagate_exact(qu, u, v = Float64[]; trajectory = true) -> (; t, q)
-    propagate_exact(qu, r::SolveResult; trajectory = true)
+    propagate_exact(sol::Solution; trajectory = true)
 
 As `propagate`, with the exponential of the full matrix of the Hamiltonian on each interval: exact up to rounding, for a
 check on a problem of moderate dimension (the cost grows as the cube of the dimension).
@@ -170,4 +214,4 @@ function propagate_exact(qu::quModel, u, v = Float64[]; trajectory::Bool = true)
     prob, U, w, t = _propagation(qu, u, v, trajectory)
     return _trajectory(qu, propagate_exact(prob, U, w), t, trajectory)
 end
-propagate_exact(qu::quModel, r::SolveResult; kwargs...) = propagate_exact(qu, r.u, r.v; kwargs...)
+propagate_exact(sol::OCM.Solution; kwargs...) = propagate_exact(_solved_controls(sol)...; kwargs...)

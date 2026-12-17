@@ -1,7 +1,7 @@
 # [Solve](@id solve-overview)
 
 ```julia
-r = solve(qu; N = 250, options...)
+sol = solve(qu; N = 250, options...)
 ```
 
 `qu` is the [model](@ref problem) and `N` the number of intervals on which the controls are constant. The [options](@ref solve-options) are all keywords, and the defaults are meant to work.
@@ -19,30 +19,42 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 
 ## The result
 
-| Field | Content |
+`sol` is a `Solution` of OptimalControlModels.jl, read with its functions, all in the terms of the model:
+
+| Function | Value |
 | --- | --- |
-| `converged` | Whether the solver met its tolerance, or `g_target` is reached, and, with `substeps = :auto`, the result is refined |
-| `status` | The reason of the end, in the table below |
-| `solver_status` | The status of the solver itself, as MadNLP or Ipopt gives it |
-| `g` | The cost, with the sign of the model |
-| `t`, `u`, `v` | The grid (`N + 1` instants), the controls (one row per control, one column per interval), the variable |
-| `constraints` | The values of the constraints, by label |
-| `verification` | The check: `g_exact`, the cost by the more accurate propagation; `Δ`, the largest gap with `g` and with the constraints on the state; `violation`, the largest violation of the latter |
-| `refined`, `substeps` | Whether `Δ ≤ refine_tol`, and the final number of steps per interval |
-| `total_iterations`, `timings`, `history` | What was done, with one entry of `history` per solve |
-| `options` | The options used, every `:auto` replaced by the choice made, and the reason of each in `options.rules` |
+| `successful(sol)` | Whether the solver met its tolerance, or `g_target` is reached, and, with `substeps = :auto`, the result is refined |
+| `status(sol)` | The reason of the end, in the table below |
+| `message(sol)` | The status of the solver itself, as MadNLP or Ipopt gives it, and the warnings of the solve |
+| `objective(sol)` | The cost |
+| `time_grid(sol)` | The `N + 1` instants of the grid |
+| `control(sol)`, `variable(sol)` | The controls, a function of the time constant on each interval, and the variable: `nothing` without one, a number when there is only one. `values(control(sol))` has the controls on the intervals, one column each (a vector for one control) |
+| `state(sol)`, `costate(sol)` | The state and the costate, functions of the time |
+| `multiplier(sol, label)` | The multipliers of a constraint |
+| `iterations(sol)` | The iterations of all the solves made |
+| `infos(sol)` | What is specific to quOC.jl, below |
+
+`infos(sol)` is a dictionary. Its main entries:
+
+| Key | Content |
+| --- | --- |
+| `:verification` | The check: `g_exact`, the cost by the more accurate propagation; `Δ`, the largest gap with the cost and with the constraints on the state; `violation`, the largest violation of the latter |
+| `:constraints` | The values of the constraints, by label |
+| `:refined`, `:substeps` | Whether `Δ ≤ refine_tol`, and the final number of steps per interval |
+| `:timings`, `:history` | What was done, with one entry of the history per solve |
+| `:options` | The options used, every `:auto` replaced by the choice made, and the reason of each in `rules` |
 
 | `status` | Meaning |
 | --- | --- |
-| `:converged` | The optimality conditions hold. It can be a local minimum: read `g` |
+| `:converged` | The optimality conditions hold. It can be a local minimum: read the cost |
 | `:target` | `g_target` is reached, also by the check |
 | `:target_missed` | The solver converged above `g_target`, or only the model is below it |
 | `:max_iter`, `:max_time` | A limit was reached; the result is the last iterate of the solver, which need not be the best one it saw |
 | `:stalled` | The cost stopped decreasing (`stall_window`) |
 | `:user_stop` | The `callback` returned `true` |
-| other | With MadNLP, its status, as `:restoration_failed` or `:infeasible_problem_detected`; with Ipopt, `:unknown` or `:infeasible`, and Ipopt's own status in `solver_status` |
+| other | With MadNLP, its status, as `:restoration_failed` or `:infeasible_problem_detected`; with Ipopt, `:unknown` or `:infeasible`, and Ipopt's own status in `message(sol)` |
 
-With `substeps = :auto`, `converged` is also `false` when the solver converged and the discretisation could not be refined enough; `refined` is then `false`. With a fixed `substeps`, `converged` follows the solver (or `g_target`), and `refined` only reports whether the gap is below `refine_tol`.
+With `substeps = :auto`, `successful(sol)` is also `false` when the solver converged and the discretisation could not be refined enough; `infos(sol)[:refined]` is then `false`. With a fixed `substeps`, `successful(sol)` follows the solver (or `g_target`), and `:refined` only reports whether the gap is below `refine_tol`.
 
 ## Looking at the choices
 
@@ -65,10 +77,10 @@ autotune(qu; N = 100)
 
 ## Checking by hand
 
-`propagate(qu, r)` gives the state at every instant, with the steps of the solve, and `propagate_exact(qu, r)` with exact exponentials. Both also take controls that do not come from a solve: `propagate(qu, u, v)`.
+`propagate(sol)` gives the state at every instant of the grid, with the steps of the solve, and `propagate_exact(sol)` with exact exponentials. Both also take controls that do not come from a solve: `propagate(qu, u, v)`.
 
 ```@example overview
-r = solve(qu; N = 100)
-e = propagate_exact(qu, r)
-(r.g, transfer_infidelity(e.q[end], [1, 0, 0, 1] / √2))
+sol = solve(qu; N = 100)
+e = propagate_exact(sol)
+(objective(sol), transfer_infidelity(e.q[end], [1, 0, 0, 1] / √2))
 ```

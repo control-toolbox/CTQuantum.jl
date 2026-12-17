@@ -81,8 +81,8 @@ end
 """
     ResolvedOptions
 
-The options of a solve as resolved, with the rule behind each choice: the value of `autotune` and the field `options`
-of `SolveResult`. Read it as a `NamedTuple` (`a.barrier`, `a[:barrier]`, `keys(a)`, `pairs(a)`, `a.rules.barrier`;
+The options of a solve as resolved, with the rule behind each choice: the value of `autotune`, and
+`infos(sol)[:options]` after a solve. Read it as a `NamedTuple` (`a.barrier`, `a[:barrier]`, `keys(a)`, `pairs(a)`, `a.rules.barrier`;
 `NamedTuple(a)` converts). It is displayed as a table: the options chosen by a rule and those that differ from their
 default. The options of the device that is not used are left out.
 """
@@ -130,7 +130,7 @@ end
 """
     SolveResult
 
-The result of `solve`:
+The result of `solve_problem`, internal: `solve` gives a `Solution` of OptimalControlModels built from it (solution.jl).
 
 - `t`: the `N + 1` instants of the grid, in the time of the model, also with a free final time;
 - `u` (`m × N`), `v`: the solution; `u[:, j]` is the control on `[t[j], t[j+1]]`;

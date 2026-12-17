@@ -2,10 +2,10 @@
 
 ```julia
 using quOC, CUDA
-r = solve(qu; device = :gpu)
+sol = solve(qu; device = :gpu)
 ```
 
-Nothing else changes in the model. The result may differ by the error of the splitting: on a small system the GPU can group the terms into other layers than the CPU, and `propagate(qu, r; device = :gpu)` reproduces the layers of the solve `r`. The propagation and its gradient run on the GPU, which is where the time goes on a large system; the optimisation solver stays on the CPU. One NVIDIA GPU is used.
+Nothing else changes in the model. The result may differ by the error of the splitting: on a small system the GPU can group the terms into other layers than the CPU, and `propagate(sol; device = :gpu)` reproduces the layers of the solve. The state and the costate of the solution are computed on the GPU too, when they are read, and kept on the CPU. The propagation and its gradient run on the GPU, which is where the time goes on a large system; the optimisation solver stays on the CPU. One NVIDIA GPU is used.
 
 ## When it is worth it
 

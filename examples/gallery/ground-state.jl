@@ -24,7 +24,7 @@ qu = @def begin
 end
 
 options = (; N = 100)
-r = solve(qu; options...)
+sol = solve(qu; options...)
 
 # The initial energy is $-1.25$, and the ground state has $-2.4936$: the lowest eigenvalue of
 # `hamiltonian_matrix(qu, 0.0, zeros(2p), nothing)`, since without control the Hamiltonian is the coupling itself. In a time
