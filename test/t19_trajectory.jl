@@ -3,7 +3,7 @@
 module TrajectoryTests
 
 using quOC, Test, LinearAlgebra, Random
-import quOC
+import quOC, KernelAbstractions
 import OptimalControlModels as OCM
 import OptimalControlModels.Trajectories as Tr
 
@@ -74,6 +74,18 @@ cases() = (("free final time", flip(), (; v0 = 3.5, substeps = 1)), ("gate, spli
     @test fetch.([Threads.@spawn(Z(t)) for t in ts]) == up
     # unitarity
     @test all(Q -> norm(reshape(Q, quOC.dimension(prob.model), :)' * reshape(Q, quOC.dimension(prob.model), :) - I) <= 1e-12, up)
+end
+
+@testset "with the device kernels, on the CPU backend: $name" for (name, qu, kw) in cases()
+    N = 6
+    prob, r = solved(qu; N, kw..., (haskey(kw, :v0) ? (; v0 = [kw.v0]) : (;))...)
+    X = quOC.state_trajectory(qu, prob, r)
+    Y = quOC.PropagatedTrajectory{size(X(first(X.times)))}(X.layout, X.model, X.u, X.v, X.h, X.times, X.start; backend = KernelAbstractions.CPU())
+    t0, tf = X.times
+    for s in (0.4, 0.1, 1.0)
+        @test Y(t0 + s * (tf - t0)) ≈ X(t0 + s * (tf - t0)) rtol = 1e-12
+    end
+    @test held(Y) isa Matrix{ComplexF64}
 end
 
 @testset "between two instants of the grid" begin

@@ -27,6 +27,8 @@ wherever it is cut. The readings from several tasks are done one after the other
   of `_jumps` gives those of the trajectory, at instants of the grid. The value at such an instant is that on the right;
 - `h`: the step of the converted problem, whose horizon is 1 for a free final time (`convert_problem`), while `times` is
   `(t0, tf)` in the time of the model. The conversion between the two is in `value_at` only;
+- `backend`: the KernelAbstractions backend of the passes, `nothing` for the CPU path. The value kept is on the host, and no
+  memory of the device is held between two readings;
 - `domain`: `times`, or an interval inside it (`with_domain`).
 """
 struct PropagatedTrajectory{S,F} <: OCMTrajectories.AbstractTrajectory{S}
@@ -38,14 +40,16 @@ struct PropagatedTrajectory{S,F} <: OCMTrajectories.AbstractTrajectory{S}
     times::Tuple{Float64,Float64}
     domain::Tuple{Float64,Float64}
     nblocks::Int
+    backend::Any
     start::F
     last::_LastValue
 end
 
-function PropagatedTrajectory{S}(layout::GateLayout, model::quHamiltonian, u, v, h, times, start::F; nblocks = 1) where {S,F}
+function PropagatedTrajectory{S}(layout::GateLayout, model::quHamiltonian, u, v, h, times, start::F; nblocks = 1,
+                                 backend = nothing) where {S,F}
     size(u, 2) >= 1 || throw(ArgumentError("a trajectory has at least one interval"))
     # copies: the caller may change its own arrays, and the propagation comes later
-    return PropagatedTrajectory{S,F}(layout, model, copy(u), copy(v), h, times, times, nblocks, start, _LastValue())
+    return PropagatedTrajectory{S,F}(layout, model, copy(u), copy(v), h, times, times, nblocks, backend, start, _LastValue())
 end
 
 # the instants of the grid that are in the domain
@@ -66,7 +70,7 @@ function OCMTrajectories.with_domain(X::PropagatedTrajectory{S,F}, d::Tuple{Real
     t0 <= a < b <= tf ||
         throw(OCM.IncorrectArgument("the domain [$a, $b] is not an interval of [$t0, $tf], where the " *
                                     "trajectory is defined"))
-    return PropagatedTrajectory{S,F}(X.layout, X.model, X.u, X.v, X.h, X.times, (a, b), X.nblocks, X.start, X.last)
+    return PropagatedTrajectory{S,F}(X.layout, X.model, X.u, X.v, X.h, X.times, (a, b), X.nblocks, X.backend, X.start, X.last)
 end
 
 # t as (j, θ): the instant j of the grid and the fraction θ ∈ [0, 1) of the interval after it. A time that rounding
@@ -84,7 +88,7 @@ end
 function OCMTrajectories.value_at(X::PropagatedTrajectory{S}, t) where {S}
     j, θ = _locate(X, Float64(t))
     Q = @lock X.last.lock _value_on_grid!(X, j)
-    θ > 0 && run_intervals!(Q, X.layout, X.model, view(X.u, :, j+1:j+1), X.v, θ * X.h; X.nblocks)
+    θ > 0 && run_intervals!(Q, X.layout, X.model, view(X.u, :, j+1:j+1), X.v, θ * X.h; X.nblocks, X.backend)
     return reshape(Q, S)
 end
 
@@ -106,11 +110,11 @@ function _value_on_grid!(X::PropagatedTrajectory, j::Int)
         L.Q, L.j = nothing, 0
         for (k, J) in _jumps(X.start)
             i < k <= j || continue
-            run_intervals!(Q, X.layout, X.model, view(X.u, :, i+1:k), X.v, X.h; X.nblocks)
+            run_intervals!(Q, X.layout, X.model, view(X.u, :, i+1:k), X.v, X.h; X.nblocks, X.backend)
             Q .+= J
             i = k
         end
-        i < j && run_intervals!(Q, X.layout, X.model, view(X.u, :, i+1:j), X.v, X.h; X.nblocks)
+        i < j && run_intervals!(Q, X.layout, X.model, view(X.u, :, i+1:j), X.v, X.h; X.nblocks, X.backend)
         L.Q, L.j = Q, j
     end
     return copy(Q)
@@ -140,8 +144,10 @@ function state_trajectory(qu::OCMQuantum.quModel, prob::quProblem, r)
     t = shooting_grid(qu, r.v, prob.N)
     E() = OCMQuantum.initial_state(qu)                   # made by the model at each call
     return PropagatedTrajectory{size(E())}(solve_layout(prob, r), prob.model, r.u, r.v, timestep(prob), (t[1], t[end]), E;
-                                           nblocks = _solve_blocks(prob, r, E()))
+                                           nblocks = _solve_blocks(prob, r, E()), backend = _solve_backend(r))
 end
+# where the passes of the solve ran
+_solve_backend(r) = r.options.device === :gpu ? gpu_backend() : nothing
 _solve_blocks(prob, r, E) =
     r.options.threaded === true ? pass_blocks(:auto, dimension(prob.model), length(E) ÷ dimension(prob.model)) : 1
 
@@ -168,6 +174,7 @@ mutable struct CostateStart{E}
     y::Vector{Float64}                          # of the constraints on the state, in the order of prob.points
     functional_backend::Any
     nblocks::Int
+    backend::Any
     initial::E                                  # the initial state, a function without argument
     built::Bool
     p0::Union{Nothing,Matrix{ComplexF64}}
@@ -212,7 +219,7 @@ function _compute!(S::CostateStart)
     seeds = Pair{Int,Matrix{ComplexF64}}[]
     i = 0
     for j in instants
-        run_intervals!(Q, S.layout, model, view(S.u, :, i+1:j), S.v, h; S.nblocks)
+        run_intervals!(Q, S.layout, model, view(S.u, :, i+1:j), S.v, h; S.nblocks, S.backend)
         push!(seeds, j => _combined_seed(S, j, Q))
         i = j
     end
@@ -221,7 +228,7 @@ function _compute!(S::CostateStart)
     Λ = copy(last(seeds).second)
     for l in length(seeds):-1:1
         j, i = seeds[l].first, l == 1 ? 0 : seeds[l-1].first
-        run_intervals!(Λ, S.layout, model, view(S.u, :, j:-1:i+1), S.v, -h; S.nblocks)
+        run_intervals!(Λ, S.layout, model, view(S.u, :, j:-1:i+1), S.v, -h; S.nblocks, S.backend)
         l > 1 && (Λ .+= seeds[l-1].second)
     end
     S.jumps = [j => 2 .* s for (j, s) in seeds if j < N]
@@ -241,12 +248,12 @@ function costate_trajectory(qu::OCMQuantum.quModel, prob::quProblem, r; function
     t = shooting_grid(qu, r.v, prob.N)
     lay = solve_layout(prob, r)
     E() = OCMQuantum.initial_state(qu)
-    nblocks = _solve_blocks(prob, r, E())
+    nblocks, backend = _solve_blocks(prob, r, E()), _solve_backend(r)
     nc, nd = length(prob.clo), sum(p -> length(p.lo), prob.points; init = 0)
     # as the solution gives them: a solve that stops early can leave a multiplier of the wrong sign, read as zero
     bounds(f) = reduce(vcat, (getfield(p, f) for p in prob.points); init = Float64[])
     μ = _row_parts(r.multipliers.y[nc*prob.N+1:nc*prob.N+nd], bounds(:lo), bounds(:up))
     y = μ.upper .- μ.lower .- μ.equality
-    start = CostateStart(prob, lay, copy(r.u), copy(r.v), y, functional_backend, nblocks, E, false, nothing, Pair{Int,Matrix{ComplexF64}}[])
-    return PropagatedTrajectory{size(E())}(lay, prob.model, r.u, r.v, timestep(prob), (t[1], t[end]), start; nblocks)
+    start = CostateStart(prob, lay, copy(r.u), copy(r.v), y, functional_backend, nblocks, backend, E, false, nothing, Pair{Int,Matrix{ComplexF64}}[])
+    return PropagatedTrajectory{size(E())}(lay, prob.model, r.u, r.v, timestep(prob), (t[1], t[end]), start; nblocks, backend)
 end

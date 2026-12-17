@@ -174,18 +174,20 @@ function run_blocks!(P, Q::AbstractArray{ComplexF64,3}, stored::AbstractVector{<
 end
 
 """
-    run_intervals!(Q, lay, model, u, v, h; nblocks = 1) -> Q
+    run_intervals!(Q, lay, model, u, v, h; nblocks = 1, backend = nothing) -> Q
 
 The pass over the intervals of the controls `u` (`m × M`, step `h`) from the state in `Q` (`n × ncol`), in place, with the
 layout `lay`, on `nblocks` blocks of columns (one task each). The tables are those of these intervals only, and are
-dropped at the end. With `lay.merge = :interior`, a pass cut at any instants of the grid does the same operations.
+dropped at the end. With `lay.merge = :interior`, a pass cut at any instants of the grid does the same operations. With a
+KernelAbstractions `backend`, the pass runs there, on a copy of `Q`, and the memory it takes on the device is released.
 """
 function run_intervals!(Q::AbstractMatrix{ComplexF64}, lay::GateLayout, model::quHamiltonian, u::AbstractMatrix, v, h::Real;
-                        nblocks::Integer = 1)
+                        nblocks::Integer = 1, backend = nothing)
     M = size(u, 2)
     T = GateTables(lay, M, h)
     update_tables!(T, model, u, v)
     ops = op_sequence(lay, M)
+    backend === nothing || return _run_on_device!(Q, T, ops, backend)
     Q3 = reshape(Q, size(Q, 1), size(Q, 2), 1)
     blocks = column_blocks(size(Q, 2), nblocks)
     if length(blocks) == 1
@@ -197,6 +199,29 @@ function run_intervals!(Q::AbstractMatrix{ComplexF64}, lay::GateLayout, model::q
     end
     return Q
 end
+
+function _run_on_device!(Q::AbstractMatrix{ComplexF64}, T::GateTables, ops::Vector{Op}, backend)
+    DT = DeviceTables(T, backend; workgroupsize = default_workgroupsize(backend))
+    # a matrix, which the kernels use as it is: a reshaped array is one more reference to its memory, which is then kept
+    Qd = KernelAbstractions.allocate(backend, ComplexF64, size(Q))
+    try
+        upload!(DT)
+        copyto!(Qd, Q)
+        run_ops_ka!(Qd, DT, ops)
+        copyto!(Q, Qd)
+        KernelAbstractions.synchronize(backend)
+        _count!(:states_down, sizeof(Q))
+    finally
+        # at once, not at the next garbage collection: with the cache, where the kernels keep their own tables
+        foreach(_free!, (Qd, DT.G, DT.dcoef, DT.dg, DT.phase, DT.bases, DT.offs, DT.class_diag))
+        foreach(_free!, values(DT.cache))
+    end
+    return Q
+end
+# the device arrays in `x`, an array, a vector of arrays, or a tuple or a struct that has some; nothing for those of the host
+_free!(x::AbstractArray{<:Number}) = KernelAbstractions.unsafe_free!(x)
+_free!(x::AbstractArray) = eltype(x) <: AbstractArray ? foreach(_free!, x) : nothing
+_free!(x) = foreach(i -> isdefined(x, i) && _free!(getfield(x, i)), 1:nfields(x))
 
 """
     measured_errors(prob, cands; substeps, composition = :bm4, layout_intervals = 10,
