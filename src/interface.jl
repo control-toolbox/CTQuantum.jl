@@ -38,9 +38,7 @@ _model_options(qu, ro::ResolvedOptions) =
     _maximised(qu) && ro.g_target !== nothing ? _merge_options(ro, (; g_target = -ro.g_target)) : ro
 
 function _model_result(qu::quModel, r::SolveResult)
-    # not `shooting_grid`, which refuses a final time that is not after t0: a solve that fails can end there
-    N, t0, tf = size(r.u, 2), Float64(OCM.initial_time(qu, r.v)), Float64(OCM.final_time(qu, r.v))
-    t = isfinite(tf) ? collect(range(t0, tf; length = N + 1)) : fill(NaN, N + 1)
+    t = _grid(qu, r.v, size(r.u, 2))
     r = _with(r; t, constraints = labelled_constraints(qu, r.c, r.d, r.h, r.u, r.v),
               options = _model_options(qu, r.options))
     _maximised(qu) || return r
