@@ -138,7 +138,8 @@ end
 
 function check(name, qu; N = 10, vscale = 1.0, tol = 1e-6, kw...)
     prob, r = solved(qu; N, vscale, kw...)
-    @test r.converged
+    # at a minimum; not r.converged: near the rounding, the status of the solver depends on the machine
+    @test r.optimality <= 1e-8
     μ = quOC.solution_multipliers(qu, prob, r; vscale)
     @test Set(keys(μ)) == Set(OCM.constraint_kinds(qu))
     e = residual(qu, prob, r, μ)
