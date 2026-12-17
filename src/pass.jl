@@ -174,6 +174,31 @@ function run_blocks!(P, Q::AbstractArray{ComplexF64,3}, stored::AbstractVector{<
 end
 
 """
+    run_intervals!(Q, lay, model, u, v, h; nblocks = 1) -> Q
+
+The pass over the intervals of the controls `u` (`m × M`, step `h`) from the state in `Q` (`n × ncol`), in place, with the
+layout `lay`, on `nblocks` blocks of columns (one task each). The tables are those of these intervals only, and are
+dropped at the end. With `lay.merge = :interior`, a pass cut at any instants of the grid does the same operations.
+"""
+function run_intervals!(Q::AbstractMatrix{ComplexF64}, lay::GateLayout, model::quHamiltonian, u::AbstractMatrix, v, h::Real;
+                        nblocks::Integer = 1)
+    M = size(u, 2)
+    T = GateTables(lay, M, h)
+    update_tables!(T, model, u, v)
+    ops = op_sequence(lay, M)
+    Q3 = reshape(Q, size(Q, 1), size(Q, 2), 1)
+    blocks = column_blocks(size(Q, 2), nblocks)
+    if length(blocks) == 1
+        run_ops!(Q3, T, ops, ApplyWork(T; threaded = false))
+    else
+        @sync for r in blocks
+            Threads.@spawn run_ops!(view(Q3, :, r, :), T, ops, ApplyWork(T; threaded = false))
+        end
+    end
+    return Q
+end
+
+"""
     measured_errors(prob, cands; substeps, composition = :bm4, layout_intervals = 10,
                     verify_columns = 8, draws = 1, rng = Xoshiro(0x55), threaded) -> Vector{Float64}
     measured_errors(prob, an::LayerAnalysis; ...)
