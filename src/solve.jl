@@ -971,7 +971,7 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
     hist = NamedTuple[(probe = o.seed + k - 1, status = p.status, iterations = p.total_iterations, g = p.g)
                       for (k, p) in enumerate(probes)]
     vals = (; multistart = o.multistart, multistart_iter = o.multistart_iter, seed = o.seed, u0 = nothing, v0 = _brief(o.v0))
-    rule = "probes of multistart_iter iterations from the seeded starts, the best continued with barrier = :monotone, mu_init = 1e-6"
+    rule = "probes of multistart_iter iterations from the seeded starts, the best continued with barrier = :monotone (:loqo when given), mu_init = 1e-6"
     if stop === :none && time() >= clock.deadline
         stop = :max_time
     end
@@ -990,7 +990,7 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
         return _mark_stopped(_with_options(r, vals, (; multistart = rule * "; stopped before the continuation (the result is the best probe)")), stop)
     end
     r = solve_problem(prob; kwargs..., _clock = clock, _notes = notes, _note_start = false, multistart = 1, u0 = best.u, v0 = best.v,
-                      barrier = :monotone, mu_init = 1e-6)
+                      barrier = _second_barrier(o), mu_init = _WARM_MU_INIT)
     # the best probe was at g_target and no solver ran after it: its multipliers and optimality
     r.total_iterations == 0 && r.solver_status === :start_at_target &&
         (r = _with(r; multipliers = best.multipliers, optimality = best.optimality))
@@ -1125,11 +1125,11 @@ function autotune(prob::quProblem; device = :cpu, kwargs...)
     explicit = keys(kwargs)
     retry, rrule = _retry_rule(prob, o, explicit)
     # the options of the solve that runs first: the retry's first solve stops on a stall (MadNLP), a multistart
-    # continues with the monotone barrier from a small parameter
+    # continues with the monotone barrier (:loqo when given, as the other warm starts) from a small parameter
     ol = _set(o; retry = :none)
     stall, srule = retry === :multistart ? _retry_stall(o) : ((;), (;))
     ol = _set(ol; stall...)
-    o.multistart > 1 && (ol = _set(ol; barrier = :monotone, mu_init = 1e-6))
+    o.multistart > 1 && (ol = _set(ol; barrier = _second_barrier(o), mu_init = _WARM_MU_INIT))
     U, v = initial_guess(prob; u0 = o.u0, v0 = o.v0, seed = o.seed)
     s = o.substeps === :auto ? 1 : Int(o.substeps)
     nlp = _stage_model(prob, ol, U, v, s, nothing, _gpu_knobs(ol, explicit))
@@ -1142,7 +1142,7 @@ function autotune(prob::quProblem; device = :cpu, kwargs...)
     ro = _merge_options(ro, (; retry), (; retry = rrule, srule...))
     warmstart && (ro = _merge_options(ro, (; mu_init = _WARM_MU_INIT), (; mu_init = _WARM_START_RULE)))
     if o.multistart > 1
-        rule = "probes of multistart_iter iterations from the seeded starts, the best continued with barrier = :monotone, mu_init = 1e-6"
+        rule = "probes of multistart_iter iterations from the seeded starts, the best continued with barrier = :monotone (:loqo when given), mu_init = 1e-6"
         ro = _merge_options(ro, (; multistart = o.multistart, u0 = nothing),
                             (; multistart = rule, barrier = "the continuation of the best probe",
                              mu_init = "the continuation of the best probe"))

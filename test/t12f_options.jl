@@ -253,6 +253,11 @@ end
     @test rm.options.multistart == 2 && rm.options.barrier === :monotone && occursin("probes", rm.options.rules.multistart)
     am = autotune(prob; multistart = 2, multistart_iter = 5, substeps = 1)
     @test am.multistart == 2 && am.barrier === :monotone && am.mu_init == 1e-6
+    # an explicit :loqo is kept in the continuation, as in the other warm starts
+    al = autotune(prob; multistart = 2, multistart_iter = 5, substeps = 1, barrier = :loqo)
+    @test al.barrier === :loqo && al.mu_init == 1e-6 && occursin(":loqo when given", al.rules.multistart)
+    rl = solve_problem(prob; multistart = 2, multistart_iter = 5, substeps = 1, barrier = :loqo)
+    @test rl.options.barrier === :loqo
 end
 
 @testset "max_time: the whole solve, status :max_time" begin

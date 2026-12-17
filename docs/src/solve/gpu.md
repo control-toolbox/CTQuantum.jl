@@ -12,7 +12,7 @@ Nothing else changes in the model. The result may differ by the error of the spl
 It depends on the dimension ``n`` of the system and on the number of columns of the state.
 
 1. *A gate*, with its ``n`` columns: the CPU is as fast or faster below ``n = 48``, and the GPU is faster above, by a factor that grows with ``n``.
-2. *A state*, with one column: the CPU is as fast or faster up to ``n = 192``, and the GPU is faster from ``n = 256`` on, by less than a factor 2.
+2. *A state*, with one column: the CPU is close to the GPU up to ``n = 256`` (the GPU is 1.2 times faster there), and the GPU is 2.5 to 3 times faster from ``n = 384`` to ``n = 1024``. These factors are per iteration, for an H100 against 16 cores of an AMD EPYC 9124.
 
 The [large register](../examples/large-register.md), of dimension 768, shows what can be gained. The other [examples](@ref examples-gallery) were run on the same GPU, but most of them are small enough for a CPU.
 
