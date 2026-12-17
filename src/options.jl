@@ -53,7 +53,8 @@ const OPTION_SPECS = [
           "The NLP solver: MadNLP (`CompactLBFGS`, `SparseKKTSystem`) or Ipopt (limited memory). " *
           "When to change: Ipopt as a second opinion where MadNLP stalls (both are run in robustness studies); " *
           "with quOC's default settings neither is uniformly better (same order of iterations and time per " *
-          "iteration). `barrier`, `linear_solver`, `lbfgs_init_value` and `stall_window` are MadNLP only."),
+          "iteration); MadNLP converges on the B4 gates where Ipopt stalls (`p = 3` to 5), and on the B5(a) chains " *
+          "Ipopt was 1.4 to 15 times faster, with MUMPS in MadNLP (not measured again with `LDLSolver`). `barrier`, `linear_solver`, `lbfgs_init_value` and `stall_window` are MadNLP only."),
     _spec(:substeps, :auto, (:auto, "an integer ≥ 1"), "discretisation",
           "The substeps `s` per interval. `:auto`: solve with `s = 1`, verify, and while `Δ > refine_tol` and fewer " *
           "than `max_doublings` doublings, double `s` and solve again warm-started. " *
@@ -61,8 +62,9 @@ const OPTION_SPECS = [
           "`:auto` for a final solve. Resolved: the final `s`."),
     _spec(:composition, :bm4, (:bm4, :bm6, :yoshida, :strang), "discretisation",
           "The splitting composition: Blanes-Moan order 4, order 6, Yoshida, Strang. Default BM4: geometric " *
-          "mean of the solver time 0.61 of Yoshida's against 0.82 for BM6, and at least as fast " *
-          "as BM6 on every case measured. When to change: `:bm6` only as an accuracy check on a demanding case; " *
+          "mean of the solver time 0.61 of Yoshida's against 0.82 for BM6; in the benchmark of the compositions " *
+          "(CPU, H100, A100) BM6 takes 1.1 to 1.3 times the time of BM4 in geometric mean, and from 0.26 to 3.2 " *
+          "times case by case, through its iteration counts. When to change: `:bm6` only as an accuracy check on a demanding case; " *
           "`:strang` and `:yoshida` for comparisons."),
     _spec(:dense_max, 64, ("an integer ≥ 0",), "discretisation",
           "The largest `n` for which the dense candidate (one block, `D = n`) is considered by the layout selection; " *
@@ -74,7 +76,9 @@ const OPTION_SPECS = [
     _spec(:dense_max_verify, 1024, ("an integer ≥ 0",), "discretisation",
           "Up to this `n` the verification is against the dense propagator, above it the refinement " *
           "check `s` against `2s`. When to change: lower it when the dense " *
-          "verification is too slow or too large in memory; no measurement."),
+          "verification is too slow or too large in memory: at `n = 1024` it takes about 900 to 1000 s per solve on " *
+          "an H100, and at `n = 768` it took 498 of the 513 s of a short solve on an A100. A wall time far above " *
+          "the solver's time at these sizes is the verification."),
     _spec(:verify, true, (true, false), "discretisation",
           "Run the verification at the solution; `substeps = :auto` needs it. When to change: `false` for " *
           "probes and timings with a fixed `substeps` (it saves one dense or refined propagation)."),
@@ -89,8 +93,9 @@ const OPTION_SPECS = [
           "`CUDA.functional()`, `gpu_available()`), else an error. The NLP solver always runs on the CPU. When to " *
           "change (measured on B4 and B5(a), seconds per iteration): for gates (all `n` columns) the GPU wins from " *
           "`n = 48`, by 2.7 to 45 times from `n = 96`; below `n = 48` the CPU is as fast or faster (B5(a) `p = 4`, " *
-          "`n = 16`: 0.03 s against 0.68 s on an H100); for transfers (one column) the GPU wins about 2 times at " *
-          "`n = 768` and 1.5 to 2.4 times at `n = 1024`."),
+          "`n = 16`: 0.03 s against 0.68 s on an H100); for transfers (one column, one start per case, an H100 " *
+          "against 16 cores of an AMD EPYC 9124) the GPU is 1.2 times faster at `n = 256` and 2.5 to 3 times from " *
+          "`n = 384` to `n = 1024`."),
     _spec(:backward_kernel, :auto, (:auto, :k2a, :k2b), "device/kernels",
           "The backward kernel on the GPU. `:auto`: (2b) when every block has `D ≤ 16` (register path " *
           "`D ≤ 4`; shared accumulators for `D = 5, 6`; the owner variant from `D = 7`), the columns and accumulators fit in shared memory and the device rule " *
@@ -146,8 +151,9 @@ const OPTION_SPECS = [
           "When to change: set it for every probe and for runs under a job time limit."),
     _spec(:lbfgs_history, 100, ("an integer ≥ 1",), "NLP solver",
           "The limited-memory history. When to change: keep 100; not below 60. Measured (B0 and " *
-          "B1, MadNLP / Ipopt iterations): history 20 fails on the B1 gate and the B0 minimum time, which " *
-          "converge from 60; with MadNLP and MUMPS the solver's own time grows with it, " *
+          "B1, 40 to 320 unknowns): history 20 fails on the B1 gate and the B0 minimum time; 40 sufficed with MadNLP " *
+          "and 60 with Ipopt. Gates of spin chains reached `tol` only with a history of about twice the unknowns " *
+          "(300 on B5(a) `p = 4`, `N = 20`): a longer history is worth a try there. With MadNLP and MUMPS the solver's own time grows with it, " *
           "`linear_solver = :ldl` removes most of that cost."),
     _spec(:lbfgs_init, :scalar2, (:scalar1, :scalar2, :scalar3, :scalar4), "NLP solver",
           "The initial scaling of the limited-memory matrix. When to change: rarely; `:scalar1` (the " *
@@ -166,12 +172,17 @@ const OPTION_SPECS = [
           "time (CPU, 8 problems with constraints, both versions of Julia), `:monotone` converged 16 of 16 times on one " *
           "qubit from random starts in a median of 94 iterations, the quality function 8 of 16 (MUMPS) and 13 of 16 (LDL) in " *
           "890 to 1410; from a given start the quality function failed 3 of 16 times, `:monotone` never. With a fixed time " *
-          "and constraints both converged as often. On gates (H100, `N = 1000`, 8 starts, then 4 new ones), `:monotone` converged as often or more " *
-          "often, and faster: B4 `p = 4` (`n = 24`) 8 of 8 against 3 of 8, B4 `p = 6` (`n = 96`) about 3 times less time " *
-          "(mean 48 s against 143 s), B4 `p = 7` (`n = 192`) 282 s against 538 s in total on the new starts; at `n = 384` both took the " *
-          "same time, hence the limit. One of the new starts of B4 `p = 3` failed under `:monotone` only. " *
-          "A warm-started refinement stage uses `:monotone` from `mu_init = 1e-6`, except under `:loqo`, which " *
-          "keeps its own update from the same `mu_init` (madsuite-org/MadNLP.jl#764). When to change (where the " *
+          "and constraints both converged as often. On gates (H100, `N = 1000`, bounds only, 11 starts per case, without the " *
+          "start whose controls define the targets), where both converged `:monotone` took 1.1 to 3.2 times less time " *
+          "up to `n = 192` (B4 `p = 6`, `n = 96`: mean 48 s against 143 s) and the same time at `n = 384`, hence the " *
+          "limit. It converged more often on B4 `p = 4` (`n = 24`, 11 of 11 against 4 of 11) and B5(a) `p = 4` (9 " *
+          "against 8), as often on B2(c) and B4 `p = 6` to 8, and less often on B4 `p = 3` and `p = 5` (`n = 12` " *
+          "and 48: 6 and 8 of 11 against 11 of 11), where the probes of `retry` under the quality function led to a " *
+          "solution and those under `:monotone` mostly did not. " *
+          "A warm-started refinement stage and the continuation of a multistart use `:monotone` from " *
+          "`mu_init = 1e-6`, except under `:loqo`, which keeps its own update from the same `mu_init`: on 77 refined " *
+          "solves (CPU, `n <= 64`) the quality function took 1.22 times the iterations of `:monotone` in the warm " *
+          "stages (1.57 in minimum time), for the same costs. When to change (where the " *
           "update chosen stalls): the other one. Away from gates, on the transfers of B4 and B5 with `n >= 96`, the quality " *
           "function converged on 6 problems of 9, `:monotone` on 1 of 5. " *
           "With `linear_solver = :ldl`, `:monotone` was faster on B5(a) `p = 4` (CPU, 34 s " *
@@ -197,17 +208,20 @@ const OPTION_SPECS = [
           "refinement stage with MadNLP, and, when it is `0.1` (the default), for a first solve with MadNLP and `barrier = :auto` " *
           "in minimum time (or with a constraint at the final time) from a `u0` that satisfies the constraints: a warm " *
           "start. From such a start (one qubit, 16 runs) it converged in 25 iterations against 85 for `:monotone` from " *
-          "`0.1`, and never ended above its start. Also `1e-6`, with `:monotone` (`:loqo` when given), for a second solve " *
+          "`0.1`, and never ended above its start; on a three-spin minimum time (`n = 8`) it took 909 iterations " *
+          "against 434, and once stopped at a false infeasibility. Also `1e-6`, with `:monotone` (`:loqo` when given), for a second solve " *
           "when MadNLP stops with `infeasible_problem_detected` at a point that meets the constraints (to 1e-6 relative): " *
           "from 14 such points in minimum time (CPU, `n <= 8`), the second solve converged 14 times, to a time 0.3 to " *
           "1.5 % shorter, and at a true infeasibility it is not run; it uses `LDLSolver` (see `linear_solver`). " *
-          "When to change: small values (`1e-5` or less) from a start close to a solution; on the B4 `p = 7` gate `1e-5` with `:monotone` converged (493 iterations), " *
-          "the default did not."),
+          "When to change: small values (`1e-5` or less) from a start close to a solution. Not a remedy for a " *
+          "plateau: on the B4 gates with the box, `1e-5` with `:monotone` converged on `p = 7` (493 iterations) " *
+          "where the default did not, and stalled on `p = 8` as the default did."),
     _spec(:bound_mult_init, 1.0, ("a number > 0",), "NLP solver",
           "The initial value of the bound multipliers `zL`, `zU` (Ipopt's `bound_mult_init_val`; for MadNLP, which " *
           "has this option since 0.12, set after its initialisation with 0.11). When to change: `1e-4` from a " *
           "start near a solution (warm starts, homotopy stages): with the quality function the default can throw " *
-          "the iterate back to `g ≈ 1`; `1e-4` converged from every B5(a) `p = 6` mix where the default did not."),
+          "the iterate back to `g ≈ 1`; `1e-4` converged from every B5(a) `p = 6` mix where the default did not, " *
+          "but lost convergences on B4 gates, hence not the default."),
     _spec(:madnlp_options, nothing, (nothing, "a NamedTuple or a Dict"), "NLP solver",
           "Further options passed to MadNLP as they are (with `solver = :madnlp` only, else an error), e.g. " *
           "`madnlp_options = (; bound_push = 1e-3)`. A key that quOC sets is an error naming the quOC option to use " *
@@ -230,7 +244,7 @@ const OPTION_SPECS = [
           "iterations each (the variable drawn between its bounds after the first probe, unless `v0` is given), stop probing at " *
           "the first feasible probe with `g < multistart_tol`, and continue the best " *
           "probe (feasible by the lower `g`, converged or not, then infeasible by the lower primal infeasibility) " *
-          "with a small barrier (MadNLP `:monotone`, `mu_init = 1e-6`) under the other options; the iterations " *
+          "with a small barrier (MadNLP `:monotone`, or `:loqo` when given, `mu_init = 1e-6`) under the other options; the iterations " *
           "and times count the probes. Not with `u0`. When to change: where the start decides the basin " *
           "(it solves B4 `p = 4` and lowers the B5(a) `p = 10` transfer 4.6 times); about 1.6 times the cost where " *
           "the default converges, no gain where every start is trapped."),
@@ -529,7 +543,7 @@ function solve_options(; kwargs...)
     o.max_iter >= 1 && o.lbfgs_history >= 1 || throw(ArgumentError("max_iter and lbfgs_history must be positive"))
     o.max_time > 0 || throw(ArgumentError("max_time must be positive (seconds; Inf for no limit), got $(o.max_time)"))
     o.lbfgs_init in (:scalar1, :scalar2, :scalar3, :scalar4) ||
-        throw(ArgumentError("lbfgs_init must be :scalar1, :scalar2, :scalar3 or :scalar4 (CONSTANT fails in MadNLP 0.11.0, madsuite-org/MadNLP.jl#740)"))
+        throw(ArgumentError("lbfgs_init must be :scalar1, :scalar2, :scalar3 or :scalar4 (CONSTANT is not offered: it throws in MadNLP 0.11.0, madsuite-org/MadNLP.jl#740, fixed in 0.12.0 but not measured)"))
     (o.lbfgs_init_value === :auto || (o.lbfgs_init_value isa Real && isfinite(o.lbfgs_init_value) && o.lbfgs_init_value > 0)) ||
         throw(ArgumentError("lbfgs_init_value must be :auto or a positive number, got $(o.lbfgs_init_value)"))
     o.linear_solver in (:auto, :ldl, :mumps) ||
