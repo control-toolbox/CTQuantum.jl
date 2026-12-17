@@ -28,8 +28,13 @@ const GIVEN = sort(ARGS[4:end])
 const OPTIONS = (; tol = 1e-8, max_iter = 3000, (Symbol(k) => value(v) for (k, v) in split.(GIVEN, "="; limit = 2))...)
 any(in((:device, :record, :record_tag)), keys(OPTIONS)) && error("device, record and record_tag are set by this script")
 quOC.solve_options(; OPTIONS..., device = DEVICE)          # a wrong option stops here, before the target is computed
-# the starts of the run are consecutive seeds: refuse those that include the seed of the targets (target_controls.jl)
-let o = quOC.solve_options(; OPTIONS..., device = DEVICE), seeds = o.seed:o.seed + max(o.multistart, o.retry === :none ? 1 : o.retry_multistart) - 1
+# the starts of the run are consecutive seeds: refuse those that include the seed of the targets (target_controls.jl).
+# A multistart tries `multistart` seeds and turns the retry off; otherwise the retry (as in quOC._retry_rule: the
+# problems here are built-in infidelities with bounds only) tries `retry_multistart` seeds, unless it is off or
+# max_iter < retry_after
+let o = quOC.solve_options(; OPTIONS..., device = DEVICE),
+    k = o.multistart > 1 ? o.multistart : (o.retry === :none || o.max_iter < o.retry_after ? 1 : o.retry_multistart),
+    seeds = o.seed:o.seed + k - 1
     TARGET_SEED in seeds && error("the starts of this run, seeds $seeds, include the seed $TARGET_SEED of the target controls: take seed ≥ $(TARGET_SEED + 1) or seed ≤ $(TARGET_SEED - length(seeds))")
 end
 
