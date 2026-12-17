@@ -170,8 +170,9 @@ end
 # (k ≥ 2: an update was tried) means that the last update was skipped. A skipped update leaves `kkt.hess` as it is,
 # and it is the diagonal of the KKT matrix (SparseKKTSystem: a view of its values), so the reset is factorised at
 # this iteration; an accepted update overwrites it with its own σ, and the reset had no effect. Regular iterations only
-# (the restoration phase has its own problem). `resets` counts the resets that were factorised: those followed by a
-# skipped update, seen at the next iteration (`lbfgs_resets` in the history of the result).
+# (the restoration phase has its own problem). The diagonal is set only if it differs from 1 (once set, it stays at 1
+# while the updates are skipped). `resets` counts the resets that were factorised: those followed by a skipped update,
+# seen at the next iteration (`lbfgs_resets` in the history of the result).
 # the empty memory must last this many regular iterations in a row before the reset: a short spell ends with the next
 # accepted update, and a reset then would only move the path (measured: see the text of the option)
 const LBFGS_RESET_AFTER = Ref(10)
@@ -191,8 +192,10 @@ function _lbfgs_reset!(r::_LBFGSReset, solver, mode)
     empty = qn.current_mem == 0
     r.pending && empty && (r.resets += 1)       # the update after the last reset was skipped: it was factorised
     r.empty = empty ? r.empty + 1 : 0
-    r.pending = r.empty >= r.after
-    r.pending && fill!(kkt.hess, one(eltype(kkt.hess)))
+    h = kkt.hess
+    o = one(eltype(h))
+    r.pending = r.empty >= r.after && any(!=(o), h)  # a diagonal already at 1 is left as it is, and not counted
+    r.pending && fill!(h, o)
     return nothing
 end
 
@@ -1070,7 +1073,7 @@ function _resolved_options(prob::quProblem, o::SolveOptions, nlp, explicit; s::I
         lbfgs_init = _src(:lbfgs_init, explicit, "default: :scalar2"),
         lbfgs_init_value = !madnlp ? "Ipopt: not used" : o.lbfgs_init_value === :auto ? "B0 = I on MadNLP's scaled problem at the start" : "given",
         lbfgs_reset = !madnlp ? "Ipopt: not used" :
-                      o.lbfgs_reset === :auto ? "the diagonal set to 1 when the memory is empty after a skipped update" : "given",
+                      o.lbfgs_reset === :auto ? "the diagonal set to 1 when the memory has been empty at $(LBFGS_RESET_AFTER[]) iterations in a row" : "given",
         linear_solver = !madnlp ? "Ipopt: its default unless ipopt_options sets it" :
                         o.linear_solver === :auto ? (_mumps_keys(o) ? "MUMPS: madnlp_options sets options of MUMPS" : "LDLSolver") : "given",
         barrier = !madnlp ? "Ipopt: its mu_strategy (monotone unless ipopt_options sets it)" :

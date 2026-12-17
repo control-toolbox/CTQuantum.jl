@@ -143,8 +143,8 @@ The result of `solve_problem`, internal: `solve` gives a `Solution` of OptimalCo
 - `verification`: the report at the solution (`nothing` with `verify =
   false`);
 - `substeps`: the number of substeps of the last solve; `history`: one entry per
-  solve of the `:auto` loop (`substeps`, `status`, `iterations`, `Δ`, `retried`, `lbfgs_resets`: the iterations
-  where `lbfgs_reset` set MadNLP's L-BFGS diagonal, `nothing` with Ipopt or `lbfgs_reset = :none`),
+  solve of the `:auto` loop (`substeps`, `status`, `iterations`, `Δ`, `retried`, `lbfgs_resets`: the number of
+  effective resets of MadNLP's L-BFGS diagonal by `lbfgs_reset`, `nothing` with Ipopt or `lbfgs_reset = :none`),
   after one entry per probe of `multistart` (`probe`, `status`, `iterations`, `g`); when the retry ran, the first entry
   says which attempt was kept (`retry`, `kept`, `g`, `status`);
 - `status`: `:converged` when the solver met `tol` (MadNLP `SOLVE_SUCCEEDED`,

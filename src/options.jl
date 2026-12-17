@@ -161,11 +161,17 @@ const OPTION_SPECS = [
           "(`nothing` with Ipopt)."),
     _spec(:lbfgs_reset, :auto, (:auto, :none), "NLP solver",
           "`:auto`: when MadNLP's limited-memory matrix has lost its memory (two updates skipped in a row, for want of " *
-          "curvature), its diagonal is set to the identity of the scaled problem, as at the start; MadNLP keeps the last " *
-          "diagonal, and if every later update is skipped the solve goes on with that fixed, often tiny, step until " *
-          "`max_iter` (madsuite-org/MadNLP.jl#751). Mirrors MadNLP 0.11.0 and 0.12.0 and throws on another version. " *
-          "MEASUREMENT. When to change: `:none` gives MadNLP's own behaviour. Ignored with Ipopt. Resolved: `nothing` with " *
-          "Ipopt; the iterations where the diagonal was set are in `lbfgs_resets` of the history of the result."),
+          "curvature) and has stayed so for 10 iterations in a row, its diagonal is set to the identity of the scaled " *
+          "problem, as at the start; MadNLP keeps the last diagonal, and if every later update is skipped the solve goes " *
+          "on with that fixed, often tiny, step until `max_iter` (madsuite-org/MadNLP.jl#751). A shorter spell ends with " *
+          "the next accepted update, and is left alone. Measured: a one-qubit gate with bounded controls, two " *
+          "variables and equality and nonlinear constraints converges for 14 of 14 numbers of steps from 6 to 40 " *
+          "(10 of 14 with `:none`, which stops at `max_iter` for 20 to 26 steps); the constrained examples of OptimalControlModels and the benchmark cases B4 (3 to 6 " *
+          "sites) and B5(a) (4 to 6 sites) on CPU give the same result and iterations as `:none`, in the same time; " *
+          "B4 (8 sites, gate) on GPU converges in 372 iterations (377 with `:none`). Mirrors MadNLP 0.11.0 and 0.12.0 " *
+          "and throws on another version. When to change: `:none` gives MadNLP's own behaviour. Ignored with Ipopt. " *
+          "Resolved: `nothing` with Ipopt; the number of resets (a diagonal different from 1 set, and kept by the next " *
+          "iteration) is in `lbfgs_resets` of the history of the result."),
     _spec(:barrier, :auto, (:auto, :quality_function, :monotone, :loqo), "NLP solver",
           "MadNLP's barrier update: `:monotone` (MadNLP's default), the adaptive quality function, `:loqo`. `:auto` " *
           "takes `:monotone` for a minimum time (a free final time) or a constraint at the final time, and for a gate " *
