@@ -1058,13 +1058,13 @@ the preprocessing of the first stage is built (the layer analysis and its layout
 blocks of columns, the gate tables and, with `device = :gpu`, the device tables), one gradient is evaluated at the
 start (as the solver's first evaluation, on the device: the forward and backward kernels are selected and launched
 by their rules), and every `:auto` is resolved. The options given override the defaults, as in `solve`. The result
-has the fields of `SolveResult.options`: one per option of `SolveOptions`, then `n`, `ncol`, `column_blocks`,
+has the fields of `infos(sol)[:options]` after a solve: one per option of `SolveOptions`, then `n`, `ncol`, `column_blocks`,
 `forward_kernel`, `forward_rows`, `backward_shape`, `gpu_device`, `gpu_internal` (the settings of the kernels that are
 not options) and `rules` (the rule behind each choice); it is read as a `NamedTuple`
 (`a.barrier`, `a.rules.barrier`) and displayed as a table of the choices.
 
 What depends on the solve itself is resolved for its first stage: `substeps = :auto` gives `1` (the loop doubles it
-while `Δ > refine_tol`; `SolveResult.options.substeps` is the final one), a warm-started stage changes MadNLP's
+while `Δ > refine_tol`; `infos(sol)[:substeps]` is the final one), a warm-started stage changes MadNLP's
 barrier (`:monotone` from `mu_init = 1e-6`, see the option `barrier`), and with `multistart > 1` the barrier given is
 that of the continuation of the best probe.
 """
