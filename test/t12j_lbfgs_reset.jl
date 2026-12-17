@@ -37,13 +37,13 @@ end
     @info "T12j: constrained gate, N = 20, lbfgs_reset = :auto" r.status r.iterations r.g
     @test r.converged
     @test r.g ≈ 0.42289 atol = 1e-4
-    @test r.options.lbfgs_reset === :auto && occursin(r"at [1-9][0-9]* iterations", r.options.rules.lbfgs_reset)
+    @test r.options.lbfgs_reset === :auto && last(r.history).lbfgs_resets > 0
     # sentinel: without the reset MadNLP still freezes; when this fails, MadNLP has fixed madsuite-org/MadNLP.jl#751
     # (the diagonal kept by its reset) and the default :auto can be revisited
     r0 = quOC.solve_problem(prob; kw..., lbfgs_reset = :none)
     @info "T12j: the same with lbfgs_reset = :none (MadNLP's own reset)" r0.status r0.g
     @test !r0.converged && r0.g > 0.5
-    @test r0.options.rules.lbfgs_reset == "given"
+    @test r0.options.rules.lbfgs_reset == "given" && last(r0.history).lbfgs_resets === nothing
     ri = quOC.solve_problem(prob; kw..., solver = :ipopt, max_iter = 5)
     @test ri.options.lbfgs_reset === nothing && ri.options.rules.lbfgs_reset == "Ipopt: not used"
 end

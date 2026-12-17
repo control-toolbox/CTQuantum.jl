@@ -165,7 +165,7 @@ const OPTION_SPECS = [
           "diagonal, and if every later update is skipped the solve goes on with that fixed, often tiny, step until " *
           "`max_iter` (madsuite-org/MadNLP.jl#751). Mirrors MadNLP 0.11.0 and 0.12.0 and throws on another version. " *
           "MEASUREMENT. When to change: `:none` gives MadNLP's own behaviour. Ignored with Ipopt. Resolved: `nothing` with " *
-          "Ipopt; the rule says at how many iterations of the solve returned the diagonal was set."),
+          "Ipopt; the iterations where the diagonal was set are in `lbfgs_resets` of the history of the result."),
     _spec(:barrier, :auto, (:auto, :quality_function, :monotone, :loqo), "NLP solver",
           "MadNLP's barrier update: `:monotone` (MadNLP's default), the adaptive quality function, `:loqo`. `:auto` " *
           "takes `:monotone` for a minimum time (a free final time) or a constraint at the final time, and for a gate " *
