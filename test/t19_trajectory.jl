@@ -99,6 +99,27 @@ end
     @test X(nextfloat(t[3])) == X(prevfloat(t[3])) == X(t[3])
 end
 
+@testset "a short horizon" begin
+    T = 1e-12                                                   # in seconds: the steps are below eps()
+    qu = @def begin
+        t ∈ [0, T], time
+        ψ ∈ C², state
+        u ∈ R, control
+        (X, Y, Z) = spin_matrices, operators
+        ψ(0) == [1, 0]
+        ψ̇(t) == -im * 1e12 * u(t)*X₁ * ψ(t)
+        -1 ≤ u(t) ≤ 1
+        transfer_infidelity(ψ(T), [0, 1]) → min
+    end
+    N = 250
+    prob = quOC.convert_problem(qu; N, warn = false)
+    _, r = solved(qu; N, substeps = 1, max_iter = 1)
+    X = quOC.state_trajectory(qu, prob, quOC._with(r; u = ones(1, N)))
+    for s in (0.3, 0.5004, 0.7778)
+        @test X(s * T) ≈ [cos(s / 2), -im * sin(s / 2)] atol = 1e-9
+    end
+end
+
 @testset "as a trajectory of OCM" begin
     qu = flip()
     prob, r = solved(qu; N = 10, v0 = [3.5], substeps = 1)
@@ -114,6 +135,12 @@ end
     @test Tr.domain(Y) == (2.0, 3.0) && Y(2.5) == X(2.5) && Tr.with_domain(X, (t0, tf)) === X
     @test_throws DomainError Y(1.5)
     @test_throws OCM.IncorrectArgument Tr.with_domain(X, (0, 2))
+    @test Tr.with_domain(X, (prevfloat(t0), nextfloat(tf))) === X
+    @test all(t -> 2 <= t <= 3, Tr.time_grid(Y)) && size(Y(Tr.time_grid(Y)), 2) == length(Tr.time_grid(Y)) > 0
+    # the arrays of the result are the caller's
+    q = X(tf)
+    r.u .= 0; r.v .= 2
+    @test X(2.5) == Y(2.5) && X(tf) == q
 end
 
 end

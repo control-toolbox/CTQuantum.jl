@@ -43,17 +43,27 @@ end
 
 function PropagatedTrajectory{S}(layout::GateLayout, model::quHamiltonian, u, v, h, times, start::F; nblocks = 1) where {S,F}
     size(u, 2) >= 1 || throw(ArgumentError("a trajectory has at least one interval"))
-    return PropagatedTrajectory{S,F}(layout, model, u, v, h, times, times, nblocks, start, _LastValue())
+    # copies: the caller may change its own arrays, and the propagation comes later
+    return PropagatedTrajectory{S,F}(layout, model, copy(u), copy(v), h, times, times, nblocks, start, _LastValue())
 end
 
-OCMTrajectories.time_grid(X::PropagatedTrajectory) = collect(range(X.times...; length = size(X.u, 2) + 1))
+# the instants of the grid that are in the domain
+function OCMTrajectories.time_grid(X::PropagatedTrajectory)
+    t = collect(range(X.times...; length = size(X.u, 2) + 1))
+    return X.domain == X.times ? t : filter(s -> X.domain[1] <= s <= X.domain[2], t)
+end
 
 # the same trajectory, with the value kept in common, on an interval of [t0, tf]
 function OCMTrajectories.with_domain(X::PropagatedTrajectory{S,F}, d::Tuple{Real,Real}) where {S,F}
     a, b = Float64.(d)
+    # an end that rounding puts outside is the end of the trajectory, as for the evaluation
+    t0, tf = X.times
+    near(x, y) = abs(x - y) <= 8 * eps(max(abs(x), abs(y), 1.0))
+    a < t0 && near(a, t0) && (a = t0)
+    b > tf && near(b, tf) && (b = tf)
     (a, b) == X.domain && return X
-    X.times[1] <= a < b <= X.times[2] ||
-        throw(OCM.IncorrectArgument("the domain [$a, $b] is not an interval of [$(X.times[1]), $(X.times[2])], where the " *
+    t0 <= a < b <= tf ||
+        throw(OCM.IncorrectArgument("the domain [$a, $b] is not an interval of [$t0, $tf], where the " *
                                     "trajectory is defined"))
     return PropagatedTrajectory{S,F}(X.layout, X.model, X.u, X.v, X.h, X.times, (a, b), X.nblocks, X.start, X.last)
 end
@@ -65,7 +75,7 @@ function _locate(X::PropagatedTrajectory, t::Float64)
     δ = (tf - t0) / N
     s = clamp((t - t0) / δ, 0.0, Float64(N))
     j = round(Int, s)
-    abs(t - (t0 + j * δ)) <= 8 * eps(max(abs(t0), abs(tf), 1.0)) && return j, 0.0
+    abs(t - (t0 + j * δ)) <= min(8 * eps(max(abs(t0), abs(tf))), 1e-6 * δ) && return j, 0.0
     j = min(floor(Int, s), N - 1)
     return j, s - j
 end
