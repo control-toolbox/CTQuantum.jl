@@ -27,9 +27,9 @@ V = only(propagate(chain(Matrix(I, 2^p, 2^p)), target_controls(2p, 200); traject
 V = V ./ norm.(eachcol(V))'                  # the columns of a target have norm 1, up to rounding
 qu = chain(V)
 
-# The start is chosen by `seed`. With the default, `seed = 1`, the solver reaches the target too, but with a control $u_1$
-# that oscillates from one interval to the next around $t = 7$: the derivative of the cost with respect to $u_1$ is almost
-# the same on these neighbouring intervals, so an oscillation of mean zero changes the gate very little, and nothing in
-# the problem removes it. The start of `seed = 4` leads to smooth controls, and to an infidelity far below the target.
-options = (; N = 200, g_target = 1e-8, seed = 4)
+# The start is chosen by `seed`. With the default, `seed = 1`, the solver reaches the target too, but with controls that
+# oscillate from one interval to the next: the derivative of the cost is almost the same on neighbouring intervals, so an
+# oscillation of mean zero changes the gate very little, and nothing in the problem removes it. The start of `seed = 22`
+# leads to smooth controls: those that made the target, found again to within a few percent.
+options = (; N = 200, g_target = 1e-8, seed = 22)
 sol = solve(qu; options...)
