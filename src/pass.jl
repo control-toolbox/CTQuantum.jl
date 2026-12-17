@@ -211,11 +211,16 @@ function _run_on_device!(Q::AbstractMatrix{ComplexF64}, T::GateTables, ops::Vect
         KernelAbstractions.synchronize(backend)
         _count!(:states_down, sizeof(Q))
     finally
-        # the large arrays at once; what is left is for the garbage collector
-        foreach(KernelAbstractions.unsafe_free!, (Qd, DT.G, DT.dcoef, DT.dg, DT.phase))
+        # at once, not at the next garbage collection: with the cache, where the kernels keep their own tables
+        foreach(_free!, (Qd, DT.G, DT.dcoef, DT.dg, DT.phase, DT.bases, DT.offs, DT.class_diag))
+        foreach(_free!, values(DT.cache))
     end
     return Q
 end
+# the device arrays in `x`, an array, a vector of arrays, or a tuple or a struct that has some; nothing for those of the host
+_free!(x::AbstractArray{<:Number}) = KernelAbstractions.unsafe_free!(x)
+_free!(x::AbstractArray) = eltype(x) <: AbstractArray ? foreach(_free!, x) : nothing
+_free!(x) = foreach(i -> isdefined(x, i) && _free!(getfield(x, i)), 1:nfields(x))
 
 """
     measured_errors(prob, cands; substeps, composition = :bm4, layout_intervals = 10,

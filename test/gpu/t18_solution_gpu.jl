@@ -48,17 +48,48 @@ end
         @test a isa Array && norm(a - b) <= 1e-10 * max(1, norm(b))
     end
     @test quOC.transfers()[:states_down] > 0
-    # the memory in use on the device does not grow with the readings
-    used() = (GC.gc(true); CUDA.synchronize(); CUDA.used_memory())
-    m = used()
-    for _ in 1:20, f in (OCM.state, OCM.costate)
-        f(g)(t[1] + rand() * (t[end] - t[1]))
+    # the memory of a reading is released at its end, without waiting for the garbage collector
+    GC.gc(true); CUDA.synchronize()
+    GC.enable(false)
+    grown = try
+        m = CUDA.used_memory()
+        for _ in 1:20, f in (OCM.state, OCM.costate)
+            f(g)(t[1] + rand() * (t[end] - t[1]))
+        end
+        CUDA.synchronize()
+        CUDA.used_memory() - m
+    finally
+        GC.enable(true)
     end
-    @test used() - m <= 2^20
+    @info "memory of the device after 40 readings, $name" grown
+    @test grown <= 2^12
     # first reading of the costate against one iteration of the solver
     new = quOC.build_solution(qu, prob, r)
     s = @elapsed OCM.costate(new)(t[1])
     @info "solution on the device, $name" status = r.status first_costate = s iteration = r.timings[:solver] / max(r.total_iterations, 1)
+end
+
+@testset "a pass back, with large phases" begin
+    # the bound on the phases, which keeps the (2b) kernel in the range of its cosine, is that of the pass forward
+    X2B = Base.get_extension(quOC, :quOCCUDAExt)
+    Q = Matrix(qr(randn(ComplexF64, 8, 8)).Q)
+    u = 2 .* rand(6, 5) .- 1
+    for ω in (1.0, 1e9)
+        Z = ComplexF64[1 0; 0 -1] ./ 2
+        sx, sy = ComplexF64[0 1; 1 0] ./ 2, ComplexF64[0 -im; im 0] ./ 2
+        terms = [[quOC.Term([a, a + 1], kron(Z, Z), true) for a in 1:2]; [quOC.Term([a], s, false) for a in 1:3 for s in (sx, sy)]]
+        model = quOC.quHamiltonian([2, 2, 2], terms, (u, v) -> [ω, ω, u...], 6, 0)
+        prob = quOC.quProblem(model; N = 5, tf = 1.0, g = (v, Q) -> 0.0)
+        P = quOC.Propagator(prob; substeps = 1, dense_max = 0, threaded = false)
+        lay = quOC.GateLayout(model, P.analysis.candidates[P.analysis.selected]; P.analysis.composition, s = 1, merge = :interior)
+        bound(h) = (T = quOC.GateTables(lay, 5, h); quOC.update_tables!(T, model, u, Float64[]);
+                    X2B._k2b_theta_bound(quOC.DeviceTables(T, CUDABackend())))
+        @test bound(-0.2) == bound(0.2) > 0
+        @test (bound(-0.2) < X2B.K2B_THETA_MAX) == (ω == 1.0)
+        A = quOC.run_intervals!(copy(Q), lay, model, u, Float64[], -0.2)
+        B = quOC.run_intervals!(copy(Q), lay, model, u, Float64[], -0.2; backend = CUDABackend())
+        @test norm(A - B) <= (ω == 1.0 ? 1e-12 : 1e-5)          # the rounding of an angle of 1e8 is 1e-8
+    end
 end
 
 end
