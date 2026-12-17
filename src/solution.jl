@@ -36,6 +36,8 @@ function solution_multipliers(qu::OCMQuantum.quModel, prob::quProblem, r; vscale
         throw(DimensionMismatch("the multipliers are not those of this problem"))
     t = _grid(qu, r.v, N)
     h = (t[end] - t[1]) / N
+    # a solve that fails can end there, with a free final time
+    h > 0 || throw(ArgumentError("the final time $(t[end]) is not after the initial time $(t[1]): the multipliers have no meaning"))
     density(p) = map(A -> (t[1:N], size(A, 1) == 1 ? vec(A) : A), p)
     number(p) = map(x -> length(x) == 1 ? x[1] : x, p)
 
