@@ -19,7 +19,7 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 
 ## The result
 
-`sol` is a `Solution` of OptimalControlModels.jl, read with its functions, all in the terms of the model:
+`sol` is a `Solution` of OptimalControlModels.jl, read with its functions, all in the terms of the model (see [The solution](@ref solve-solution) for the state, the costate and the multipliers):
 
 | Function | Value |
 | --- | --- |
