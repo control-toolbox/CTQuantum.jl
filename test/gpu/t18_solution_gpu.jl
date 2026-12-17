@@ -78,6 +78,31 @@ end
     end
 end
 
+@testset "the memory of a pass: $name" for (name, dense_max, on) in (("(2b)", 0, true), ("(2a)", 0, false), ("dense", 64, false))
+    qu = chain(5, 4.0)
+    prob = quOC.convert_problem(qu; N = 10, warn = false)
+    P = quOC.Propagator(prob; substeps = 1, dense_max, threaded = false, layout = dense_max == 0 ? :standard : :dense)
+    lay = quOC.GateLayout(prob.model, P.analysis.candidates[P.analysis.selected]; P.analysis.composition, s = 1, merge = :interior)
+    Q, u = Matrix{ComplexF64}(I, 32, 32), 2 .* rand(10, 10) .- 1
+    old = quOC.FORWARD_2B_ON[]
+    quOC.FORWARD_2B_ON[] = on
+    pass!(Q) = quOC.run_intervals!(Q, lay, prob.model, u, [3.0], 0.2; backend = CUDABackend())
+    grown = try
+        A = quOC.run_intervals!(copy(Q), lay, prob.model, u, [3.0], 0.2)
+        @test norm(pass!(copy(Q)) - A) <= 1e-12
+        GC.gc(true); CUDA.synchronize()
+        GC.enable(false)
+        m = CUDA.used_memory()
+        foreach(_ -> pass!(Q), 1:10)
+        CUDA.synchronize()
+        CUDA.used_memory() - m
+    finally
+        GC.enable(true)
+        quOC.FORWARD_2B_ON[] = old
+    end
+    @test grown <= 2^12
+end
+
 @testset "a pass back, with large phases" begin
     # the bound on the phases, which keeps the (2b) kernel in the range of its cosine, is that of the pass forward
     X2B = Base.get_extension(quOC, :quOCCUDAExt)

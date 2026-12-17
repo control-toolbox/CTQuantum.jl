@@ -202,12 +202,13 @@ end
 
 function _run_on_device!(Q::AbstractMatrix{ComplexF64}, T::GateTables, ops::Vector{Op}, backend)
     DT = DeviceTables(T, backend; workgroupsize = default_workgroupsize(backend))
-    Qd = KernelAbstractions.allocate(backend, ComplexF64, size(Q, 1), size(Q, 2), 1)
+    # a matrix, which the kernels use as it is: a reshaped array is one more reference to its memory, which is then kept
+    Qd = KernelAbstractions.allocate(backend, ComplexF64, size(Q))
     try
         upload!(DT)
-        copyto!(Qd, reshape(Q, size(Qd)))
+        copyto!(Qd, Q)
         run_ops_ka!(Qd, DT, ops)
-        copyto!(reshape(Q, size(Qd)), Qd)
+        copyto!(Q, Qd)
         KernelAbstractions.synchronize(backend)
         _count!(:states_down, sizeof(Q))
     finally
