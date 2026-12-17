@@ -240,6 +240,7 @@ function _dense_forward_ka!(Q, DT::DeviceTables, ops::Vector{Op}, stored::Abstra
             Gm = view(DT.G, 1:n, 1:n, T.gate[op.w, 1, op.j])
             mul!(tmp, Gm, Q2)
             copyto!(Q2, tmp)
+            KernelAbstractions.unsafe_free!(Gm)            # this reference to the gates, not the gates
         else
             for (i, ji) in enumerate(points)
                 ji == op.j && copyto!(stored[i], view(Q, :, :, 1))
