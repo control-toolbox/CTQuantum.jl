@@ -4,7 +4,7 @@ quOC.jl solves quantum optimal control problems by direct shooting on the unitar
 
 ## Layout
 
-- `src/`: the package. `model.jl` and `problem.jl` (the problem), `ocm.jl` (conversion of the quantum models of OptimalControlModels.jl), `interface.jl` (the public functions on these models), `trajectory.jl` (the state of a solve, propagated when it is read; all the calls to that package are in these three files), `layers/` (choice of the commuting layers), `gates.jl`, `apply.jl`, `pass.jl` (forward), `backward.jl`, `contract.jl`, `chainrule.jl` (gradient), `kernels/` (KernelAbstractions), `nlp.jl`, `options.jl`, `solve.jl` (`solve_problem`, on the internal problem), `record.jl`, `Benchmarks.jl` (models of the benchmark cases).
+- `src/`: the package. `model.jl` and `problem.jl` (the problem), `ocm.jl` (conversion of the quantum models of OptimalControlModels.jl), `interface.jl` (the public functions on these models), `trajectory.jl` (its state and its costate, propagated when they are read), `solution.jl` (the result of a solve as a `Solution` of that package; all the calls to it are in these four files), `layers/` (choice of the commuting layers), `gates.jl`, `apply.jl`, `pass.jl` (forward), `backward.jl`, `contract.jl`, `chainrule.jl` (gradient), `kernels/` (KernelAbstractions), `nlp.jl`, `options.jl`, `solve.jl` (`solve_problem`, on the internal problem), `record.jl`, `Benchmarks.jl` (models of the benchmark cases).
 - `ext/quOCCUDAExt/`: the kernels that need CUDA.
 - `test/`: `runtests.jl` (groups `fast` and `slow`, chosen with `QUOC_TEST_GROUP`) and `gpu/`, with its own environment.
 - `bench/`: see `bench/README.md`.

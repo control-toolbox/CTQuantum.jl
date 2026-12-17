@@ -1,5 +1,5 @@
 # Conversion of a quantum model of OptimalControlModels (OCM) to a quProblem. All the calls
-# to OCM are in this file, in interface.jl and in trajectory.jl. Nothing here is exported.
+# to OCM are in this file, in interface.jl, in trajectory.jl and in solution.jl. Nothing here is exported.
 
 """
     convert_problem(qu; N, warn = true) -> quProblem
