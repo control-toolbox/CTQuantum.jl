@@ -148,7 +148,7 @@ t ∈ [0, tf], time
 tf → min
 ```
 
-The grid follows it, with the same number of intervals. `solve` starts from `v0`, or else from the middle of the bounds; with a lower bound only, from that bound; with an upper bound only, from the middle of the initial time and that bound; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
+The grid follows it, with the same number of intervals. Its lower bound should be strictly after the initial time: a solve that ends with no time left is an error. `solve` starts from `v0`, or else from the middle of the bounds; with a lower bound only, from that bound; with an upper bound only, from the middle of the initial time and that bound; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
 
 ## Changing and inspecting a model
 

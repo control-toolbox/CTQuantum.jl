@@ -98,7 +98,7 @@ converges too, so look at the cost as well. `infos(sol)` is a dictionary of what
   `:timings`, `:passes`, `:counters`, `:drift`, `:layout`, `:analysis`, `:active_path`, `:solver_multipliers`: how it went.
 
 A solve that stops early, or fails, gives a solution too, with `successful(sol) == false`. It is an error only when it ends at
-a final time that is not after the initial one, which bounds on the final time prevent.
+a final time that is not after the initial one: give it a lower bound strictly after the initial time.
 
 **Scope.** The terms of the Hamiltonian act on one or two sites and do not depend explicitly on the time; the cost is a
 final cost; the state can be constrained at given instants. The final time can be free. Any other model is refused, with the
@@ -133,7 +133,7 @@ function _propagation(qu::quModel, u, v, trajectory)
     U isa AbstractMatrix && size(U, 1) == m ||
         throw(DimensionMismatch("u must be a matrix with $m row(s), one per control, and one column per interval"))
     N = size(U, 2)
-    w = v isa Real ? [Float64(v)] : collect(Float64, v)
+    w = v === nothing ? Float64[] : v isa Real ? [Float64(v)] : collect(Float64, v)       # as `variable(sol)` gives it
     t = shooting_grid(qu, w, N)
     p = convert_problem(qu; N, warn = false)
     points = [PointCondition(j * p.tf / N, (v, Q) -> [0.0], [0.0], [0.0]) for j in 1:(trajectory ? N - 1 : 0)]

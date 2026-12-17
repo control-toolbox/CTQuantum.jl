@@ -128,7 +128,7 @@ function build_solution(qu::OCMQuantum.quModel, prob::quProblem, r; vscale = 1.0
     t = _grid(qu, r.v, prob.N)
     t[1] < t[end] ||
         throw(ErrorException("the solve ended ($(r.status), $(r.solver_status)) at a final time that is not after the initial " *
-                             "time $(t[1]): variable = $(r.v). Give bounds for the final time in the model, or another start"))
+                             "time $(t[1]): variable = $(r.v). Give the final time a lower bound strictly after the initial one in the model, or another start"))
     m, q = prob.model.m, prob.model.q
     P = costate_trajectory(qu, prob, r; functional_backend)
     sol = OCM.Solution(qu; state = state_trajectory(qu, prob, r), costate = P,

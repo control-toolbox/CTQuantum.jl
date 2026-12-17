@@ -194,6 +194,7 @@ end
     e, p = propagate_exact(qu, u), propagate(qu, u; substeps = 8)
     @test length(e.q) == length(p.q) == 13 && e.t == p.t && e.q[1] == I
     @test all(isapprox(a, b; atol = 1e-6) for (a, b) in zip(e.q, p.q))
+    @test propagate(qu, u, nothing; substeps = 8).q == p.q && propagate_exact(qu, u, nothing).q == e.q
     last = propagate(qu, u; substeps = 8, trajectory = false)
     @test last.t == [4.0] && only(last.q) ≈ p.q[end]
     @test_throws DimensionMismatch propagate(qu, u[1:1, :])

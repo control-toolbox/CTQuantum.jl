@@ -57,5 +57,5 @@ No option helps when the target cannot be reached in the time given. Solving for
 | `quOC cannot solve this model` | The model is out of [scope](@ref problem-limits); the reasons are listed |
 | `unknown option` | The message has the list of the options |
 | `the final time is free, without a bound...` | Bound the final time in the model, or give `v0` |
-| `the solve ended ... at a final time that is not after the initial time` | Give a lower bound for the final time in the model, or another `v0` |
+| `the solve ended ... at a final time that is not after the initial time` | Give the final time a lower bound strictly after the initial time (`1 ≤ tf`, not `0 ≤ tf`), or another `v0` |
 | `column ... of the target has norm ...` | Divide the columns of the target by their norm |

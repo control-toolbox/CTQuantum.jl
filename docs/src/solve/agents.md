@@ -6,7 +6,7 @@ This page is for a program, or a language model, that writes and calls quOC.jl o
 
 1. The only entry point is `solve(qu; N = 250, options...)`. `qu` is a model written with `@def`; everything else is a keyword.
 2. All the options are in `option_table()`, as data: name, default, values allowed, group, description. A wrong name or value is an `ArgumentError` that says what is allowed, also for a start `u0` or `v0` outside the bounds and for a key of `madnlp_options` or `ipopt_options` that the solver does not know; a start of a wrong size is a `DimensionMismatch`. No option is needed for a first call.
-3. A call always ends with a `Solution` or with an error. A solve that fails is not an error: read `status(sol)`. The only exception is a free final time that ends at or before the initial one: bound it in the model.
+3. A call always ends with a `Solution` or with an error. A solve that fails is not an error: read `status(sol)`. The only exception is a free final time that ends at or before the initial one: give it a lower bound strictly after the initial time in the model.
 4. **Success is `successful(sol) && infos(sol)[:verification].g_exact ≤ target`**, with the target you need, or `≥ target` for a cost to maximise. With `g_target`, `successful(sol)` is enough.
 5. `print_level = 0` by default: nothing is printed except warnings.
 
