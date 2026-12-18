@@ -688,7 +688,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
         # in any stage
         failed = false
         stagefail(e) = (warm === nothing || e isa InterruptException || e isa OutOfMemoryError) ? rethrow(e) :
-                       (push!(notes, "substeps = :auto: the refinement stage s = $s failed ($(first(sprint(showerror, e), 200))); " *
+                       (push!(notes, "substeps = :auto: the refinement stage s = $s failed ($(first(sprint(showerror, e), 400))); " *
                               "the stage s = $(prev.s) is returned, not refined"); failed = true; nothing)
         tp = @elapsed nlp_s = try
             _stage_model(prob, o, U, v, s, warm === nothing ? nothing : warm.y, knobs)

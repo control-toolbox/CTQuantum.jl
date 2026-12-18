@@ -1,0 +1,52 @@
+# The memory of a pass on the device: the count of `device_bytes` against the arrays of the tables, and the error when the
+# device has not enough, with a backend that only says how much is free. Nothing here needs a GPU.
+
+using Test, LinearAlgebra
+using quOC
+using quOC: Propagator, quProblem, device_bytes, check_device_memory
+import quOC.Benchmarks as B
+
+struct MemoryBackend
+    free::Int
+end
+quOC._device_free_memory(b::MemoryBackend; collect::Bool = false) = b.free
+
+@testset "memory of a pass on the device" begin
+    model = B.b2c(); n = quOC.dimension(model)
+    problem(N) = quProblem(model; N, tf = 1.0, g = (v, Q) -> 0.0)
+    P(N, s) = Propagator(problem(N); substeps = s, threaded = false)
+    for (N, s) in ((5, 1), (5, 2), (10, 1))
+        p = P(N, s)
+        T, lay = p.tables, p.layout
+        gates = sizeof(T.G) + sizeof(T.dcoef)
+        diagonal = count(op -> op.kind == quOC.SWEEP && !isempty(lay.class_diag[op.l]), p.ops)
+        @test diagonal > 0
+        b = device_bytes(T, p.ops, n, n; phases = true)
+        @test b.nph == diagonal
+        @test b.tables > gates + 16n * diagonal && b.states == 16n^2
+        c = device_bytes(T, p.ops, n, n)                               # (2a): no table of phases
+        @test c.nph == 0 && c.tables == gates
+        @test device_bytes(T, p.ops, n, n; nout = 2).tables == 3gates
+        @test device_bytes(T, p.ops, n, 1; points = 2).states == 5 * 16n
+    end
+    # the tables grow with N and with s, the states do not
+    a, b, c = map(((5, 1), (10, 1), (5, 2))) do (N, s)
+        p = P(N, s)
+        device_bytes(p.tables, p.ops, n, n; phases = true)
+    end
+    @test a.tables < b.tables && a.tables < c.tables && a.states == b.states == c.states
+
+    p = P(5, 2)
+    need = (b = device_bytes(p.tables, p.ops, n, n; phases = true); b.tables + b.states)
+    check(free; kw...) = check_device_memory(MemoryBackend(free), p.tables, p.ops, n, n; phases = true, kw...)
+    @test check(need) === nothing
+    e = try check(need - 1); nothing catch e; e end
+    @test e isa ArgumentError
+    for s in ("N = 5 intervals with s = 2 substeps", "are free", "Reduce N or substeps", "device = :cpu", "n = $n")
+        @test occursin(s, e.msg)
+    end
+    @test check(need - 100; allocated = 100) === nothing               # a part of the pass is on the device already
+    @test_throws ArgumentError check(need - 101; allocated = 100)
+    # a backend that does not say how much is free: no check
+    @test check_device_memory(nothing, p.tables, p.ops, n, n; phases = true) === nothing
+end

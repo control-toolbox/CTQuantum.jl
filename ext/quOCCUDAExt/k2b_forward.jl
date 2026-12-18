@@ -195,12 +195,12 @@ end
 `PH[x, p] = exp(-i θ_p(x))` for the phase entry `e = phe[p]` of the sequence: class `l`,
 coefficient columns `j1`, `j2` and weights `ω1`, `ω2` of the entry, `θ_p(x) = Σ_k (ω1 c_{j1,k}
 + ω2 c_{j2,k}) diag(P_k)_x` over the diagonal terms of the class (the same arithmetic, in the
-same order, as the per-column computation it replaces). Grid: `x` over the threads, `p` over
-`blockIdx().y`.
+same order, as the per-column computation it replaces). Grid: `p` over `blockIdx().x`, `x` over the threads
+and `blockIdx().y`: CUDA allows 2^31 - 1 blocks in x and 65535 in y, and a long pass has more phases than that.
 """
 function k2b_phase_table_kernel!(PH, dcoef, dg, seq, wts, cdk, cdterms, phe, n)
-    x = ((blockIdx().x - 1) * blockDim().x + threadIdx().x - 1) % Int32
-    p = blockIdx().y % Int32
+    x = ((blockIdx().y - 1) * blockDim().x + threadIdx().x - 1) % Int32
+    p = blockIdx().x % Int32
     x < n || return
     @inbounds e = phe[p]
     @inbounds l = seq[2, e]
@@ -326,7 +326,7 @@ function k2b_phase_table!(DT::DeviceTables, data::K2BData)
     PH = get!(() -> CuArray{ComplexF64}(undef, n, max(data.nph, 1)), DT.cache, (:k2b_PH, n, data.nph))::CuMatrix{ComplexF64}
     data.nph == 0 && return PH
     th = min(256, n)
-    @cuda threads = th blocks = (cld(n, th), data.nph) k2b_phase_table_kernel!(PH, DT.dcoef, DT.dg, data.seq, data.wts,
+    @cuda threads = th blocks = (data.nph, cld(n, th)) k2b_phase_table_kernel!(PH, DT.dcoef, DT.dg, data.seq, data.wts,
         data.cdk, data.cdterms, data.phe, Int32(n))
     return PH
 end
@@ -350,9 +350,23 @@ k2b_maxD(DT) = maximum(b -> b.D, DT.host.layout.blocks)
 """`k2b_applicable(DT)`: the column fits in shared memory and every block has D ≤ 16 (larger blocks, the dense layout at n > 16, run (2a))."""
 function k2b_applicable(DT::DeviceTables)
     DT.backend isa CUDABackend || return false
-    lay = DT.host.layout
-    16 * lay.n <= CUDA.attribute(CUDA.device(), CUDA.DEVICE_ATTRIBUTE_MAX_SHARED_MEMORY_PER_BLOCK_OPTIN) || return false
-    return all(b -> b.D <= K2B_DMAX, lay.blocks)
+    return _k2b_fits(DT.host.layout)
+end
+_k2b_fits(lay) = 16 * lay.n <= CUDA.attribute(CUDA.device(), CUDA.DEVICE_ATTRIBUTE_MAX_SHARED_MEMORY_PER_BLOCK_OPTIN) &&
+                 all(b -> b.D <= K2B_DMAX, lay.blocks)
+
+# the (2b) forward reads the phase table whenever it runs, the (2b) backward as well
+quOC._forward_phase_table(::CUDABackend, lay, forward_kernel::Symbol) = forward_kernel !== :k2a && _k2b_fits(lay)
+quOC._backward_phase_table(::CUDABackend, P) = P.backward_kernel !== :k2a && k2b_bwd_reason(P) === nothing
+
+# the memory that an allocation can take: free on the device, or held by the pool of CUDA.jl and not used, within the
+# hard limit of CUDA.jl. `collect`: after a garbage collection
+function quOC._device_free_memory(::CUDABackend; collect::Bool = false)
+    collect && (GC.gc(true); CUDA.reclaim())
+    used, cached = coalesce(CUDA.used_memory(), 0), coalesce(CUDA.cached_memory(), 0)
+    free = CUDA.free_memory() + max(cached - used, 0)
+    hard = something(CUDA.memory_limits().hard, 0)
+    return hard > 0 ? clamp(Int(hard) - used, 0, free) : free
 end
 
 """`k2b_fwd_reason(DT)`: `nothing` if the (2b) forward applies to the device tables at the current iterate, else why

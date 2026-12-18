@@ -172,6 +172,71 @@ struct DeviceTables{B,AG,AD,AI,AK,AC}
     cache::Dict{Any,Any}    # per-propagator device data of other kernels (the (2b) sequence)
 end
 
+"""
+    device_bytes(T, ops, n, k; points = 0, nout = 0, phases = false) -> (; tables, states, nph)
+
+The memory of a pass on the device, in bytes, with the gate tables `T` and the operation sequence `ops` on `k` columns of
+length `n`, for `points` instants and, with `nout > 0`, the gradient of `nout` outputs. `tables` grows with the number of
+intervals and of substeps: the gates and the coefficient grid, their accumulators for each output, and with `phases` (the
+(2b) kernels) the sequence and the table of its `nph` phases, `16 n nph`. `states` does not. A lower bound, so that no
+pass that fits is refused: the small arrays and the states kept by the caller are not counted.
+"""
+function device_bytes(T::GateTables, ops::Vector{Op}, n::Integer, k::Integer; points::Integer = 0, nout::Integer = 0,
+                      phases::Bool = false)
+    lay = T.layout
+    tables = (1 + nout) * (sizeof(T.G) + sizeof(T.dcoef))
+    nph = 0
+    if phases
+        entries = 0
+        for op in ops
+            op.kind == SWEEP || continue
+            diagonal = !isempty(lay.class_diag[op.l])
+            nph += diagonal
+            entries += length(lay.class_blocks[op.l]) + diagonal
+        end
+        tables += 36entries + 16n * nph               # an entry: five Int32 and two Float64
+    end
+    copies = nout == 0 ? 1 + 2points : 3 + nout       # the state and those at the points; the arrays of the backward pass
+    return (; tables, states = 16n * k * copies, nph)
+end
+
+# for a backend that can say so (the CUDA extension): the free memory in bytes, and whether a pass has a phase table
+_device_free_memory(backend; collect::Bool = false) = nothing
+_forward_phase_table(backend, lay, forward_kernel::Symbol) = false
+_backward_phase_table(backend, P) = false
+
+# the phase table that `DT` has already, after a (2b) pass
+_phase_table_bytes(DT) = sum(16 * length(a) for (key, a) in DT.cache if key isa Tuple && first(key) === :k2b_PH; init = 0)
+
+# the forward kernel asked for by the GPU settings `knobs` of a propagator (as `_knob`)
+_forward_kernel(knobs::NamedTuple = NamedTuple()) =
+    something(get(knobs, :forward_kernel, nothing), FORWARD_2B_ON[] ? :auto : :k2a)::Symbol
+
+# an upper bound on the free memory of the device, in bytes (tests)
+const DEVICE_MEMORY_LIMIT = Ref(typemax(Int))
+
+"""
+    check_device_memory(backend, T, ops, n, k; allocated = 0, kwargs...)
+
+An `ArgumentError` that says what to change when the pass of `device_bytes` (same keywords) does not fit in the free memory
+of the device, of which `allocated` bytes hold a part of it already. Called once per propagator, before its tables are
+allocated, and once per backward work, never in a pass.
+"""
+function check_device_memory(backend, T::GateTables, ops::Vector{Op}, n::Integer, k::Integer; allocated::Integer = 0, kwargs...)
+    free = _device_free_memory(backend)
+    free === nothing && return
+    need = device_bytes(T, ops, n, k; kwargs...)
+    total = need.tables + need.states
+    available(f) = min(f, DEVICE_MEMORY_LIMIT[]) + allocated
+    total <= available(free) && return
+    free = available(_device_free_memory(backend; collect = true))      # without what is no longer used
+    total <= free && return
+    gb(b) = string(round(b / 1e9; sigdigits = 3), " GB")
+    throw(ArgumentError("device = :gpu: N = $(T.N) intervals with s = $(T.layout.s) substeps need $(gb(total)) on the GPU, " *
+                        "$(gb(free)) are free. Reduce N or substeps, or use device = :cpu. The tables of the pass take " *
+                        "$(gb(need.tables)) ($(need.nph) phases, n = $n), the states $(gb(need.states))"))
+end
+
 function _todevice(backend, a::AbstractArray)
     d = KernelAbstractions.allocate(backend, eltype(a), size(a))
     copyto!(d, a)

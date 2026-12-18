@@ -252,6 +252,9 @@ function DeviceBackwardWork(P, nout::Integer; cpw::Integer = _knob(P.dtables, :k
     be = DT.backend
     T = P.tables
     n, k = size(P.E)
+    phases = _backward_phase_table(be, P) || _forward_phase_table(be, T.layout, _forward_kernel(get(DT.cache, :knobs, NamedTuple())))
+    check_device_memory(be, T, P.ops, n, k; points = length(P.points), nout, phases,
+                        allocated = sizeof(T.G) + sizeof(T.dcoef) + _phase_table_bytes(DT))
     alloc(t, dims...) = KernelAbstractions.zeros(be, t, dims...)
     Ed = alloc(ComplexF64, n, k, 1)
     copyto!(Ed, reshape(P.E, n, k, 1))
