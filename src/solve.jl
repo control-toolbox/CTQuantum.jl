@@ -929,6 +929,10 @@ function _retry_stall(o::SolveOptions)
     return (; stall_window = o.retry_after), (; stall_window = "the first solve of the retry stops on a stall over retry_after")
 end
 
+# whether the solve needs no retry: converged, or converged without the verification that would make it a success
+# (_verified): another start would lack the same memory
+_solver_converged(r::SolveResult) = r.converged || (r.verification === nothing && _solved(r.status))
+
 function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
     retry, rule = _retry_rule(prob, o, keys(kwargs))
     # a max_iter below retry_after is a deliberate cap (warm-up and probe calls, short tests): no retry
@@ -941,10 +945,11 @@ function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
     n1, n2 = String[], String[]                        # the warnings of each solve: those of the one kept are shown
     r1 = _with_options(solve_problem(prob; kwargs..., _clock = clock, _notes = n1, retry = :none, stall...), (; retry), (; retry = rule, srule...))
     # a solve that converged where it started is retried (with g_target, a converged solve has reached it)
-    done = (r1.converged && !_stationary(n1)) || r1.g <= something(o.g_target, o.retry_tol) || _stopped(r1.status)
+    solved = _solver_converged(r1)
+    done = (solved && !_stationary(n1)) || r1.g <= something(o.g_target, o.retry_tol) || _stopped(r1.status)
     if done || time() >= clock.deadline                                      # no time left for the retry
         append!(notes, n1)
-        return done || r1.converged ? r1 : _mark_stopped(r1, :max_time)
+        return done || solved ? r1 : _mark_stopped(r1, :max_time)
     end
     r2 = solve_problem(prob; kwargs..., _clock = clock, _notes = n2, retry = :none, u0 = nothing, multistart = o.retry_multistart)
     rank(r) = _attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol)

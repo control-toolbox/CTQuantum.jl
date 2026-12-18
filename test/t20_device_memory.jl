@@ -60,3 +60,14 @@ end
     @test_throws ArgumentError quOC._verified(() -> throw(ArgumentError("another error")), notes)      # only for the memory
     @test length(notes) == 1
 end
+
+@testset "no retry for a result that only lacks its verification" begin
+    m = B.b0(); n = quOC.dimension(m)
+    prob = quProblem(m; N = 10, tf = 2.0, g = quOC.GateFunctional(Matrix{ComplexF64}(I, n, n)), ulo = fill(-1.0, m.m), uup = fill(1.0, m.m))
+    r = quOC.solve_problem(prob; substeps = 1, retry = :none, threaded = false)
+    @test r.converged && r.verification !== nothing && quOC._solver_converged(r)
+    unverified = quOC._with(r; verification = nothing, refined = nothing, converged = false)
+    @test quOC._solver_converged(unverified)
+    @test !quOC._solver_converged(quOC._with(unverified; status = :max_iter))      # the solver itself did not converge
+    @test !quOC._solver_converged(quOC._with(r; refined = false, converged = false))  # verified, and not refined: as before
+end
