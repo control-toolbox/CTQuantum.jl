@@ -226,9 +226,19 @@ function large_register()
     return io * caption("a gate V on 3 × 2^{8} = 768 dimensions"; y = 380)
 end
 
+function transmon_chain()
+    xs = 80:120:560
+    io = join(coupling(xs[k] + 46, 250, xs[k+1] - 46, 250; amplitude = 4, period = 12) for k in 1:4)
+    for (k, x) in enumerate(xs)
+        io *= well(x, 290, NUCLEUS; n = 4, w = 50, third = nothing) * ball(x, 266, 8, NUCLEUS) * drive(x, 50, x, 138; amplitude = 9, cycles = 4, width = 2)
+        io *= label(x, 40, "u_{$(2k - 1)}, u_{$(2k)}"; size = 15, fill = DRIVE) * label(x, 318, "transmon $k"; size = 14, fill = NUCLEUS)
+    end
+    return io * label(140, 282, "J"; italic = true, fill = MODE) * caption("a gate V on 4^{5} = 1024 dimensions")
+end
+
 const DRAWINGS = Dict("two-spins" => two_spins, "minimum-time" => minimum_time, "transmons" => transmons, "nv-centre" => nv_centre, "detuning" => detuning,
                       "heisenberg" => heisenberg, "multi-nvc" => multi_nvc, "cavity" => cavity, "ground-state" => ground_state, "eight-spins" => eight_spins,
-                      "large-register" => large_register)
+                      "large-register" => large_register, "transmon-chain" => transmon_chain)
 
 gradient(id, color) = "<radialGradient id=\"$id\" cx=\"0.35\" cy=\"0.3\" r=\"0.75\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"0.3\" stop-color=\"$color\"/><stop offset=\"1\" stop-color=\"$color\" stop-opacity=\"0.75\"/></radialGradient>\n"
 arrowhead(id, color) = "<marker id=\"$id\" viewBox=\"0 0 10 10\" refX=\"7\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10 Z\" fill=\"$color\"/></marker>\n"
