@@ -159,13 +159,16 @@ const OPTION_SPECS = [
     _spec(:lbfgs_init, :scalar2, (:scalar1, :scalar2, :scalar3, :scalar4), "NLP solver",
           "The initial scaling of the limited-memory matrix. When to change: rarely; `:scalar1` (the " *
           "solvers' default) rejects most trial points (B0 gate, MadNLP: 7173 forward passes for 1138 iterations " *
-          "against 208 for 198 with `:scalar2`), `:scalar4` fails on B0 and B1."),
+          "against 208 for 198 with `:scalar2`), `:scalar4` fails on B0 and B1. With constraints (CPU, `n <= 64`, 8 " *
+          "problems), `:scalar1` was often faster, but converged from 2 of 5 starts of the tutorial's minimum time (5 " *
+          "of 5 with `:scalar2`) and ended at a longer time on a three-spin one (4.35 against 2.98)."),
     _spec(:lbfgs_init_value, :auto, (:auto, "a number > 0"), "NLP solver",
           "`:auto`: MadNLP's first matrix is the identity of its scaled problem, as Ipopt's; a positive number is " *
           "passed to MadNLP as `init_value` (MadNLP only; madsuite-org/MadNLP.jl#751). `:auto` mirrors " *
-          "MadNLP 0.11.0 and 0.12.0 and throws on another MadNLP version. When to change: `1` gives MadNLP's own " *
-          "first matrix, which stalls on the reproducer of that issue. Ignored with Ipopt. Resolved: the value passed " *
-          "(`nothing` with Ipopt)."),
+          "MadNLP 0.11.0 and 0.12.0 and throws on another MadNLP version. It sets the first matrix only: a " *
+          "diagonal left too large by a later update is the matter of `lbfgs_reset`. When to change: rarely; `1` gives " *
+          "MadNLP's own first matrix, which stalls on the reproducer of that issue unless `lbfgs_reset = :auto` " *
+          "resets it. Ignored with Ipopt. Resolved: the value passed (`nothing` with Ipopt)."),
     _spec(:lbfgs_reset, :auto, (:auto, :none), "NLP solver",
           "`:auto`: when MadNLP's limited-memory matrix has lost its memory (two updates skipped in a row, for want of " *
           "curvature) and has stayed so for 10 iterations in a row, its diagonal is set to the identity of the scaled " *
@@ -186,13 +189,20 @@ const OPTION_SPECS = [
           "time (CPU, 8 problems with constraints, both versions of Julia), `:monotone` converged 16 of 16 times on one " *
           "qubit from random starts in a median of 94 iterations, the quality function 8 of 16 (MUMPS) and 13 of 16 (LDL) in " *
           "890 to 1410; from a given start the quality function failed 3 of 16 times, `:monotone` never. With a fixed time " *
-          "and constraints both converged as often. On gates (H100, `N = 1000`, bounds only, 11 starts per case, without the " *
+          "and constraints (CPU, 4 problems, `n <= 64`) both converged about as often, in similar numbers of iterations: the quality " *
+          "function is the default there, not a measured choice. On a one-qubit gate with constraints it stopped at " *
+          "`max_iter` for 4 of 14 numbers of steps, and `:monotone` for none; the cause was the L-BFGS diagonal of " *
+          "MadNLP, not the update, and with `lbfgs_reset = :auto` the quality function converges for all 14. On gates (H100, `N = 1000`, bounds only, 11 starts per case, without the " *
           "start whose controls define the targets), where both converged `:monotone` took 1.1 to 3.2 times less time " *
           "up to `n = 192` (B4 `p = 6`, `n = 96`: mean 48 s against 143 s) and the same time at `n = 384`, hence the " *
           "limit. It converged more often on B4 `p = 4` (`n = 24`, 11 of 11 against 4 of 11) and B5(a) `p = 4` (9 " *
           "against 8), as often on B2(c) and B4 `p = 6` to 8, and less often on B4 `p = 3` and `p = 5` (`n = 12` " *
           "and 48: 6 and 8 of 11 against 11 of 11), where the probes of `retry` under the quality function led to a " *
-          "solution and those under `:monotone` mostly did not. " *
+          "solution and those under `:monotone` mostly did not. On 8 further starts of each, both converged from all 8 on B4 " *
+          "`p = 5`, `:monotone` 1.9 times faster, but on B4 `p = 3` `:monotone` converged from 3 only (the 5 others ended at " *
+          "an infidelity of 3.6e-4), the quality function from all 8 and in less time. B4 `p = 3` (9 of 19 starts in " *
+          "all, against 19 of 19) is a known exception to the rule, which no limit on `n` describes, since `p = 4` goes " *
+          "the other way: there, take `:quality_function`. " *
           "A warm-started refinement stage and the continuation of a multistart use `:monotone` from " *
           "`mu_init = 1e-6`, except under `:loqo`, which keeps its own update from the same `mu_init`: on 77 refined " *
           "solves (CPU, `n <= 64`) the quality function took 1.22 times the iterations of `:monotone` in the warm " *
