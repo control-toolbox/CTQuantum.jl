@@ -34,4 +34,5 @@ sol = solve(qu; options...)
 
 # The start is far from the controls that made the target, and the solver finds these controls again, to about one part in a
 # thousand. The result below is that of the same problem in the benchmarks of the repository, `bench/run.jl B5b_p5 gate gpu`:
-# its target was computed on another machine, so it differs by rounding, and the number of iterations can differ too.
+# its target was computed by the exact flow, and not by `propagate` as here, so its entries differ by about 1e-8, and the
+# number of iterations can differ too.
