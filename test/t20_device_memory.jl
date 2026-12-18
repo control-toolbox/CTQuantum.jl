@@ -27,7 +27,8 @@ quOC._device_free_memory(b::MemoryBackend; collect::Bool = false) = b.free
         c = device_bytes(T, p.ops, n, n)                               # (2a): no table of phases
         @test c.nph == 0 && c.tables == gates
         @test device_bytes(T, p.ops, n, n; nout = 2).tables == 3gates
-        @test device_bytes(T, p.ops, n, 1; points = 2).states == 5 * 16n
+        @test device_bytes(T, p.ops, n, 1; points = 2).states == 3 * 16n             # (2a): no buffer for the points
+        @test device_bytes(T, p.ops, n, 1; points = 2, phases = true).states == 5 * 16n
     end
     # the tables grow with N and with s, the states do not
     a, b, c = map(((5, 1), (10, 1), (5, 2))) do (N, s)

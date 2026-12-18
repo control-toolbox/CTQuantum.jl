@@ -196,7 +196,8 @@ function device_bytes(T::GateTables, ops::Vector{Op}, n::Integer, k::Integer; po
         end
         tables += 36entries + 16n * nph               # an entry: five Int32 and two Float64
     end
-    copies = nout == 0 ? 1 + 2points : 3 + nout       # the state and those at the points; the arrays of the backward pass
+    # the state and those at the points, which the (2b) kernel writes in a buffer of its own; the arrays of the backward pass
+    copies = nout == 0 ? 1 + (phases ? 2 : 1) * points : 3 + nout
     return (; tables, states = 16n * k * copies, nph)
 end
 
