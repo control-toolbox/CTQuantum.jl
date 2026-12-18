@@ -24,7 +24,7 @@ first(option_table(), 2)
 
 | `status` | Next call |
 | --- | --- |
-| `:target` | Done |
+| `:target` | Done if `successful(sol)`. Otherwise the check did not fit in the memory of the GPU: fewer `N` or `substeps` |
 | `:converged` | Done if `g_exact` is low enough, otherwise as `:target_missed` |
 | `:target_missed` | If `objective(sol)` reaches the target but `g_exact` does not, the propagation is not accurate enough: more `substeps`, or a larger `max_doublings`. Otherwise another `seed`, then `multistart = 8`, then a longer duration with more intervals |
 | `:max_time`, `:max_iter` | If the cost was still falling, continue with `u0 = values(control(sol)), v0 = variable(sol), mu_init = 1e-5, bound_mult_init = 1e-4` and the same `N`; otherwise as `:target_missed` |

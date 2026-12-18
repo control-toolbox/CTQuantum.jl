@@ -64,6 +64,8 @@ end
                 quOC.solve_problem(prob; device = :gpu, dense_max_verify = 0, retry = :none, kw...)
             end
             @test r.verification === nothing && r.refined === nothing && r.substeps == 1 && isfinite(r.g)
+            # at the target by the model only: no success
+            haskey(kw, :g_target) && @test r.status === :target && !r.converged
         end
     finally
         quOC.DEVICE_MEMORY_LIMIT[] = typemax(Int)

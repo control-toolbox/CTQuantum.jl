@@ -658,7 +658,7 @@ const _STATIONARY_NOTE = "the solve converged at the cost of its start"
 _stationary(notes) = any(n -> startswith(n, _STATIONARY_NOTE), notes)
 
 # the report of `f()`, a verification; `nothing`, with a note, when the device has not enough memory for it (above
-# dense_max_verify it runs a pass with twice the substeps): the result is kept, as with verify = false
+# dense_max_verify it runs a pass with twice the substeps): the result is kept, and _solve says whether it is a success
 function _verified(f, notes)
     try
         return f()
@@ -853,6 +853,10 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                   " by the verification, $(shown(e.f)) for the model with s = $s substeps (raise substeps, or max_doublings)" :
                   ", where the solver converged (a local minimum: try another seed, multistart, or a longer duration)"))
     end
+    # substeps = :auto and g_target promise a result that the verification has checked: without it (_verified), no success
+    unchecked = o.verify && rep === nothing && (o.substeps === :auto || o.g_target !== nothing)
+    unchecked && _solved(status) && push!(notes, "`successful(sol)` is false: " * (o.g_target === nothing ?
+        "substeps = :auto could not check that the result is refined" : "g_target is reached by the model, and could not be checked"))
     if f0 !== nothing && status === :converged && e.f >= f0 - 1e-8 * max(1.0, abs(f0)) && !(_infidelity(prob) && e.f <= o.retry_tol)
         push!(notes, _STATIONARY_NOTE * " ($(prob.maximised ? -e.f : e.f)): the start is stationary (a plateau, zero controls), " *
                      "and the result may be no minimum; try another seed, u0" * (prob.model.q > 0 ? ", v0" : "") * " or multistart")
@@ -865,7 +869,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                                                                                    "returned: LDLSolver"))))
     return SolveResult(collect(range(0, prob.tf; length = N + 1)), Matrix(U), collect(v), e.f, Dict{Symbol,Array{Float64}}(),
                        Matrix(c), d, collect(h), rep, s, history, status,
-                       _solved(status) && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
+                       _solved(status) && !unchecked && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
                        st.dual, st.primal,
                        (y = st.y, zL = st.zL, zU = st.zU), active, timings, deepcopy(nlp.counters), passes,
                        refined, drift, an, layout, ro)
