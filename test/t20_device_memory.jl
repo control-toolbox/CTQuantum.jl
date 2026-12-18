@@ -42,12 +42,21 @@ quOC._device_free_memory(b::MemoryBackend; collect::Bool = false) = b.free
     check(free; kw...) = check_device_memory(MemoryBackend(free), p.tables, p.ops, n, n; phases = true, kw...)
     @test check(need) === nothing
     e = try check(need - 1); nothing catch e; e end
-    @test e isa ArgumentError
+    @test e isa quOC.DeviceMemoryError
     for s in ("N = 5 intervals with s = 2 substeps", "are free", "Reduce N or substeps", "device = :cpu", "n = $n")
         @test occursin(s, e.msg)
     end
     @test check(need - 100; allocated = 100) === nothing               # a part of the pass is on the device already
-    @test_throws ArgumentError check(need - 101; allocated = 100)
+    @test_throws quOC.DeviceMemoryError check(need - 101; allocated = 100)
     # a backend that does not say how much is free: no check
     @test check_device_memory(nothing, p.tables, p.ops, n, n; phases = true) === nothing
+end
+
+@testset "a verification that does not fit keeps the result" begin
+    notes = String[]
+    @test quOC._verified(() -> 1, notes) == 1 && isempty(notes)
+    @test quOC._verified(() -> throw(quOC.DeviceMemoryError("too large")), notes) === nothing
+    @test occursin("returned unverified", only(notes)) && occursin("too large", only(notes))
+    @test_throws ArgumentError quOC._verified(() -> throw(ArgumentError("another error")), notes)      # only for the memory
+    @test length(notes) == 1
 end

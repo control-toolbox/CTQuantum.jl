@@ -359,6 +359,8 @@ _k2b_fits(lay) = 16 * lay.n <= CUDA.attribute(CUDA.device(), CUDA.DEVICE_ATTRIBU
 quOC._forward_phase_table(::CUDABackend, lay, forward_kernel::Symbol) = forward_kernel !== :k2a && _k2b_fits(lay)
 quOC._backward_phase_table(::CUDABackend, P) = P.backward_kernel !== :k2a && k2b_bwd_reason(P) === nothing
 
+quOC._out_of_device_memory(::CUDA.OutOfGPUMemoryError) = true
+
 # the memory that an allocation can take: free on the device, or held by the pool of CUDA.jl and not used, within the
 # hard limit of CUDA.jl. `collect`: after a garbage collection
 function quOC._device_free_memory(::CUDABackend; collect::Bool = false)

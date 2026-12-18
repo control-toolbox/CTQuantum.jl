@@ -38,7 +38,7 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 
 | Key | Content |
 | --- | --- |
-| `:verification` | The check: `g_exact`, the cost by the more accurate propagation; `Δ`, the largest gap with the cost and with the constraints on the state; `violation`, the largest violation of the latter |
+| `:verification` | The check: `g_exact`, the cost by the more accurate propagation; `Δ`, the largest gap with the cost and with the constraints on the state; `violation`, the largest violation of the latter. It is `nothing` with `verify = false`, and when the verification does not fit in the memory of the GPU |
 | `:constraints` | The values of the constraints, by label |
 | `:refined`, `:substeps` | Whether `Δ ≤ refine_tol`, and the final number of steps per interval |
 | `:timings`, `:history` | What was done, with one entry of the history per solve |

@@ -217,9 +217,21 @@ _forward_kernel(knobs::NamedTuple = NamedTuple()) =
 const DEVICE_MEMORY_LIMIT = Ref(typemax(Int))
 
 """
+    DeviceMemoryError(msg)
+
+The memory of the device is too small for the tables of a pass (`check_device_memory`).
+"""
+struct DeviceMemoryError <: Exception
+    msg::String
+end
+Base.showerror(io::IO, e::DeviceMemoryError) = print(io, "DeviceMemoryError: ", e.msg)
+# whether `e` says that the device has not enough memory: this error, or that of the backend (the CUDA extension)
+_out_of_device_memory(e) = e isa DeviceMemoryError
+
+"""
     check_device_memory(backend, T, ops, n, k; allocated = 0, kwargs...)
 
-An `ArgumentError` that says what to change when the pass of `device_bytes` (same keywords) does not fit in the free memory
+A `DeviceMemoryError` that says what to change when the pass of `device_bytes` (same keywords) does not fit in the free memory
 of the device, of which `allocated` bytes hold a part of it already. Called once per propagator, before its tables are
 allocated, and once per backward work, never in a pass.
 """
@@ -233,9 +245,9 @@ function check_device_memory(backend, T::GateTables, ops::Vector{Op}, n::Integer
     free = available(_device_free_memory(backend; collect = true))      # without what is no longer used
     total <= free && return
     gb(b) = string(round(b / 1e9; sigdigits = 3), " GB")
-    throw(ArgumentError("device = :gpu: N = $(T.N) intervals with s = $(T.layout.s) substeps need $(gb(total)) on the GPU, " *
-                        "$(gb(free)) are free. Reduce N or substeps, or use device = :cpu. The tables of the pass take " *
-                        "$(gb(need.tables)) ($(need.nph) phases, n = $n), the states $(gb(need.states))"))
+    throw(DeviceMemoryError("device = :gpu: N = $(T.N) intervals with s = $(T.layout.s) substeps need $(gb(total)) on the GPU, " *
+                            "$(gb(free)) are free. Reduce N or substeps, or use device = :cpu. The tables of the pass take " *
+                            "$(gb(need.tables)) ($(need.nph) phases, n = $n), the states $(gb(need.states))"))
 end
 
 function _todevice(backend, a::AbstractArray)

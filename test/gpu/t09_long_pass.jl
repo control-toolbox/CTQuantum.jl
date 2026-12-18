@@ -46,14 +46,25 @@ end
     try
         quOC.DEVICE_MEMORY_LIMIT[] = need(P, 0) ÷ 2
         e = try Propagator(prob; substeps = 1, device = :gpu); nothing catch e; e end
-        @test e isa ArgumentError && occursin("N = 200 intervals with s = 1 substeps", e.msg)
-        @test_throws ArgumentError quOC.solve_problem(prob; device = :gpu, substeps = 1, max_iter = 3)
+        @test e isa quOC.DeviceMemoryError && occursin("N = 200 intervals with s = 1 substeps", e.msg)
+        @test_throws quOC.DeviceMemoryError quOC.solve_problem(prob; device = :gpu, substeps = 1, max_iter = 3)
         # room for s = 1 and not for s = 2: the refinement stage fails, the stage s = 1 is returned and the note says why
         quOC.DEVICE_MEMORY_LIMIT[] = (one + two) ÷ 2
         r = @test_logs (:warn, r"the refinement stage s = 2 failed .*need .* GB on the GPU.*Reduce N or substeps") match_mode = :any begin
             quOC.solve_problem(prob; device = :gpu, refine_tol = 1e-300, retry = :none, g_target = 0.9999)
         end
         @test r.substeps == 1
+        # the same room, and a verification by a pass with s = 2 (dense_max_verify = 0): the result is kept, unverified,
+        # by a solve with s fixed or :auto, and by a multistart stopped after its first probe
+        quOC.DEVICE_MEMORY_LIMIT[] = typemax(Int)
+        Pv = Propagator(prob; substeps = 1, device = :gpu, dense_max_verify = 0)
+        quOC.DEVICE_MEMORY_LIMIT[] = (need(Pv, 1) + need(quOC.with_substeps(Pv, 2), 0)) ÷ 2
+        for kw in ((; substeps = 1, max_iter = 3), (; g_target = 0.9999), (; substeps = 1, multistart = 2, max_time = 1e-3))
+            r = @test_logs (:warn, r"the verification does not fit on the GPU.*returned unverified") match_mode = :any begin
+                quOC.solve_problem(prob; device = :gpu, dense_max_verify = 0, retry = :none, kw...)
+            end
+            @test r.verification === nothing && r.refined === nothing && r.substeps == 1 && isfinite(r.g)
+        end
     finally
         quOC.DEVICE_MEMORY_LIMIT[] = typemax(Int)
     end

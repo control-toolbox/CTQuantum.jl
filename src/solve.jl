@@ -657,6 +657,19 @@ const _MADNLP_ONLY = (:barrier, :linear_solver, :lbfgs_init_value, :lbfgs_reset)
 const _STATIONARY_NOTE = "the solve converged at the cost of its start"
 _stationary(notes) = any(n -> startswith(n, _STATIONARY_NOTE), notes)
 
+# the report of `f()`, a verification; `nothing`, with a note, when the device has not enough memory for it (above
+# dense_max_verify it runs a pass with twice the substeps): the result is kept, as with verify = false
+function _verified(f, notes)
+    try
+        return f()
+    catch e
+        _out_of_device_memory(e) || rethrow()
+        push!(notes, "the verification does not fit on the GPU, and the result is returned unverified " *
+                     "(infos(sol)[:verification] is nothing): $(first(sprint(showerror, e), 400))")
+        return nothing
+    end
+end
+
 function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Bool = true; kwargs...)
     o.retry === :multistart && return _solve_retry(prob, o, clock, notes; kwargs...)
     o.multistart > 1 && return _solve_multistart(prob, o, clock, notes; kwargs...)
@@ -784,14 +797,14 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
         drift = max(drift, nlp.drift_max[])
         U = reshape(st.x[1:m*N] .* repeat(nlp.κu, N), m, N)
         v = st.x[m*N+1:end] .* nlp.κv
-        rep = o.verify ? verification(nlp.P, U, v; dense_max_verify = o.dense_max_verify) : nothing
+        rep = o.verify ? _verified(() -> verification(nlp.P, U, v; dense_max_verify = o.dense_max_verify), notes) : nothing
         rep === nothing || (timings[:verification] += rep.time)
         nlp.tables_valid[] = false          # verification ran on the propagator of the model
         push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = rep === nothing ? NaN : rep.Δ,
                         retried = retried, lbfgs_resets = get(st, :resets, nothing)))
         # no refinement after an unconverged stage: its duals are no start, and Δ of an
         # unconverged solve says little. With g_target, also while the model is at the target and the reference is not
-        if o.substeps === :auto && o.verify && _solved(st.status) && doublings < o.max_doublings &&
+        if o.substeps === :auto && rep !== nothing && _solved(st.status) && doublings < o.max_doublings &&
            (rep.Δ > o.refine_tol || rep.g_model <= _target(o) < rep.g_exact)
             if time() < clock.deadline
                 prev = (; nlp, st, rep, s, U, v, ranwarm)
@@ -978,12 +991,16 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
     if stop !== :none
         r = _combined(best, [p for p in probes if p !== best], hist)
         if o.verify
-            r.timings[:preprocessing] += @elapsed P =
-                _stage_model(prob, o, r.u, r.v, r.substeps, nothing, _gpu_knobs(o, keys(kwargs))).P
-            rep = verification(P, r.u, r.v; dense_max_verify = o.dense_max_verify)
-            r.timings[:verification] += rep.time
-            r = _with(r; verification = rep, refined = rep.Δ <= o.refine_tol)
-            r.refined || stop !== :user_stop || push!(notes, _user_stop_note(rep, o))
+            rep = _verified(notes) do
+                r.timings[:preprocessing] += @elapsed P =
+                    _stage_model(prob, o, r.u, r.v, r.substeps, nothing, _gpu_knobs(o, keys(kwargs))).P
+                verification(P, r.u, r.v; dense_max_verify = o.dense_max_verify)
+            end
+            if rep !== nothing
+                r.timings[:verification] += rep.time
+                r = _with(r; verification = rep, refined = rep.Δ <= o.refine_tol)
+                r.refined || stop !== :user_stop || push!(notes, _user_stop_note(rep, o))
+            end
         end
         # the probe ran with max_iter = multistart_iter, no verification: the options say the caller's
         vals = merge(vals, (; max_iter = o.max_iter, verify = o.verify))
