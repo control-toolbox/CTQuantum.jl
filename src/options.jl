@@ -102,7 +102,7 @@ const OPTION_SPECS = [
           "`D ≤ 4`; shared accumulators for `D = 5, 6`; the owner variant from `D = 7`), the columns and accumulators fit in shared memory and the device rule " *
           "`k2b_bwd_select` picks it, else (2a); no column threshold. `:k2a`; `:k2b`, an error when it does not " *
           "apply. " *
-          "When to change: for a problem without variables (`q = 0`, the sums of the drift-only blocks are skipped) (2b) " *
+          "When to change: for a problem without variables (`q = 0`, the sums of the drift-only blocks and of the drift diagonal terms are skipped) (2b) " *
           "is faster on every case measured (H100: B4 `p = 9` 0.35 s against 0.69 s, B5(b) `p = 5` 1.3 s against 11.2 s; " *
           "A100: B4 `p = 9` 0.87 s against 1.10 s); with variables all the sums are computed, and on an A100 `:k2a` is " *
           "then faster on B4 `p = 9` (1.32 s against 1.73 s), not on the other cases measured nor on an H100. Ignored " *

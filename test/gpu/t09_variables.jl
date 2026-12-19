@@ -9,7 +9,7 @@
 # Included by runtests_gpu.jl after t09_skip_drift_sums.jl (t9_two_variables from t09_ka2a_backward.jl).
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, Propagator, propagate!, gradients, gate_sums_needed, GateFunctional, quNLPModel
+using quOC: quProblem, PointCondition, Propagator, propagate!, gradients, gate_sums_needed, diag_sums_needed, GateFunctional, quNLPModel
 import Main.TestModels as B
 
 const XVA = Base.get_extension(quOC, :quOCCUDAExt)
@@ -42,7 +42,7 @@ function t9v_check(model, v, vlo, vup; layout = :standard, composition = :bm4, b
     ev = maximum(t9v_rel(vk[l], vc[l]) for l in eachindex(seeds))
     ea = t9v_rel(Array(Wk.gate), Wc.gate)
     ed = t9v_rel(Array(Wk.diag), Wc.diag)
-    @test all(gate_sums_needed(Pk))                                           # q > 0: no sum skipped
+    @test all(gate_sums_needed(Pk)) && all(diag_sums_needed(Pk))                       # q > 0: no sum skipped
     @test norm(Wc.gate) > 0 && all(x -> norm(x) > 0, vc)
     @test eq <= 1e-13
     @test eu <= 1e-12

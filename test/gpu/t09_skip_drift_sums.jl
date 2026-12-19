@@ -1,12 +1,13 @@
-# T9 for the skipped sums: the device backward skips the sums of a drift-only block
-# without variables, on every path: the (2b) register path (B5(a) p = 8: drift-only D = 4 blocks), the slab
+# T9 for the skipped sums: the device backward skips the sums of a drift-only block and of a drift diagonal
+# term without variables, on every path: the (2b) register path (B5(a) p = 8: drift-only D = 4 blocks), the slab
 # (B4 p = 6: D = 6), the owner variant (B5(b) p = 3: D = 16; B2(b) p = 3: D = 9), the (2a) backward with the
 # warp kernel and with the KernelAbstractions kernel. Gradients and accumulators against the host backward
 # with the sums (SKIP_DRIFT_SUMS[] = false), relative error ≤ 1e-12; the skipped accumulators are zero.
+# Diagonal terms: B4 p = 6 (drift only), B3(a) (a drift and a control term in one class).
 # Included by runtests_gpu.jl after t09_2a_bwd_warp.jl.
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, Propagator, gradients, gate_sums_needed, SKIP_DRIFT_SUMS
+using quOC: quProblem, PointCondition, Propagator, gradients, gate_sums_needed, diag_sums_needed, SKIP_DRIFT_SUMS
 import Main.TestModels as B
 
 const XSK = Base.get_extension(quOC, :quOCCUDAExt)
@@ -27,7 +28,7 @@ function t9skip_check(model; backward_kernel, N = 4, warp = true, skip = true)
     finally
         SKIP_DRIFT_SUMS[] = true
     end
-    need = gate_sums_needed(Pk)
+    need, need_diag = gate_sums_needed(Pk), diag_sums_needed(Pk)
     quOC.BWD_GATE_GPU_ON[] = warp
     SKIP_DRIFT_SUMS[] = skip
     p2b = XSK.K2B_BWD_PASSES[]
@@ -43,21 +44,27 @@ function t9skip_check(model; backward_kernel, N = 4, warp = true, skip = true)
     kept = [g for g in 1:quOC.ngates(T) if need[T.index[1, g]]]
     skipped = [g for g in 1:quOC.ngates(T) if !need[T.index[1, g]]]
     ea = norm(Wk.gate[:, :, kept, :] - Wc.gate[:, :, kept, :]) / norm(Wc.gate[:, :, kept, :])
-    zs = all(iszero, Wk.gate[:, :, skipped, :])
+    zs = all(iszero, Wk.gate[:, :, skipped, :]) && all(iszero, Wk.diag[:, .!need_diag, :])
+    rel(a, b) = norm(b) == 0 ? norm(a) : norm(a - b) / norm(b)
+    ed = rel(Wk.diag[:, need_diag, :], Wc.diag[:, need_diag, :])
     # with the sums on the device too (skip = false): every accumulator against the host, the summing code of the
     # large blocks (owner, slab, warp kernel) still checked
-    eall = norm(Wk.gate - Wc.gate) / norm(Wc.gate)
-    return (; eg, ea, zs, eall, nskip = length(skipped), ran2b)
+    eall = max(norm(Wk.gate - Wc.gate) / norm(Wc.gate), rel(Wk.diag, Wc.diag))
+    return (; eg, ea, ed, zs, eall, nskip = length(skipped), need_diag, lay = T.layout, ran2b)
 end
 
 @testset "T9: no sums for drift-only blocks ($name, $bk$(warp ? "" : ", KA"))" for (name, model) in
-        (("B5(a) p=8", B.b5a(8)), ("B4 p=6", B.b4(6)), ("B5(b) p=3", B.b5b(3)), ("B2(b) p=3", B.b2b(3))),
+        (("B5(a) p=8", B.b5a(8)), ("B4 p=6", B.b4(6)), ("B3(a)", B.b3(:a)), ("B5(b) p=3", B.b5b(3)), ("B2(b) p=3", B.b2b(3))),
         (bk, warp) in ((:k2b, true), (:k2a, true), (:k2a, false))
     r = t9skip_check(model; backward_kernel = bk, warp)
     @test r.nskip > 0
     @test r.eg <= 1e-12
     @test r.ea <= 1e-12
+    @test r.ed <= 1e-12
+    @test r.need_diag == .!r.lay.ddrift
     @test r.zs
+    name == "B3(a)" && @test any(c -> length(unique(r.lay.ddrift[c])) == 2, r.lay.class_diag)
+    startswith(name, "B4") && @test any(r.lay.ddrift) && !any(r.need_diag)
     bk === :k2b && @test r.ran2b
     @info "T9 skipped sums, $name, $bk" r.eg r.ea r.nskip
     # the same with the sums on the device (SKIP_DRIFT_SUMS[] = false): the summing paths of the drift-only blocks;

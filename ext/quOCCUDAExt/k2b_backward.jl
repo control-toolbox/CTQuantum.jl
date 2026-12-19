@@ -270,18 +270,19 @@ end
 
 """
     k2b_backward_kernel!(Qin, Λ, a, Qout, S, Tacc, Dacc, G, PH, dg, ddrift, seq, wts, bases, offs, blk, Dk,
-                         sumk, cdk, cdterms, n, nseq, eact, ℓ, record, ::Val{DS}, ::Val{NW}, ::Val{VMAX}, ::Val{VS},
+                         sumk, skipd, cdk, cdterms, n, nseq, eact, ℓ, record, ::Val{DS}, ::Val{NW}, ::Val{VMAX}, ::Val{VS},
                          ::Val{DMIN}, ::Val{DOWN}, ::Val{ATOM})
 
 The (2b) backward pass of the adjoint in slot `a` of `Λ` (output `ℓ`): the sequence of the
 forward kernel in reverse from `Qin = q_N`; the adjoint is active for the entries `e < eact`.
 With `record = true`, the state at the points goes to `S` and the recovered `q_0` to `Qout`.
 `sumk[bi] = 0` skips the sums for the gates of block `bi` (a drift-only block without
-variables; `quOC.gate_sums_needed`); Q and the adjoint are updated as for any block. The
+variables; `quOC.gate_sums_needed`); Q and the adjoint are updated as for any block. `skipd = true`
+skips those of the drift diagonal terms (`quOC.diag_sums_needed`); the phases are undone as before. The
 blocks with D ≥ `DMIN` accumulate in the shared slab of `VS` columns (`k2b_bwd_config`);
 `VMAX` is the size of the warp slices of the register path (the blocks with D < `DMIN`).
 """
-function k2b_backward_kernel!(Qin, Λ, a, Qout, S, Tacc, Dacc, G, PH, dg, ddrift, seq, wts, bases, offs, blk, Dk, sumk, cdk,
+function k2b_backward_kernel!(Qin, Λ, a, Qout, S, Tacc, Dacc, G, PH, dg, ddrift, seq, wts, bases, offs, blk, Dk, sumk, skipd, cdk,
                               cdterms, n, nseq, eact, ℓ, record, ::Val{DS}, ::Val{NW}, ::Val{VMAX}, ::Val{VS},
                               ::Val{DMIN}, ::Val{DOWN}, ::Val{ATOM}) where {DS,NW,VMAX,VS,DMIN,DOWN,ATOM}
     col = blockIdx().x % Int32
@@ -328,6 +329,9 @@ function k2b_backward_kernel!(Qin, Λ, a, Qout, S, Tacc, Dacc, G, PH, dg, ddrift
                 # s_i = Σ_x diag(P_i)_x Im Σ_c Q[x, c] conj(Λ[x, c]); Dacc[row, i, ℓ] += 2 ω s_i
                 for tt in k0:k1
                     @inbounds kk = cdterms[tt]
+                    # the same test for every thread: the barriers of _block_sum stay uniform
+                    @inbounds left_out = skipd & (ddrift[kk] != 0)
+                    left_out && continue
                     s = 0.0
                     x = t
                     while x < n
@@ -524,12 +528,13 @@ The arguments of `k2b_backward_kernel!` in the order and with the types of its l
 device tables `DT`, the phase table `PH` (`k2b_phase_table!`: ComplexF64), the (2b) data, `n`, the launch shape
 `cfg` of `k2b_bwd_config`, the adjoint slot `a`, the entry `eact` from which it is active, the output index `ℓ` and
 whether the launch records the drifts; `sumk`, the per-block flags of the sums (`k2b_sums_flags`, all ones by
-default). The one place they are listed: `backward_2b!` compiles and launches with it, and the compile-time checks
+default), and `skipd`, whether the sums of the drift diagonal terms are skipped (`false` by default). The one
+place they are listed: `backward_2b!` compiles and launches with it, and the compile-time checks
 of the tests (`test/gpu/t09_2b_backward.jl`) compile the same specialisation through it.
 """
-k2b_bwd_args(Q2, O2, S, dw, DT, PH, data, n, cfg, a, eact, ℓ, record; sumk = k2b_sums_flags(DT, data)) =
+k2b_bwd_args(Q2, O2, S, dw, DT, PH, data, n, cfg, a, eact, ℓ, record; sumk = k2b_sums_flags(DT, data), skipd::Bool = false) =
     (Q2, dw.Λ, a, O2, S, dw.Tacc, dw.Dacc, DT.G, PH, DT.dg, dw.ddrift, data.seq, data.wts, data.bases, data.offs,
-     data.blk, data.Dk, sumk, data.cdk, data.cdterms, Int32(n), data.nseq, eact, ℓ, record, Val(data.DS), Val(cfg.NW),
+     data.blk, data.Dk, sumk, skipd, data.cdk, data.cdterms, Int32(n), data.nseq, eact, ℓ, record, Val(data.DS), Val(cfg.NW),
      Val(cfg.VMAX), Val(cfg.VS), Val(cfg.DMIN), Val(cfg.DOWN), Val(K2B_BWD_ATOMICS[]))
 
 """`k2b_sums_flags(DT, data, P = nothing)`: the per-block `Int32` flags of the sums on the device:
@@ -586,8 +591,9 @@ function backward_2b!(W, P, qN, qj, seeds, instants, choice::Symbol)
     O2 = reshape(dw.tmp, n, k)
     PH = k2b_phase_table!(DT, data)
     sumk = k2b_sums_flags(DT, data, P)
+    skipd = !quOC._needs_sums(true, P.prob.model.q)
     kern = @cuda launch = false always_inline = true k2b_backward_kernel!(
-        k2b_bwd_args(Q2, O2, S, dw, DT, PH, data, n, cfg, Int32(1), data.nseq + 1, Int32(1), true; sumk)...)
+        k2b_bwd_args(Q2, O2, S, dw, DT, PH, data, n, cfg, Int32(1), data.nseq + 1, Int32(1), true; sumk, skipd)...)
     shmem > 48 * 1024 && (CUDA.attributes(kern.fun)[CUDA.FUNC_ATTRIBUTE_MAX_DYNAMIC_SHARED_SIZE_BYTES] = shmem)
     32NW <= CUDA.maxthreads(kern) ||
         throw(ArgumentError("gpu_threads_backward = $(32NW): the (2b) backward kernel allows at most $(CUDA.maxthreads(kern)) threads here"))
@@ -606,7 +612,7 @@ function backward_2b!(W, P, qN, qj, seeds, instants, choice::Symbol)
         ea = eact(instants[W.perm[a]])
         record = a == nact                          # the last launch records the drifts
         ea == 0 && !record && continue              # an output at t_0: zero derivative, nothing to run
-        kern(k2b_bwd_args(Q2, O2, S, dw, DT, PH, data, n, cfg, Int32(a), ea, Int32(W.perm[a]), record; sumk)...;
+        kern(k2b_bwd_args(Q2, O2, S, dw, DT, PH, data, n, cfg, Int32(a), ea, Int32(W.perm[a]), record; sumk, skipd)...;
              threads = 32NW, blocks = k, shmem)
         K2B_BWD_PASSES[] += 1
     end
