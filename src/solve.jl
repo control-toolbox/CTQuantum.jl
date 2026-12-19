@@ -657,6 +657,19 @@ const _MADNLP_ONLY = (:barrier, :linear_solver, :lbfgs_init_value, :lbfgs_reset)
 const _STATIONARY_NOTE = "the solve converged at the cost of its start"
 _stationary(notes) = any(n -> startswith(n, _STATIONARY_NOTE), notes)
 
+# the report of `f()`, a verification; `nothing`, with a note, when the device has not enough memory for it (above
+# dense_max_verify it runs a pass with twice the substeps): the result is kept, and _solve says whether it is a success
+function _verified(f, notes)
+    try
+        return f()
+    catch e
+        _out_of_device_memory(e) || rethrow()
+        push!(notes, "the verification does not fit on the GPU, and the result is returned unverified " *
+                     "(infos(sol)[:verification] is nothing): $(first(sprint(showerror, e), 400))")
+        return nothing
+    end
+end
+
 function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Bool = true; kwargs...)
     o.retry === :multistart && return _solve_retry(prob, o, clock, notes; kwargs...)
     o.multistart > 1 && return _solve_multistart(prob, o, clock, notes; kwargs...)
@@ -688,7 +701,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
         # in any stage
         failed = false
         stagefail(e) = (warm === nothing || e isa InterruptException || e isa OutOfMemoryError) ? rethrow(e) :
-                       (push!(notes, "substeps = :auto: the refinement stage s = $s failed ($(first(sprint(showerror, e), 200))); " *
+                       (push!(notes, "substeps = :auto: the refinement stage s = $s failed ($(first(sprint(showerror, e), 400))); " *
                               "the stage s = $(prev.s) is returned, not refined"); failed = true; nothing)
         tp = @elapsed nlp_s = try
             _stage_model(prob, o, U, v, s, warm === nothing ? nothing : warm.y, knobs)
@@ -784,14 +797,14 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
         drift = max(drift, nlp.drift_max[])
         U = reshape(st.x[1:m*N] .* repeat(nlp.κu, N), m, N)
         v = st.x[m*N+1:end] .* nlp.κv
-        rep = o.verify ? verification(nlp.P, U, v; dense_max_verify = o.dense_max_verify) : nothing
+        rep = o.verify ? _verified(() -> verification(nlp.P, U, v; dense_max_verify = o.dense_max_verify), notes) : nothing
         rep === nothing || (timings[:verification] += rep.time)
         nlp.tables_valid[] = false          # verification ran on the propagator of the model
         push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = rep === nothing ? NaN : rep.Δ,
                         retried = retried, lbfgs_resets = get(st, :resets, nothing)))
         # no refinement after an unconverged stage: its duals are no start, and Δ of an
         # unconverged solve says little. With g_target, also while the model is at the target and the reference is not
-        if o.substeps === :auto && o.verify && _solved(st.status) && doublings < o.max_doublings &&
+        if o.substeps === :auto && rep !== nothing && _solved(st.status) && doublings < o.max_doublings &&
            (rep.Δ > o.refine_tol || rep.g_model <= _target(o) < rep.g_exact)
             if time() < clock.deadline
                 prev = (; nlp, st, rep, s, U, v, ranwarm)
@@ -840,6 +853,10 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                   " by the verification, $(shown(e.f)) for the model with s = $s substeps (raise substeps, or max_doublings)" :
                   ", where the solver converged (a local minimum: try another seed, multistart, or a longer duration)"))
     end
+    # substeps = :auto and g_target promise a result that the verification has checked: without it (_verified), no success
+    unchecked = o.verify && rep === nothing && (o.substeps === :auto || o.g_target !== nothing)
+    unchecked && _solved(status) && push!(notes, "`successful(sol)` is false: " * (o.g_target === nothing ?
+        "substeps = :auto could not check that the result is refined" : "g_target is reached by the model, and could not be checked"))
     if f0 !== nothing && status === :converged && e.f >= f0 - 1e-8 * max(1.0, abs(f0)) && !(_infidelity(prob) && e.f <= o.retry_tol)
         push!(notes, _STATIONARY_NOTE * " ($(prob.maximised ? -e.f : e.f)): the start is stationary (a plateau, zero controls), " *
                      "and the result may be no minimum; try another seed, u0" * (prob.model.q > 0 ? ", v0" : "") * " or multistart")
@@ -852,7 +869,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                                                                                    "returned: LDLSolver"))))
     return SolveResult(collect(range(0, prob.tf; length = N + 1)), Matrix(U), collect(v), e.f, Dict{Symbol,Array{Float64}}(),
                        Matrix(c), d, collect(h), rep, s, history, status,
-                       _solved(status) && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
+                       _solved(status) && !unchecked && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
                        st.dual, st.primal,
                        (y = st.y, zL = st.zL, zU = st.zU), active, timings, deepcopy(nlp.counters), passes,
                        refined, drift, an, layout, ro)
@@ -912,6 +929,10 @@ function _retry_stall(o::SolveOptions)
     return (; stall_window = o.retry_after), (; stall_window = "the first solve of the retry stops on a stall over retry_after")
 end
 
+# whether the solve needs no retry: converged, or converged without the verification that would make it a success
+# (_verified): another start would lack the same memory
+_solver_converged(r::SolveResult) = r.converged || (r.verification === nothing && _solved(r.status))
+
 function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
     retry, rule = _retry_rule(prob, o, keys(kwargs))
     # a max_iter below retry_after is a deliberate cap (warm-up and probe calls, short tests): no retry
@@ -924,10 +945,11 @@ function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
     n1, n2 = String[], String[]                        # the warnings of each solve: those of the one kept are shown
     r1 = _with_options(solve_problem(prob; kwargs..., _clock = clock, _notes = n1, retry = :none, stall...), (; retry), (; retry = rule, srule...))
     # a solve that converged where it started is retried (with g_target, a converged solve has reached it)
-    done = (r1.converged && !_stationary(n1)) || r1.g <= something(o.g_target, o.retry_tol) || _stopped(r1.status)
+    solved = _solver_converged(r1)
+    done = (solved && !_stationary(n1)) || r1.g <= something(o.g_target, o.retry_tol) || _stopped(r1.status)
     if done || time() >= clock.deadline                                      # no time left for the retry
         append!(notes, n1)
-        return done || r1.converged ? r1 : _mark_stopped(r1, :max_time)
+        return done || solved ? r1 : _mark_stopped(r1, :max_time)
     end
     r2 = solve_problem(prob; kwargs..., _clock = clock, _notes = n2, retry = :none, u0 = nothing, multistart = o.retry_multistart)
     rank(r) = _attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol)
@@ -978,12 +1000,16 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
     if stop !== :none
         r = _combined(best, [p for p in probes if p !== best], hist)
         if o.verify
-            r.timings[:preprocessing] += @elapsed P =
-                _stage_model(prob, o, r.u, r.v, r.substeps, nothing, _gpu_knobs(o, keys(kwargs))).P
-            rep = verification(P, r.u, r.v; dense_max_verify = o.dense_max_verify)
-            r.timings[:verification] += rep.time
-            r = _with(r; verification = rep, refined = rep.Δ <= o.refine_tol)
-            r.refined || stop !== :user_stop || push!(notes, _user_stop_note(rep, o))
+            rep = _verified(notes) do
+                r.timings[:preprocessing] += @elapsed P =
+                    _stage_model(prob, o, r.u, r.v, r.substeps, nothing, _gpu_knobs(o, keys(kwargs))).P
+                verification(P, r.u, r.v; dense_max_verify = o.dense_max_verify)
+            end
+            if rep !== nothing
+                r.timings[:verification] += rep.time
+                r = _with(r; verification = rep, refined = rep.Δ <= o.refine_tol)
+                r.refined || stop !== :user_stop || push!(notes, _user_stop_note(rep, o))
+            end
         end
         # the probe ran with max_iter = multistart_iter, no verification: the options say the caller's
         vals = merge(vals, (; max_iter = o.max_iter, verify = o.verify))

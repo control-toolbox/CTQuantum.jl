@@ -201,6 +201,7 @@ function run_intervals!(Q::AbstractMatrix{ComplexF64}, lay::GateLayout, model::q
 end
 
 function _run_on_device!(Q::AbstractMatrix{ComplexF64}, T::GateTables, ops::Vector{Op}, backend)
+    check_device_memory(backend, T, ops, size(Q, 1), size(Q, 2); phases = _forward_phase_table(backend, T.layout, _forward_kernel()))
     DT = DeviceTables(T, backend; workgroupsize = default_workgroupsize(backend))
     # a matrix, which the kernels use as it is: a reshaped array is one more reference to its memory, which is then kept
     Qd = KernelAbstractions.allocate(backend, ComplexF64, size(Q))
@@ -367,14 +368,17 @@ function Propagator(prob::quProblem; substeps = nothing, composition::Symbol = D
     T = GateTables(lay, prob.N, timestep(prob))
     pts = point_indices(prob)
     blocks = column_blocks(size(E, 2), nb)
+    ops = op_sequence(lay, prob.N, pts)
     DT, Ed = nothing, nothing
     if device === :gpu
         be = backend === nothing ? gpu_backend() : backend
+        check_device_memory(be, T, ops, n, size(E, 2); points = length(pts),
+                            phases = _forward_phase_table(be, lay, _forward_kernel(gpu_knobs)))
         DT = DeviceTables(T, be; workgroupsize = something(workgroupsize, default_workgroupsize(be)))
         DT.cache[:knobs] = gpu_knobs              # the GPU options of the solve, and internal settings
         Ed = _todevice(be, E)
     end
-    return Propagator(prob, an, lay, T, op_sequence(lay, prob.N, pts), ApplyWork(T; threaded = false), E, pts, checks,
+    return Propagator(prob, an, lay, T, ops, ApplyWork(T; threaded = false), E, pts, checks,
                       blocks, length(blocks) == 1 ? ApplyWork[] : [ApplyWork(T; threaded = false) for _ in blocks],
                       device, DT, Ed, backward_kernel)
 end
@@ -386,9 +390,16 @@ function with_substeps(P::Propagator, s::Integer)
     prob, an = P.prob, P.analysis
     lay = GateLayout(prob.model, an.candidates[an.selected]; composition = P.layout.composition, s, merge = P.layout.merge)
     T = GateTables(lay, prob.N, timestep(prob))
-    DT = P.device === :gpu ? DeviceTables(T, P.dtables.backend; workgroupsize = P.dtables.workgroupsize) : nothing
-    DT === nothing || (DT.cache[:knobs] = get(P.dtables.cache, :knobs, NamedTuple()))
-    return Propagator(prob, an, lay, T, op_sequence(lay, prob.N, P.points), ApplyWork(T; threaded = false), P.E, P.points,
+    ops = op_sequence(lay, prob.N, P.points)
+    DT = nothing
+    if P.device === :gpu
+        be, knobs = P.dtables.backend, get(P.dtables.cache, :knobs, NamedTuple())
+        check_device_memory(be, T, ops, size(P.E)...; points = length(P.points),
+                            phases = _forward_phase_table(be, lay, _forward_kernel(knobs)))
+        DT = DeviceTables(T, be; workgroupsize = P.dtables.workgroupsize)
+        DT.cache[:knobs] = knobs
+    end
+    return Propagator(prob, an, lay, T, ops, ApplyWork(T; threaded = false), P.E, P.points,
                       P.checks, P.blocks, length(P.blocks) == 1 ? ApplyWork[] : [ApplyWork(T; threaded = false) for _ in P.blocks],
                       P.device, DT, P.Ed, P.backward_kernel)
 end
