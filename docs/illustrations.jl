@@ -241,9 +241,9 @@ function hadamard()
     io = join(coupling(xs[k] + 16, 190, xs[k+1] - 16, 190; amplitude = 4, period = 12) for k in 1:9)
     for (k, x) in enumerate(xs)
         io *= drive(x, 66, x, 156; amplitude = 7, cycles = 4, width = 2) * spin(x, 190, 14, SPIN; angle = (15, -20, 30, -10, 20, -30, 10, -15, 25, -25)[k])
-        io *= line(x, 216, x, 254) * "<rect x=\"$(x - 18)\" y=\"254\" width=\"36\" height=\"36\" rx=\"5\" fill=\"none\" stroke=\"$INK\" stroke-width=\"2\"/>\n" * label(x, 278, "H") * line(x, 290, x, 316)
+        io *= line(x, 242, x, 254) * "<rect x=\"$(x - 18)\" y=\"254\" width=\"36\" height=\"36\" rx=\"5\" fill=\"none\" stroke=\"$INK\" stroke-width=\"2\"/>\n" * label(x, 278, "H") * line(x, 290, x, 316)
     end
-    return io * label(320, 42, "20 controls"; size = 16, fill = DRIVE) * label(320, 236, "coupling ZZ"; size = 14, fill = MODE) * caption("a Hadamard gate on each of ten qubits")
+    return io * label(320, 42, "20 controls"; size = 16, fill = DRIVE) * label(320, 230, "coupling ZZ"; size = 14, fill = MODE) * caption("a Hadamard gate on each of ten qubits")
 end
 
 const DRAWINGS = Dict("two-spins" => two_spins, "minimum-time" => minimum_time, "transmons" => transmons, "nv-centre" => nv_centre, "detuning" => detuning,
