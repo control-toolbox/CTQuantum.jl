@@ -48,15 +48,22 @@ end
 # the pages of the gallery: the script, then its results on each device
 duration(t) = t < 120 ? @sprintf("%.1f s", t) : t < 7200 ? @sprintf("%.0f min", t / 60) : @sprintf("%.1f h", t / 3600)
 found(v) = length(v) == 1 ? string(round(only(v); digits = 3)) : "[" * join(round.(v; digits = 3), ", ") * "]"
+# an example again with other sizes (SIZES of examples/gallery/run.jl): its results come after those of the page
+const AGAIN = Dict("heisenberg" => ("heisenberg-ten", "With ten spins", "The same program with `p, tf, N = 10, 20, 400`: dimension 1024, and 20 controls."))
 function results(name)
+    haskey(AGAIN, name) || return outcome(name)
+    other, heading, text = AGAIN[name]
+    return outcome(name) * outcome(other; heading = heading, text = text * "\n\n")
+end
+function outcome(name; heading = "Results", text = "")
     rows = [d => TOML.parsefile(joinpath(RESULTS, "$name-$d.toml")) for d in devices(name)]
-    isempty(rows) && return "\n## Results\n\n*To come: this example has not been run yet.*\n"
+    isempty(rows) && return "\n## $heading\n\n*To come: this example has not been run yet.*\n"
     io = IOBuffer()
-    println(io, "\n## Results\n\n| `device` | Machine | Status | Cost | Cost checked | Iterations | Time |\n| --- | --- | --- | --- | --- | --- | --- |")
+    println(io, "\n## $heading\n\n$text| `device` | Machine | Status | Cost | Cost checked | Iterations | Time |\n| --- | --- | --- | --- | --- | --- | --- |")
     for (d, r) in rows
         @printf(io, "| `:%s` | %s | `:%s` | %s | %s | %d | %s |\n", d, r["hardware"], r["status"], cost(r["cost"]), cost(r["checked"]), r["iterations"], duration(r["time"]))
     end
-    println(io, "\nOn the GPU, the calls are `using CUDA`, then `solve(qu; options..., device = :gpu)`. The cost checked is `infos(sol)[:verification].g_exact`, ",
+    heading == "Results" && println(io, "\nOn the GPU, the calls are `using CUDA`, then `solve(qu; options..., device = :gpu)`. The cost checked is `infos(sol)[:verification].g_exact`, ",
             "computed by a more accurate propagation of the controls found. The time is that of a second call, so without the compilation, and it does not include this check. ",
             "Another machine can follow another path: rounding differs, and these problems have many solutions.")
     isempty(last(rows)[2]["v"]) || println(io, "\nThe variable found: `variable(sol) = ", found(last(rows)[2]["v"]), "`.")
@@ -67,7 +74,7 @@ function results(name)
 end
 const PUBLIC = joinpath(SRC, "public")
 mkpath(joinpath(PUBLIC, "gallery"))
-const GALLERY = ["two-spins", "minimum-time", "transmons", "nv-centre", "detuning", "heisenberg", "multi-nvc", "cavity", "ground-state", "eight-spins", "large-register"]
+const GALLERY = ["two-spins", "minimum-time", "transmons", "nv-centre", "detuning", "heisenberg", "multi-nvc", "cavity", "ground-state", "eight-spins", "large-register", "transmon-chain"]
 # the links to the previous and the next example, at the bottom of each page, with the titles of their scripts
 title(name) = strip(chopprefix(readline(joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")), "# #"))
 function neighbours(name)
@@ -82,7 +89,7 @@ for name in GALLERY
     file = joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")
     Literate.markdown(file, joinpath(SRC, "examples"); name, execute = false, flavor = Literate.CommonMarkFlavor(), credit = false,
                       postprocess = s -> with_problem(name, s) * model(name) * results(name) * neighbours(name))
-    for (file, svg) in figures(name)
+    for (file, svg) in [figures(name); haskey(AGAIN, name) ? figures(first(AGAIN[name])) : []]
         cp(joinpath(RESULTS, file), joinpath(SRC, "examples", svg); force = true)
     end
     # on the page of the example, and on its card in the gallery

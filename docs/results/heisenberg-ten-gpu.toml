@@ -1,0 +1,13 @@
+# from a stored run: the model B5(a) of quOC.Benchmarks with p = 10, t_f = 20, N = 400, g_target = 1e-8, seed = 1, 17 December 2026,
+# quOC.jl bad2ad0, Julia 1.13.4, MadNLP 0.12.0
+hardware = "NVIDIA H100 NVL"
+status = "target"
+converged = true
+cost = 9.941376167e-09
+checked = 9.941000000e-09
+iterations = 252
+substeps = 1
+time = 191.8
+verification = 362.5
+v = []
+constraints = {control_1 = 0.33507686638961615}

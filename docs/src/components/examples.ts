@@ -46,9 +46,9 @@ export const examples: Example[] = [
   {
     id: 'heisenberg',
     title: 'A Heisenberg chain',
-    story: 'Four coupled spins, each with two controls.',
+    story: 'Four coupled spins, each with two controls; then ten, with the same lines.',
     introduces: 'named sums over the sites, a target value of the cost.',
-    facts: ['dimension 16', '8 controls', 'gate'],
+    facts: ['dimension 16, then 1024', '8 controls, then 20', 'gate'],
   },
   {
     id: 'multi-nvc',
@@ -84,5 +84,12 @@ export const examples: Example[] = [
     story: 'An electron and eight nuclear spins: a gate of size 768 × 768.',
     introduces: 'the GPU, where it matters most.',
     facts: ['dimension 768', '2 controls', 'gate', 'GPU'],
+  },
+  {
+    id: 'transmon-chain',
+    title: 'A gate on five transmons',
+    story: 'A chain of five transmons with four levels each, all driven: a gate of size 1024 × 1024.',
+    introduces: 'the largest system of the gallery, sums of products of ladder operators.',
+    facts: ['dimension 1024', '10 controls', 'gate', 'GPU'],
   },
 ]

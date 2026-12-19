@@ -9,9 +9,9 @@
 using quOC, LinearAlgebra
 include(joinpath(pkgdir(quOC), "bench", "target_controls.jl"))
 
-p = 4
+p, tf, N = 4, 50, 1000                      # spins, final time, intervals
 chain(V) = @def begin
-    t ∈ [0, 50], time
+    t ∈ [0, tf], time
     q ∈ L(C^fill(2, p)), state
     u ∈ R^(2p), control
     (X, Y, Z) = spin_matrices, operators
@@ -19,12 +19,16 @@ chain(V) = @def begin
     drive = ∑(u[2a-1](t)*X[a] + u[2a](t)*Y[a] for a in 1:p)
     q̇(t) == -im * (coupling + drive) * q(t)
     -ones(2p) ≤ u(t) ≤ ones(2p)
-    gate_infidelity(q(50), V) → min
+    gate_infidelity(q(tf), V) → min
 end
 
-V = only(propagate(chain(Matrix(I, 2^p, 2^p)), target_controls(2p, 1000); trajectory = false).q)
+V = only(propagate(chain(Matrix(I, 2^p, 2^p)), target_controls(2p, N); trajectory = false).q)
 V = V ./ norm.(eachcol(V))'                  # the columns of a target have norm 1, up to rounding
 qu = chain(V)
 
-options = (; N = 1000, g_target = 1e-8)
+options = (; N, g_target = 1e-8)
 sol = solve(qu; options...)
+
+# With `p, tf, N = 10, 20, 400`, the same program finds a gate on ten spins, of size 1024 × 1024, with twenty controls: the
+# results are at the end of the page. In this shorter time, the solver finds again the controls that made the target, to less
+# than one percent.
