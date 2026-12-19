@@ -7,7 +7,7 @@
 using Test
 using quOC: quProblem, StateTransfer, solve_problem, solve_options, initial_guess, propagate
 import quOC
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "T12 lbfgs_init_value" begin
     @test solve_options().lbfgs_init_value === :auto
@@ -17,7 +17,7 @@ import quOC.Benchmarks as B
     @test_throws ArgumentError solve_options(lbfgs_init_value = :one)
 
     model = B.b5a(5); N = 1000; tf = 0.05N
-    # the reachable target of the issue (Benchmarks.reachable_target, form :smooth, seed 11):
+    # the reachable target of the issue (TestModels.reachable_target, form :smooth, seed 11):
     # the flow at 4 substeps of controls of the start's family with another seed
     box = (ulo = fill(-1.0, model.m), uup = fill(1.0, model.m))
     p0 = quProblem(model; N, tf, g = (v, Q) -> 0.0, box...)

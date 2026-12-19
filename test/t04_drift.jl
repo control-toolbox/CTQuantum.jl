@@ -4,7 +4,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quProblem, PointCondition, Propagator, propagate!, analyze_layers, BackwardWork, backward!
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 allocs_backward(W, P, qN, qj, seeds, instants) = @allocated backward!(W, P, qN, qj, seeds, instants)
 

@@ -5,7 +5,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quProblem, PointCondition, GateFunctional, StateTransfer, Population, gradient_check, analyze_layers
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const CNOT = ComplexF64[1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 

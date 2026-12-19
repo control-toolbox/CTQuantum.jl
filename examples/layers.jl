@@ -1,5 +1,5 @@
-# Layer analysis on the benchmark models B0, B1, B4 and B5(a)
-# (quOC.Benchmarks), under the default composition, BM4, with all columns,
+# Layer analysis on the models B0, B1, B4 and B5(a) of the tests
+# (test/models.jl), under the default composition, BM4, with all columns,
 # and with one column for B1 and B5(a) at p = 4 (where the dense candidate then
 # loses). Run from the repository root:
 #
@@ -10,7 +10,8 @@
 # split layouts (L >= 2): compare the costs per interval.
 
 using quOC: analyze_layers
-import quOC.Benchmarks as B
+include(joinpath(@__DIR__, "..", "test", "models.jl"))
+import .TestModels as B
 
 cases = [
     ("B0", B.b0(), nothing),

@@ -7,7 +7,7 @@
 
 using Test
 using quOC: analyze_layers
-import quOC.Benchmarks as B
+import Main.TestModels as B
 const LL = quOC.Layers
 const RR = LL.nsubsteps(quOC.DEFAULT_COMPOSITION)       # 6 under BM4
 

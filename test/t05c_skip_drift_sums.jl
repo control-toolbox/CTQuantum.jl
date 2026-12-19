@@ -11,7 +11,7 @@ using Test, LinearAlgebra, Random
 using KernelAbstractions: KernelAbstractions
 using quOC: Term, quHamiltonian, quProblem, PointCondition, Propagator, gradients, gate_sums_needed, diag_sums_needed,
             SKIP_DRIFT_SUMS
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 # a chain of three spins 1/2: the couplings Z Z (drift) and the detunings Z (controls) are diagonal and commute
 function mixed_diagonal_chain()

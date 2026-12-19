@@ -7,7 +7,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quProblem, Propagator, analyze_layers
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 
 """Index of the cheapest candidate with L ≥ 2 that has a block holding drift and control terms."""

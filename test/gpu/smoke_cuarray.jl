@@ -8,7 +8,7 @@
 using Test, CUDA, LinearAlgebra, Random, quOC
 include("../internals.jl")
 using quOC: quProblem, Propagator, run_ops!, analyze_layers, GateFunctional, StateTransfer, Population, value_and_seed!
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 function _best_L2(an)
     ix = [i for i in eachindex(an.candidates) if an.candidates[i].L >= 2]

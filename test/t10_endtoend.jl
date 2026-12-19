@@ -10,7 +10,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quProblem, PointCondition, GateFunctional, StateTransfer, solve_problem, analyze_layers
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const Ω_T10 = 1.0
 disk_T10 = (u, v) -> [u[1]^2 + u[2]^2]

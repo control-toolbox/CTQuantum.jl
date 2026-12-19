@@ -16,7 +16,7 @@ using Test, LinearAlgebra, Random
 using quOC: quProblem, PointCondition, GateFunctional, StateTransfer, Population, Propagator, OutputDerivatives,
            output_derivatives!, GateTables, run_ops!, ApplyWork, timestep, substep, point_values, analyze_layers
 using DifferentiationInterface: jacobian, AutoMooncake
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 # exp(A) by scaling and squaring of a Taylor series (no LAPACK call)
 function exp_taylor(A)

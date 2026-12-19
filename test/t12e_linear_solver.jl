@@ -2,7 +2,7 @@
 # both solve B0 to convergence.
 using quOC, Test, Random
 using quOC: quProblem, GateFunctional, PointCondition, quNLPModel, propagate_exact, solve_problem
-import quOC.Benchmarks as B
+import Main.TestModels as B
 const MadNLP = quOC.MadNLP
 
 @testset "MadNLP linear solver by problem kind" begin

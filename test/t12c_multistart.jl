@@ -2,7 +2,7 @@
 # continuation of the best probe, and the iterations and times that count the probes.
 using quOC, Test, Random, LinearAlgebra
 using quOC: solve_options, quProblem, GateFunctional, PointCondition, propagate_exact, solve_problem
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "multistart" begin
     @test solve_options().multistart == 1 && solve_options().multistart_iter == 200 && solve_options().multistart_tol == 1e-6

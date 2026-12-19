@@ -7,7 +7,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quProblem, GateFunctional, verification, analyze_layers, solve_problem, solve_options, initial_guess
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "T11 (a): doubling s divides Δ by 2^p (BM4, best L ≥ 2, $name)" for (name, model) in
         (("B1", B.b1()), ("B5(a) p=4", B.b5a(4)))

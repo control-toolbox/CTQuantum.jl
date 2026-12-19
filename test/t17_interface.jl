@@ -4,7 +4,7 @@
 module InterfaceTests
 
 using quOC, Test, LinearAlgebra, Random
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const CNOT = ComplexF64[1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 const P0 = B.PARAMETERS.b0
@@ -18,7 +18,7 @@ b0(V, tf) = @def begin
     -ones(2) ≤ u(t) ≤ ones(2)
     gate_infidelity(U(tf), V) → min
 end
-# as the model of quOC.Benchmarks: three terms per bond
+# as the model of TestModels: three terms per bond
 heisenberg(p, V, tf) = @def begin
     t ∈ [0, tf], time
     U ∈ L(C^fill(2, p)), state

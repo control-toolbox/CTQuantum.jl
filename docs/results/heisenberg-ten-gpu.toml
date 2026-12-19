@@ -1,4 +1,4 @@
-# from a stored run: the model B5(a) of quOC.Benchmarks with p = 10, t_f = 20, N = 400, g_target = 1e-8, seed = 1, 17 December 2026,
+# from a stored run: the Heisenberg chain with p = 10, t_f = 20, N = 400, g_target = 1e-8, seed = 1, 17 December 2026,
 # quOC.jl bad2ad0, Julia 1.13.4, MadNLP 0.12.0
 hardware = "NVIDIA H100 NVL"
 status = "target"

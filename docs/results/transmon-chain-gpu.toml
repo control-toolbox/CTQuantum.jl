@@ -1,4 +1,4 @@
-# from a stored run: bench/run.jl B5b_p5 gate gpu seed=1, 16 December 2026,
+# from a stored run: p = 5, N = 1000, default options, seed = 1, 16 December 2026,
 # quOC.jl bad2ad0, Julia 1.13.4, MadNLP 0.12.0
 hardware = "NVIDIA H100 NVL"
 status = "converged"

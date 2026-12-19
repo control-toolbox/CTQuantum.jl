@@ -1,11 +1,11 @@
-# The controls that reach the target gates of the benchmarks, m × N: each is a sum of three sines and three cosines, scaled
+# The controls that reach the target gates of the examples, m × N: each is a sum of three sines and three cosines, scaled
 # to a maximum of 1/3. The coefficients are those of `initial_guess` with the seed 11, stored in target_controls.tsv because
-# a seed need not give the same numbers in every version of Julia. They define the benchmarks, with the formula below:
+# a seed need not give the same numbers in every version of Julia. They define the targets, with the formula below:
 # neither must change.
 #
 # Rule: the seeds that make targets and the seeds that make starts must differ. A run whose starts (its seed, the starts
 # of a multistart and those of the retry, which are consecutive seeds) include TARGET_SEED would start from the very
-# controls of the target; bench/run.jl refuses it.
+# controls of the target.
 const TARGET_SEED = 11
 function target_controls(m, N)
     rows = [parse.(Float64, split(l, '\t')[2:end]) for l in readlines(joinpath(@__DIR__, "target_controls.tsv"))[2:end]]

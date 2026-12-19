@@ -3,7 +3,7 @@
 using quOC, Test, Random
 import JSON
 using quOC: solve_options, quProblem, GateFunctional, propagate_exact, solve_problem
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "run record" begin
     @test solve_options().record === false && solve_options().record_tag === nothing

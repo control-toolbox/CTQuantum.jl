@@ -2,7 +2,7 @@
 # the device, two gradients of the same iterate agree to 1e-12 relative (the order of the
 # atomic additions changes from run to run). Fresh models, so that nothing comes from a cache.
 using Test, LinearAlgebra, Random, CUDA, quOC
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "T11 (c): atomics, two gradients of one iterate ($name)" for (name, m, lay) in
         (("B4 p=6", B.b4(6), :auto), ("B5(a) p=8", B.b5a(8), :standard), ("B1", B.b1(), :standard))

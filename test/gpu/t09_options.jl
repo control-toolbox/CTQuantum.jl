@@ -6,7 +6,7 @@
 
 using Test, CUDA, LinearAlgebra, Random
 using quOC: quProblem, GateFunctional
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const XO = Base.get_extension(quOC, :quOCCUDAExt)
 

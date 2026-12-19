@@ -9,7 +9,7 @@
 using Test, LinearAlgebra, Random
 using KernelAbstractions
 using quOC: quHamiltonian, Term, quProblem, PointCondition, Propagator, propagate!, analyze_layers
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const T9_KA = @isdefined(T9_BACKEND) ? T9_BACKEND : KernelAbstractions.CPU()
 const T9_LABEL = T9_KA isa KernelAbstractions.CPU ? "the KernelAbstractions CPU backend" : string(nameof(typeof(T9_KA)))

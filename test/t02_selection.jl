@@ -4,7 +4,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quProblem, analyze_layers, initial_states, Propagator, measured_errors
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "T2 selection ($name)" for (name, model, columns) in
         (("B0", B.b0(), :all), ("B1", B.b1(), :all), ("B1, one column", B.b1(), [1]),

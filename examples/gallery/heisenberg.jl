@@ -7,7 +7,7 @@
 # going on to its own tolerance.
 
 using quOC, LinearAlgebra
-include(joinpath(pkgdir(quOC), "bench", "target_controls.jl"))
+include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p, tf, N = 4, 50, 1000                      # spins, final time, intervals
 chain(V) = @def begin

@@ -8,7 +8,7 @@
 
 using Test, CUDA, LinearAlgebra, Random
 using quOC: quProblem, PointCondition, Propagator, gradients, gate_sums_needed, diag_sums_needed, SKIP_DRIFT_SUMS
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const XSK = Base.get_extension(quOC, :quOCCUDAExt)
 

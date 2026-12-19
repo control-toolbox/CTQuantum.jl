@@ -8,7 +8,7 @@ using quOC: Term, quHamiltonian, analyze_layers, dimension
 using quOC: GateLayout, GateTables, ApplyWork, update_tables!, apply_gate!, apply_phase!, class_sweep!, ngates,
            class_weights, composition_coefficients, substep, site_offsets
 using quOC.Layers: make_block
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 state(E::AbstractMatrix) = reshape(Matrix{ComplexF64}(E), size(E, 1), size(E, 2), 1)
 rel(A, Bm) = norm(A - Bm) / norm(Bm)

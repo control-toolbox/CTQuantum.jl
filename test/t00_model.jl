@@ -5,7 +5,7 @@ using Test, LinearAlgebra, Random
 import ForwardDiff
 import DifferentiationInterface as DI
 using quOC: Term, quHamiltonian, spin_ops, ladder
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "model" begin
     @testset "spin_ops" begin

@@ -1,14 +1,12 @@
 """
-    quOC.Benchmarks
-
-Models of the benchmark cases (B0, B0-paper, B1, B2, B3, B4, B5(a), B5(b)),
-as `quHamiltonian`s. The coefficients, in `PARAMETERS`, are dimensionless and not physical values. They define
-the benchmark problems: the targets and all the recorded runs of `bench/run.jl` depend on them, so they must not change.
+The models of the tests (B0, B0-paper, B1, B2, B3, B4, B5(a), B5(b)), as `quHamiltonian`s. The coefficients, in `PARAMETERS`,
+are dimensionless and not physical values. The measurements quoted in the texts of the options were made on these models, so
+they must not change. Loaded by internals.jl.
 """
-module Benchmarks
+module TestModels
 
 using LinearAlgebra, Random
-using ..quOC: Term, quHamiltonian, spin_ops, quProblem, propagate, initial_guess
+using quOC: Term, quHamiltonian, spin_ops, quProblem, propagate, initial_guess
 
 """The coefficients of the models (dimensionless angular frequencies, in units where the drive bound is Ω = 1: the RWA-frame form
 of B1)."""

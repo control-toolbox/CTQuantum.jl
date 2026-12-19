@@ -9,7 +9,7 @@
 
 using quOC, Test, LinearAlgebra, Random
 include("internals.jl")
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 function threads_check(; reps = 10, N = 500)
     model = B.b1()
