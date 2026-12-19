@@ -91,7 +91,7 @@ function outcome(name; heading = "Results", text = "")
 end
 const PUBLIC = joinpath(SRC, "public")
 mkpath(joinpath(PUBLIC, "gallery"))
-const GALLERY = ["two-spins", "minimum-time", "transmons", "nv-centre", "detuning", "heisenberg", "multi-nvc", "cavity", "ground-state", "eight-spins", "large-register", "transmon-chain"]
+const GALLERY = ["two-spins", "minimum-time", "transmons", "nv-centre", "detuning", "heisenberg", "multi-nvc", "cavity", "ground-state", "eight-spins", "large-register", "transmon-chain", "hadamard"]
 # the links to the previous and the next example, at the bottom of each page, with the titles of their scripts
 title(name) = strip(chopprefix(readline(joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")), "# #"))
 function neighbours(name)

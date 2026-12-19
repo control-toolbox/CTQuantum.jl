@@ -1,0 +1,13 @@
+# from a stored run: the problem of the page, with g_target = 1e-8, seed = 3, 19 December 2026,
+# quOC.jl bad2ad0, Julia 1.13.4, MadNLP 0.12.0
+hardware = "NVIDIA H100 NVL"
+status = "max_iter"
+converged = false
+cost = 3.168669893e-08
+checked = 3.174600000e-08
+iterations = 6911
+substeps = 1
+time = 1080.9
+verification = 208.0
+v = []
+constraints = {control_1 = 0.3378528595026545}

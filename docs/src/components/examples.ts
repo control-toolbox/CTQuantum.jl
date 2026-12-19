@@ -92,4 +92,11 @@ export const examples: Example[] = [
     introduces: 'the largest system of the gallery, sums of products of ladder operators.',
     facts: ['dimension 1024', '10 controls', 'gate', 'GPU'],
   },
+  {
+    id: 'hadamard',
+    title: 'A Hadamard transform on ten qubits',
+    story: 'A Hadamard gate on every qubit of a chain whose coupling is always on.',
+    introduces: 'a large target known in advance, not made by known controls; a solve that stops short of its goal.',
+    facts: ['dimension 1024', '20 controls', 'gate', 'GPU'],
+  },
 ]
