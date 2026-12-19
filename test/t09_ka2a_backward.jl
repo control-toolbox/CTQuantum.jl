@@ -115,7 +115,7 @@ function t9b_check_vars(model, v, vlo, vup; layout = :standard, composition = :b
     ev = maximum(norm(vk[l] - vc[l]) / norm(vc[l]) for l in eachindex(seeds))
     ea = norm(Wk.gate - Wc.gate) / norm(Wc.gate)
     ed = norm(Wc.diag) == 0 ? norm(Wk.diag) : norm(Wk.diag - Wc.diag) / norm(Wc.diag)
-    @test all(quOC.gate_sums_needed(Pk))                                       # q > 0: no sum skipped
+    @test all(quOC.gate_sums_needed(Pk)) && all(quOC.diag_sums_needed(Pk))                   # q > 0: no sum skipped
     @test all(x -> norm(x) > 0, vc)
     @test eg <= T9B_TOL
     @test ea <= T9B_TOL

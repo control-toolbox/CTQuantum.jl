@@ -19,7 +19,7 @@ Buffers and accumulators of a backward pass of `P` with `nout` outputs:
 - `diag`, `N × K_diag × nout`: `Σ_r 2 ω_{r,j} Im Σ_x diag(P_k)_x t_{r,x}` per
   interval `j` and diagonal term (index into `layout.dterms`); for a drift diagonal
   term the sum over `j` is in row 1 (the drift coefficients are those of `j = 0`),
-  the other rows are zero;
+  the other rows are zero, and row 1 too when its sums are skipped (`diag_sums_needed`);
 - `t`, length `n`, and `red`, `Dmax × Dmax`, the work of the reductions;
 - `drift`: `‖Q - E‖_F` after the last pass, and `drift_points`: the largest
   `‖Q - q_{j_i}‖_F` at the injections;
@@ -69,7 +69,8 @@ end
 # derivatives of the coefficients of its block's terms. A block whose terms are all
 # drift has coefficients independent of u (checked by `check_drift`), so without variables v
 # (q = 0) its sums are never used: the backward skips them (Q and Λ are still updated) and its
-# T̄ stays zero, which the contraction skips. `SKIP_DRIFT_SUMS[] = false` restores the sums
+# T̄ stays zero, which the contraction skips. The same holds for each drift diagonal term: its phase is
+# still undone on Q and Λ, and its row of `diag` stays zero. `SKIP_DRIFT_SUMS[] = false` restores the sums
 # (tests and benches only).
 const SKIP_DRIFT_SUMS = Ref(true)
 
@@ -84,7 +85,27 @@ gate_sums_needed(P) = gate_sums_needed(P.tables.layout, P.prob.model.q)
 gate_sums_needed(lay, q::Integer) = Bool[block_needs_sums(b, q) for b in lay.blocks]
 
 """`block_needs_sums(b, q)`: the rule of `gate_sums_needed` for one block (no allocation: the passes call it per gate)."""
-block_needs_sums(b, q::Integer) = !(SKIP_DRIFT_SUMS[] && b.drift && q == 0)
+block_needs_sums(b, q::Integer) = _needs_sums(b.drift, q)
+
+# the rule, for a block (all its terms drift or not) and for a diagonal term
+_needs_sums(drift::Bool, q::Integer) = !(SKIP_DRIFT_SUMS[] && drift && q == 0)
+
+"""
+    diag_sums_needed(P) -> Vector{Bool}
+
+For every diagonal term of the layout of `P` (index into `layout.dterms`), whether the backward must form
+its sums: `false` for a drift term when the model has no variables, as in `gate_sums_needed`.
+"""
+diag_sums_needed(P) = diag_sums_needed(P.tables.layout, P.prob.model.q)
+diag_sums_needed(lay, q::Integer) = Bool[_needs_sums(d, q) for d in lay.ddrift]
+
+"""`class_needs_diag_sums(lay, l, q)`: whether some diagonal term of class `l` needs its sums (no allocation: the passes call it per phase)."""
+function class_needs_diag_sums(lay, l::Integer, q::Integer)
+    for i in lay.class_diag[l]
+        _needs_sums(lay.ddrift[i], q) && return true
+    end
+    return false
+end
 
 # T̄[:, :, g, ℓ] += T_r with T_r[α, β] = Σ_c Σ_x Q[(α, x), c] conj(Λ_ℓ[(β, x), c]).
 function _reduce_gate!(W::BackwardWork, T::GateTables, g::Int, ℓ::Int, a::Int)
@@ -104,18 +125,19 @@ function _reduce_gate!(W::BackwardWork, T::GateTables, g::Int, ℓ::Int, a::Int)
 end
 
 # The diagonal accumulators of the phase of class l (weights ω1 on j1, ω2 on j2),
-# from the state and the adjoint ℓ after the phase.
+# from the state and the adjoint ℓ after the phase; the terms that need no sums are left out.
 function _reduce_phase!(W::BackwardWork, T::GateTables, l::Int, ω1::Float64, j1::Int, ω2::Float64, j2::Int,
-                        ℓ::Int, a::Int)
+                        ℓ::Int, a::Int, q::Int)
     lay = T.layout
     ks = lay.class_diag[l]
-    isempty(ks) && return nothing
+    class_needs_diag_sums(lay, l, q) || return nothing
     Q, Λ, t = W.Q, W.Λ, W.t
     fill!(t, 0)
     @inbounds for c in axes(Q, 2), x in 1:lay.n
         t[x] = muladd(Q[x, c, 1], conj(Λ[x, c, a]), t[x])
     end
     @inbounds for i in ks
+        _needs_sums(lay.ddrift[i], q) || continue
         s = 0.0
         for x in 1:lay.n
             s = muladd(lay.dg[i, x], imag(t[x]), s)
@@ -227,7 +249,7 @@ function _backward_block!(W::BackwardWork, P::Propagator, ws::ApplyWork, qN::Abs
             # the phase, applied last in the forward sweep, is undone first
             if !isempty(lay.class_diag[op.l])
                 for a in 1:na
-                    _reduce_phase!(W, T, op.l, ω1, op.j1, ω2, op.j2, W.perm[a], a)
+                    _reduce_phase!(W, T, op.l, ω1, op.j1, ω2, op.j2, W.perm[a], a, q)
                 end
                 apply_phase!(W.Q, T, op.l, -ω1, op.j1, -ω2, op.j2, ws)
                 na > 0 && apply_phase!(Λa, T, op.l, -ω1, op.j1, -ω2, op.j2, ws)
