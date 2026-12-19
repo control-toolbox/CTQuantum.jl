@@ -367,7 +367,7 @@ function quOC._device_free_memory(::CUDABackend; collect::Bool = false)
     collect && (GC.gc(true); CUDA.reclaim())
     used, cached = coalesce(CUDA.used_memory(), 0), coalesce(CUDA.cached_memory(), 0)
     free = CUDA.free_memory() + max(cached - used, 0)
-    hard = something(CUDA.memory_limits().hard, 0)
+    hard = CUDA.CUDACore.memory_limits().hard  # not exported by CUDA
     return hard > 0 ? clamp(Int(hard) - used, 0, free) : free
 end
 
