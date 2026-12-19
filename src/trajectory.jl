@@ -252,8 +252,8 @@ function costate_trajectory(qu::OCMQuantum.quModel, prob::quProblem, r; function
     nc, nd = length(prob.clo), sum(p -> length(p.lo), prob.points; init = 0)
     # as the solution gives them: a solve that stops early can leave a multiplier of the wrong sign, read as zero
     bounds(f) = reduce(vcat, (getfield(p, f) for p in prob.points); init = Float64[])
-    μ = _row_parts(r.multipliers.y[nc*prob.N+1:nc*prob.N+nd], bounds(:lo), bounds(:up))
-    y = μ.upper .- μ.lower .- μ.equality
+    lo, up = bounds(:lo), bounds(:up)
+    y = _signed_multipliers(_row_multipliers(r.multipliers.y[nc*prob.N+1:nc*prob.N+nd], lo, up), lo, up)
     start = CostateStart(prob, lay, copy(r.u), copy(r.v), y, functional_backend, nblocks, backend, E, false, nothing, Pair{Int,Matrix{ComplexF64}}[])
     return PropagatedTrajectory{size(E())}(lay, prob.model, r.u, r.v, timestep(prob), (t[1], t[end]), start; nblocks, backend)
 end

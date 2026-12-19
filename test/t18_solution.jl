@@ -99,22 +99,26 @@ function residual(qu, prob, r, μ)
     res = -NLPModels.grad(nlp, w ./ κ) ./ κ
     t = quOC._grid(qu, r.v, N)
     h = (t[end] - t[1]) / N
-    λ(kind) = haskey(μ, kind) ? map(x -> x isa Tuple ? x[2] : x, μ[kind]) : nothing
-    total(p) = p.lower .- p.upper .+ p.equality
-    matrix(x) = x isa AbstractVector ? reshape(x, :, N) : x
+    # the weight of each row: that of OCM at a lower bound alone, its opposite otherwise
+    function total(kind)
+        b = OCM.constraint_block(qu, kind)
+        x = μ[kind] isa Tuple ? μ[kind][2] : μ[kind]
+        x = x isa AbstractVector && μ[kind] isa Tuple ? reshape(x, 1, :) : x
+        return ifelse.(isfinite.(OCM.lower_bounds(b)) .& isinf.(OCM.upper_bounds(b)), x, .-x)
+    end
     if haskey(μ, :control)
         i = OCM.component_indices(OCM.control_constraints_box(qu))
-        Z = zeros(m, N); Z[i, :] = matrix(total(λ(:control)))
+        Z = zeros(m, N); Z[i, :] = total(:control)
         res[1:m*N] .+= h .* vec(Z)
     end
     if haskey(μ, :variable)
         i = OCM.component_indices(OCM.variable_constraints_box(qu))
-        res[m*N.+i] .+= total(λ(:variable))
+        res[m*N.+i] .+= total(:variable)
     end
     # the weighted sum of the rows, as one function of (u, v)
-    ys = haskey(μ, :static) ? collect(total(λ(:static))) : Float64[]
-    yc = haskey(μ, :input) ? matrix(total(λ(:input))) : zeros(0, N)
-    yp = haskey(μ, :point) ? collect(total(λ(:point))) : Float64[]
+    ys = haskey(μ, :static) ? total(:static) : Float64[]
+    yc = haskey(μ, :input) ? total(:input) : zeros(0, N)
+    yp = haskey(μ, :point) ? total(:point) : Float64[]
     function weighted(w)
         U, v = reshape(w[1:m*N], m, N), w[m*N+1:end]
         s = isempty(ys) ? 0.0 : dot(ys, prob.h(v))
@@ -153,27 +157,29 @@ function check(name, qu; N = 10, vscale = 1.0, tol = 1e-6, kw...)
     sol = OCM.Solution(qu; state = t -> OCM.Quantum.initial_state(qu), control = (t[1:N], size(r.u, 1) == 1 ? vec(r.u) : r.u),
                        multipliers = μ, objective = r.g, successful = r.converged,
                        (isempty(r.v) ? (;) : (; variable = number(r.v)))...)
-    for k in keys(μ), part in (:lower, :upper)
-        x = μ[k][part]
-        @test all(>=(0), x isa Tuple ? x[2] : x)
+    for k in keys(μ)
+        b = OCM.constraint_block(qu, k)
+        one = findall(isinf.(OCM.lower_bounds(b)) .| isinf.(OCM.upper_bounds(b)))
+        x = μ[k] isa Tuple ? μ[k][2] : μ[k]
+        @test isempty(one) || all(>=(0), x isa AbstractMatrix ? x[one, :] : length(OCM.lower_bounds(b)) == 1 ? x : x[one])
     end
     return (; prob, r, μ, sol, viol)
 end
 
 @testset "multipliers, $s" for s in (:madnlp, :ipopt)
     f = check("max, input and interior point", flip(); solver = s)
-    @test f.μ.point.upper > 1e-3 && f.μ.point.lower == 0
-    @test maximum(f.μ.input.upper[2]) > 1e-2
+    @test f.μ.point > 1e-3
+    @test maximum(f.μ.input[2]) > 1e-2
     u0 = fill(0.8, 1, 10)
     f = check("free final time", shortest(); solver = s, u0, v0 = 3.5)
-    @test f.μ.point.upper > 1e-2
-    @test f.μ.variable.upper < 1e-6
+    @test f.μ.point > 1e-2
+    @test f.μ.variable < 1e-6
     f = check("variable, static, equal bounds, equality", gate(); solver = s)
-    @test maximum(abs, f.μ.control.equality[2][3, :]) > 1e-4 && all(iszero, f.μ.control.equality[2][1:2, :])
-    @test f.μ.static.lower[1] == 0 && f.μ.static.equality[1] == 0 && f.μ.static.lower[2] == f.μ.static.upper[2] == 0
+    @test maximum(abs, f.μ.control[2][3, :]) > 1e-4
+    @test length(f.μ.static) == 2 && f.μ.static[1] >= 0      # an upper bound alone, then an equality
     f = check("several points", points(); solver = s)
     b = OCM.constraint_block(points(), :point)
-    @test f.μ.point.equality[only(OCM.rows(b, :last))] != 0
+    @test f.μ.point[only(OCM.rows(b, :last))] != 0
     f = check("no bounds", free(); solver = s)
     @test isempty(f.μ)
 end
@@ -181,7 +187,7 @@ end
 @testset "scales of the variable" begin
     kw = (; solver = :ipopt, u0 = fill(0.8, 1, 10), v0 = 3.5)
     a, b = check("vscale = 1", shortest(); kw...), check("vscale = 3", shortest(); vscale = 3.0, kw...)
-    @test a.μ.point.upper ≈ b.μ.point.upper rtol = 1e-4
+    @test a.μ.point ≈ b.μ.point rtol = 1e-4
 end
 
 @testset "multipliers of a solve that fails" begin
@@ -214,7 +220,7 @@ end
     prob, r = solved(qu; N = 6, max_iter = 1, retry = :none, u0 = fill(0.8, 1, 6), v0 = 3.5)
     zL = zeros(7); zL[7] = 2.0
     s = quOC._with(r; multipliers = (y = r.multipliers.y, zL, zU = zeros(7)))
-    @test quOC.solution_multipliers(qu, prob, s).variable.lower == 0
+    @test quOC.solution_multipliers(qu, prob, s).variable == 0
     # a final time that is not after the initial one
     for tf in (1.0, 1 - 1e-8, NaN)
         @test_throws ArgumentError quOC.solution_multipliers(qu, prob, quOC._with(r; v = [tf]))
@@ -234,7 +240,7 @@ function average_error(qu, prob, r, sol)
     if !isempty(i)
         # those of the solution, where a multiplier of the wrong sign is zero
         μ, b = OCM.multipliers(sol, :point), OCM.constraint_block(qu, :point)
-        z = vcat(μ.upper) .- vcat(μ.lower) .- vcat(μ.equality)
+        z = quOC._signed_multipliers(vcat(μ), OCM.lower_bounds(b), OCM.upper_bounds(b))
         y[i] = reduce(vcat, (z[OCM.rows(b, l)] for l in quOC._point_labels(qu)))
     end
     G = NLPModels.grad(nlp, x) ./ κ
