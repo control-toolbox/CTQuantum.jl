@@ -1,0 +1,13 @@
+# from a stored run: the problem of the page with p, tf, N = 10, 4, 100, default options (seed = 1), 19 December 2026,
+# quOC.jl 0a98a61, Julia 1.13.4, MadNLP 0.12.0
+hardware = "NVIDIA H100 NVL"
+status = "converged"
+converged = true
+cost = -3.809337110e+00
+checked = -3.809337110e+00
+iterations = 541
+substeps = 1
+time = 57.1
+verification = 69.2
+v = []
+constraints = {disks = 0.9999997283900117}

@@ -1,0 +1,13 @@
+# from a stored run: the problem of the page, with v0 = [0.3, 1.0], vscale = 0.03, seed = 3, 19 December 2026,
+# quOC.jl 0a98a61, Julia 1.13.4, MadNLP 0.12.0
+hardware = "NVIDIA H100 NVL"
+status = "converged"
+converged = true
+cost = 3.666167370e-11
+checked = 3.602274035e-11
+iterations = 414
+substeps = 1
+time = 143.5
+verification = 68.5
+v = [0.02034405096137625, 1.0172025881691305]
+constraints = {variable_1 = 0.02034405096137625, variable_2 = 1.0172025881691305, control_1 = 0.38501661465640014}
