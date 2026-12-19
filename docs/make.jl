@@ -48,8 +48,25 @@ end
 # the pages of the gallery: the script, then its results on each device
 duration(t) = t < 120 ? @sprintf("%.1f s", t) : t < 7200 ? @sprintf("%.0f min", t / 60) : @sprintf("%.1f h", t / 3600)
 found(v) = length(v) == 1 ? string(round(only(v); digits = 3)) : "[" * join(round.(v; digits = 3), ", ") * "]"
-# an example again with other sizes (SIZES of examples/gallery/run.jl): its results come after those of the page
-const AGAIN = Dict("heisenberg" => ("heisenberg-ten", "With ten spins", "The same program with `p, tf, N = 10, 20, 400`: dimension 1024, and 20 controls."))
+# a second result, after that of the page: the same example with other sizes (SIZES of examples/gallery/run.jl), or a larger
+# problem of the same kind, with a program of its own, shown before the result
+program(name) = "```julia\n" * strip(read(joinpath(@__DIR__, "..", "examples", "gallery", "$name.jl"), String)) * "\n```"
+const AGAIN = Dict(
+    "heisenberg" => ("heisenberg-ten", "With ten spins", "The same program with `p, tf, N = 10, 20, 400`: dimension 1024, and 20 controls."),
+    "ground-state" => ("ground-state-ten", "With ten spins", """
+        The same program with `p, tf, N = 10, 4, 100`: dimension 1024, 20 controls, and 1000 disk constraints. The initial energy is
+        ``-2.25``, and the ground state has ``-4.2580``. The table and the figures are for the default start, `seed = 1`. The solver also
+        converges with `seed = 2` and `seed = 3`, to other energies, ``-3.8233`` and ``-3.8086``: the energy depends on the start,
+        and the one shown is not the lowest of the three."""),
+    "detuning" => ("detuning-seven", "With seven nuclei", """
+        The same two unknowns with seven nuclear spins in place of two: dimension 384, a final time 50 and 1000 intervals. The target is
+        now made with ``\\delta = 0`` and ``\\varphi = 0``, and the solve starts from `v0 = [0.3, 1.0]`.
+
+        $(program("detuning-seven"))
+
+        This problem needs the option `vscale`, the scale of the variables. With the default, `vscale = 1`, none of the five starts tried
+        (`seed = 1, 2, 3, 12, 13`) reaches the gate in 3000 iterations: the infidelity is still above 0.4. With `vscale = 0.03`, starts 2, 3
+        and 12 converge, to infidelities below 1e-9, and starts 1 and 13 end on a plateau at 0.125. The result shown is that of start 3."""))
 function results(name)
     haskey(AGAIN, name) || return outcome(name)
     other, heading, text = AGAIN[name]

@@ -16,3 +16,5 @@ The state is a vector ``\psi(t) \in \mathbf{C}^{64}`` of norm 1, which starts fr
 ```
 
 The cost is bounded below by the lowest eigenvalue of ``H_c``, and this bound is reached if and only if ``\psi(t_f)`` is a ground state of the coupling. Without control, the energy ``\langle\psi(t), H_c\,\psi(t)\rangle`` would be constant: only the drives can lower it. The controls are sought constant on each of ``N = 100`` equal intervals.
+
+The second result of the page is the same problem for ``p = 10`` spins, with the start state ``|0101010101\rangle`` and the same final time: the state is in ``\mathbf{C}^{1024}``, there are 20 controls, and the ten disks on 100 intervals make 1000 constraints.

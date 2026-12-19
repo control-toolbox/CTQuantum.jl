@@ -3,7 +3,7 @@
 # Two electron spins of dimension 3 are each coupled to a nuclear spin of dimension 2. Both electrons receive the same
 # pair of global controls. The target gate is the one given by a known control of maximal amplitude, `Ω`, whose phase
 # is a smooth function of the time, so that it can be reached exactly. `propagate` computes it. The constraint on the
-# amplitude is then active at the solution: on this problem Ipopt converges, where MadNLP stalls near an infidelity of 5e-8.
+# amplitude is then active at the solution. The solver is Ipopt here, chosen with `solver = :ipopt`.
 
 using quOC, LinearAlgebra
 
