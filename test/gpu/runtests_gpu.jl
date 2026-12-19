@@ -102,6 +102,7 @@ end
         include(joinpath(@__DIR__, "t09_skip_drift_sums.jl"))
         include(joinpath(@__DIR__, "t09_variables.jl"))     # every backward path with variables
         include(joinpath(@__DIR__, "t09_dense_forward.jl"))
+        include(joinpath(@__DIR__, "t09_long_pass.jl"))
         # from here on backward_kernel = :auto selects (2b) where the rule says so: atomics and solve run on it
         include(joinpath(@__DIR__, "t11c_atomics.jl"))
         @testset "solve with device = :gpu" begin

@@ -18,7 +18,14 @@ The [large register](../examples/large-register.md), of dimension 768, shows wha
 
 ## Memory
 
-The trajectory is not stored: the gradient computes the states again, backwards. The memory needed is that of a few copies of the state, whatever the number of intervals.
+The trajectory is not stored: the gradient computes the states again, backwards. The memory needed is that of a few copies of the state, and of the tables of the pass, which grow with the number ``N`` of intervals and the number ``s`` of substeps:
+
+1. *The gates*: ``16 D^2`` bytes for each gate, where ``D`` is the size of the largest block, and twice that with the gradient of one output.
+2. *The phases*: ``16 n`` bytes for each phase. The diagonal terms of the Hamiltonian that are not grouped with others are applied as phases. With the default composition, there are none on some systems, and ``6 N s + 1`` on many others.
+
+For instance, a system of dimension ``n = 2304`` with phases takes 0.22 GB for them at ``N = 1000`` and ``s = 1``, and 1.8 GB at ``s = 8``, against 0.08 GB for one copy of the state of a gate.
+
+quOC compares this memory with what is free on the GPU before it allocates the tables. If they do not fit, `solve` stops with an error that gives both figures: reduce `N` or `substeps`, or use `device = :cpu`. With `substeps = :auto`, a refinement stage that does not fit is not run: the result of the previous stage is returned, and a warning and `message(sol)` say so. Above ``n = 1024`` (`dense_max_verify`), the verification of the result runs a pass with twice the substeps on the GPU, whose tables must fit as well. If they do not, the result is returned unverified: `infos(sol)[:verification]` is `nothing`, and a warning and `message(sol)` say so. `successful(sol)` is then `false` with `substeps = :auto` or `g_target`, which promise a checked result; with a fixed `substeps` it follows the solver.
 
 ## The options of the GPU
 

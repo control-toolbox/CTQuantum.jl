@@ -14,7 +14,7 @@ For a system of dimension at most 64, the exponential of the whole matrix compet
 
 ## Gradient
 
-The gradient is that of the discretised problem, exact up to rounding. It is computed by an adjoint written by hand: a backward pass that carries the adjoint of the state. Since the steps are unitary, this pass computes the states again from the final one, by the inverse gates, instead of storing them. The cost of a gradient is a few propagations, whatever the number of controls, and the memory does not depend on the number of intervals.
+The gradient is that of the discretised problem, exact up to rounding. It is computed by an adjoint written by hand: a backward pass that carries the adjoint of the state. Since the steps are unitary, this pass computes the states again from the final one, by the inverse gates, instead of storing them. The cost of a gradient is a few propagations, whatever the number of controls, and no state is kept along the way: only the tables of the gates grow with the number of intervals.
 
 ## Optimisation
 
