@@ -193,6 +193,7 @@ _bwd_wg(D::Int, wg::Integer = BWD_WG[]) = wg > 0 ? min(wg, clamp(prevpow(2, 4096
 # (row j1, j2, or 1 for a drift term). imt[x] = Im Σ_c (...) by one work item per x, s = dg imt
 # by a matrix-vector product on the device, the update of Dacc by one work item per term:
 # no contention (the first version, atomics per x, was the other hot spot of the check).
+# With `skipd`, the drift terms are left out (a model without variables: `diag_sums_needed`).
 @kernel function _ka_bwd_imt!(imt, @Const(Q), @Const(Λ), ncol, a)
     x = @index(Global, Linear)
     s = 0.0
@@ -202,15 +203,18 @@ _bwd_wg(D::Int, wg::Integer = BWD_WG[]) = wg > 0 ? min(wg, clamp(prevpow(2, 4096
     @inbounds imt[x] = s
 end
 
-@kernel function _ka_bwd_diag_update!(Dacc, @Const(sd), @Const(ks), @Const(ddrift), ℓ, ω1, j1, ω2, j2)
+@kernel function _ka_bwd_diag_update!(Dacc, @Const(sd), @Const(ks), @Const(ddrift), ℓ, ω1, j1, ω2, j2, skipd)
     t = @index(Global, Linear)
     @inbounds i = ks[t]
-    @inbounds d = sd[i]
-    @inbounds r1 = ddrift[i] != 0 ? 1 : j1
-    @inbounds Dacc[r1, i, ℓ] += 2ω1 * d
-    if j2 > 0
-        @inbounds r2 = ddrift[i] != 0 ? 1 : j2
-        @inbounds Dacc[r2, i, ℓ] += 2ω2 * d
+    @inbounds drift = ddrift[i] != 0
+    if !(skipd && drift)
+        @inbounds d = sd[i]
+        r1 = drift ? 1 : j1
+        @inbounds Dacc[r1, i, ℓ] += 2ω1 * d
+        if j2 > 0
+            r2 = drift ? 1 : j2
+            @inbounds Dacc[r2, i, ℓ] += 2ω2 * d
+        end
     end
 end
 
@@ -336,18 +340,20 @@ function _bwd_gate_device!(dw::DeviceBackwardWork, DT, g::Int, na::Int, slots::A
     return
 end
 
-# the phase of class l undone on Q and the na active adjoints, after its reductions
+# the phase of class l undone on Q and the na active adjoints, after its reductions (none when no diagonal
+# term of the class needs its sums; `q`: the number of variables of the model)
 function _bwd_phase_device!(dw::DeviceBackwardWork, DT, l::Int, ω1::Float64, j1::Int, ω2::Float64, j2::Int, na::Int,
-                            slots::Vector{Int})
+                            slots::Vector{Int}, q::Int)
     lay = DT.host.layout
     nk = length(lay.class_diag[l])
     nk == 0 && return
     n, k = size(dw.Q, 1), size(dw.Q, 2)
-    for a in 1:na
+    skipd = !_needs_sums(true, q)
+    for a in 1:(class_needs_diag_sums(lay, l, q) ? na : 0)
         _ka_bwd_imt!(DT.backend, DT.workgroupsize)(dw.imt, dw.Q, dw.Λ, k, a; ndrange = n)
         mul!(dw.sd, DT.dg, dw.imt)                     # s = dg imt (all diagonal terms; those of class l are used)
         _ka_bwd_diag_update!(DT.backend, DT.workgroupsize)(dw.Dacc, dw.sd, DT.class_diag[l], dw.ddrift, slots[a],
-                                                           ω1, j1, ω2, j2; ndrange = nk)
+                                                           ω1, j1, ω2, j2, skipd; ndrange = nk)
     end
     ka_phase_vector!(DT, l, -ω1, j1, -ω2, j2)
     _ka_phase_apply3!(DT.backend, DT.workgroupsize)(dw.Q, DT.phase, n, k; ndrange = n * k)
@@ -417,7 +423,7 @@ function backward_device!(W, P, qN::AbstractMatrix, qj::AbstractVector, seeds::A
     for o in length(ops):-1:1
         op = ops[o]
         if op.kind == SWEEP
-            _bwd_phase_device!(dw, DT, op.l, op.p1 * σ, op.j1, op.p2 * σ, op.j2, na, W.perm)
+            _bwd_phase_device!(dw, DT, op.l, op.p1 * σ, op.j1, op.p2 * σ, op.j2, na, W.perm, q)
             cb = lay.class_blocks[op.l]
             for ib in length(cb):-1:1
                 _bwd_gate_device!(dw, DT, T.gate[op.w, cb[ib], op.j], na, W.perm; sums = block_needs_sums(lay.blocks[cb[ib]], q))
