@@ -125,10 +125,10 @@ version = "0.5.0"
 
 [[deps.CTBase]]
 deps = ["ADTypes", "DocStringExtensions"]
-git-tree-sha1 = "8fa44bb5399fce78ad4d4351f91643e54bb49e7e"
+git-tree-sha1 = "c69c147060abdd7725275788daba83bc3293c82c"
 registries = "General"
 uuid = "54762871-cc72-4466-b8e8-f6c8b58076cd"
-version = "0.30.20"
+version = "0.30.22"
 
     [deps.CTBase.extensions]
     CTBaseAqua = ["Aqua", "Test"]
@@ -1032,10 +1032,10 @@ version = "0.5.6+0"
 
 [[deps.OptimalControlModels]]
 deps = ["CTBase", "Compat", "DocStringExtensions", "LinearAlgebra", "Logging", "OrderedCollections", "PrecompileTools", "Unicode"]
-git-tree-sha1 = "64004dab74efe59e2d357cb133bd3f171d36693d"
+git-tree-sha1 = "9d8a025db5704174253cf64be705fb54986fc20e"
 registries = "General"
 uuid = "52a8b12f-c57c-45e4-b824-48f740bed6d1"
-version = "0.3.0"
+version = "0.4.0"
 
 [[deps.OrderedCollections]]
 git-tree-sha1 = "b079a6affebde167dad8ffe0d670b53917fbcb68"
