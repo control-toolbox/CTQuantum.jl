@@ -8,7 +8,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quHamiltonian, analyze_layers
-import quOC.Benchmarks as B
+import Main.TestModels as B
 const L = quOC.Layers
 
 # These are the references of grouping = :drift (hand-counted costs, the fixtures of an

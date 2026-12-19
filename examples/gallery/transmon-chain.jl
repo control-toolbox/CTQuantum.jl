@@ -8,7 +8,7 @@
 # reached.
 
 using quOC, LinearAlgebra
-include(joinpath(pkgdir(quOC), "bench", "target_controls.jl"))
+include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p = 5
 Δ, η, J = 0.1, -3.0, 0.2                    # detuning, anharmonicity, exchange
@@ -33,6 +33,6 @@ options = (; N = 1000)
 sol = solve(qu; options...)
 
 # The start is far from the controls that made the target, and the solver finds these controls again, to about one part in a
-# thousand. The result below is that of the same problem in the benchmarks of the repository, `bench/run.jl B5b_p5 gate gpu`:
+# thousand. The result below is that of a stored run of the same problem:
 # its target was computed by the exact flow, and not by `propagate` as here, so its entries differ by about 1e-8, and the
 # number of iterations can differ too.

@@ -3,7 +3,7 @@
 
 using Test, CUDA, LinearAlgebra
 using quOC: Propagator, quProblem, quNLPModel, GateFunctional, propagate!
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 _long_problem(N; tf = 0.05N) = (m = B.b2c(); n = quOC.dimension(m);
     quProblem(m; N, tf, g = GateFunctional(Matrix{ComplexF64}(I, n, n)), ulo = fill(-1.0, m.m), uup = fill(1.0, m.m)))

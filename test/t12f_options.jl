@@ -3,7 +3,7 @@
 # options of SolveResult and autotune (the same choices), max_time, the user callback, and the record.
 using quOC, Test, Random, LinearAlgebra
 using quOC: solve_options, SolveOptions, quProblem, GateFunctional, StateTransfer, PointCondition, propagate_exact, solve_problem
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 function _opt_problem(; N = 20, tf = 2.0, seed = 121)
     model = B.b0()

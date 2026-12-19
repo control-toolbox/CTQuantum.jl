@@ -11,7 +11,7 @@
 
 using Test, CUDA, LinearAlgebra, Random
 using quOC: quProblem, PointCondition, Propagator, gradients, SKIP_DRIFT_SUMS
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const X2BB = Base.get_extension(quOC, :quOCCUDAExt)
 

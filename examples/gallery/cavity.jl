@@ -7,7 +7,7 @@
 # given by a function of the dimension of the site. The same names then serve on both sites, with their own dimensions.
 
 using quOC, LinearAlgebra
-include(joinpath(pkgdir(quOC), "bench", "target_controls.jl"))
+include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 Δ, η, χ = 0.1, -3.0, -0.5                   # detuning and anharmonicity of the transmon, coupling to the cavity
 number(d) = ladder_matrix(d)' * ladder_matrix(d)

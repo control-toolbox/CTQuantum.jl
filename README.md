@@ -73,10 +73,6 @@ With `using CUDA`, `solve(qu; device = :gpu)` runs the propagation on the GPU, w
 
 The Hamiltonian does not depend explicitly on time, the time grid is uniform, the cost is a final cost, the system is closed, the terms act on at most two sites, and the computations are in double precision.
 
-## Benchmarks
-
-`bench/` has the benchmark problems and the script that runs them: see [bench/README.md](bench/README.md).
-
 ## Tests
 
 ```sh

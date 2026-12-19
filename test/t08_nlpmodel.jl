@@ -8,7 +8,7 @@ using Test, LinearAlgebra, Random
 using NLPModels
 using quOC: quHamiltonian, quProblem, PointCondition, quNLPModel, GateFunctional, StateTransfer, analyze_layers, uv_jacobians!,
            v_jacobian!, control_scales
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const CNOT = ComplexF64[1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 

@@ -5,7 +5,7 @@
 using Test, LinearAlgebra, Random
 using quOC: Term, quHamiltonian, quProblem, PointCondition, propagate, propagate_exact, analyze_layers, spin_ops
 using quOC: Propagator, propagate!, op_sequence, run_ops!, check_unitarity, initial_states, SWEEP, STORE
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 allocs_run_ops(Q, T, ops, ws, stored, pts) = @allocated run_ops!(Q, T, ops, ws, stored, pts)
 

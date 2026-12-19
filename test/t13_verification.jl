@@ -5,7 +5,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quProblem, Propagator, GateFunctional, analyze_layers, propagate_exact
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 # δ = min_φ ‖q_split - e^{iφ} q_exact‖_F / sqrt(n_col). A propagator whose initial
 # states are those of the problem times a global phase e^{iθ} (its field E; the exact

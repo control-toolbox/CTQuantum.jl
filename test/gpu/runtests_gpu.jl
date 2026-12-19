@@ -51,7 +51,7 @@ end
 
     @testset "device = :gpu on a usable GPU" begin
         @test quOC.gpu_available()                                     # the extension is loaded and CUDA is functional
-        m = quOC.Benchmarks.b4(5); n = quOC.dimension(m)
+        m = TestModels.b4(5); n = quOC.dimension(m)
         gate = quOC.quProblem(m; N = 4, tf = 2.0, g = quOC.GateFunctional(Matrix{ComplexF64}(quOC.LinearAlgebra.I, n, n)),
                             ulo = fill(-1.0, m.m), uup = fill(1.0, m.m))
         d = mktempdir()
@@ -108,7 +108,7 @@ end
         @testset "solve with device = :gpu" begin
             # the same problem solved on the host and on the device: same status, objective to 1e-8,
             # iterations within a few (atomics change the rounding)
-            m = quOC.Benchmarks.b1()
+            m = TestModels.b1()
             N, tf = 20, 10.0
             Us = 0.5 .* (2 .* rand(Random.Xoshiro(3), m.m, N) .- 1)
             V = quOC.propagate_exact(quOC.quProblem(m; N, tf, g = (v, Q) -> 0.0), Us, Float64[]).qN
@@ -125,7 +125,7 @@ end
         @testset "refinement check on the device" begin
             # verification above dense_max_verify: s against 2s on the device propagator, the same
             # report as on the host (forced with dense_max_verify = 0), and close to the exact one
-            m = quOC.Benchmarks.b5a(4)
+            m = TestModels.b5a(4)
             N, tf = 10, 5.0
             n = quOC.dimension(m)
             prob = quOC.quProblem(m; N, tf, g = quOC.GateFunctional(Matrix{ComplexF64}(LinearAlgebra.I, n, n)))
@@ -142,7 +142,7 @@ end
             rd.δ > 1e-11 && @test 1 / 1.3 <= rg.δ / rd.δ <= 1.3
         end
         @testset "device = :gpu through the extension (no backend keyword)" begin
-            m = quOC.Benchmarks.b0()
+            m = TestModels.b0()
             prob = quOC.quProblem(m; N = 4, tf = 2.0, g = (v, Q) -> 0.0)
             # the same layout on both sides, that of the device: the selection of :auto depends on the device
             Pg = quOC.Propagator(prob; substeps = 1, device = :gpu)

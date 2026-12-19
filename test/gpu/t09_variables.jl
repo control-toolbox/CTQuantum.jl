@@ -10,7 +10,7 @@
 
 using Test, CUDA, LinearAlgebra, Random
 using quOC: quProblem, PointCondition, Propagator, propagate!, gradients, gate_sums_needed, GateFunctional, quNLPModel
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const XVA = Base.get_extension(quOC, :quOCCUDAExt)
 t9v_rel(a, b) = (nb = norm(b); nb == 0 ? norm(a) : norm(a - b) / nb)

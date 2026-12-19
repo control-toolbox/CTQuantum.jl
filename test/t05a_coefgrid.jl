@@ -8,7 +8,7 @@
 using Test, LinearAlgebra, Random
 using quOC: Term, quHamiltonian, quProblem, PointCondition, Propagator, propagate!, analyze_layers, substep, ngates
 using quOC: BackwardWork, backward!, point_indices
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 """
     coefgrid_model(model) -> (model2, kc, kd)

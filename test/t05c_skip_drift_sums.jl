@@ -6,7 +6,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quHamiltonian, quProblem, PointCondition, Propagator, gradients, gate_sums_needed, SKIP_DRIFT_SUMS
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 function skip_check(model; N = 4, v = Float64[])
     pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]

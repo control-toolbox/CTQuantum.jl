@@ -4,7 +4,7 @@
 using Test, LinearAlgebra
 using quOC
 using quOC: Propagator, quProblem, device_bytes, check_device_memory
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 struct MemoryBackend
     free::Int

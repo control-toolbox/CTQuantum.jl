@@ -2,7 +2,7 @@
 # MadNLP 0.11: set after its initialisation) and by Ipopt; and the rank of an attempt.
 using quOC, Test, Random
 using quOC: solve_options, quProblem, GateFunctional, propagate_exact, solve_problem
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "bound-multiplier start" begin
     @test solve_options().bound_mult_init == 1.0

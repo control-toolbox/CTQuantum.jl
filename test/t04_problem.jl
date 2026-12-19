@@ -4,7 +4,7 @@
 using Test, LinearAlgebra, Random
 using quOC: Term, quHamiltonian, PointCondition, quProblem, propagate_exact
 using quOC: initial_states, point_index, point_indices, timestep, ncols
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 # Mixed dimensions (3, 2, 2, 3, 2), n = 72: one- and two-site terms, adjacent and
 # not, two-site terms given with decreasing sites, drift and control terms, a drift

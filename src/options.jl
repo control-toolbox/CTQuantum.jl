@@ -388,7 +388,7 @@ function _options_doc()
     `infos(sol)[:options]`. The GPU options are ignored with `device = :cpu`. A GPU
     option left to its default leaves the choice to the process-wide default of the extension (its `Ref`, set by
     benches and tests); an option given explicitly overrides it. The cases (B0 to B5) are
-    the models of `quOC.Benchmarks`; "When to change" gives the measured
+    the models of `test/models.jl`; "When to change" gives the measured
     evidence where there is some (case, device, times), else says so. The keys that `madnlp_options` and `ipopt_options` cannot take are
     `solver_reserved_options(solver)`.
     """)
@@ -436,8 +436,8 @@ function _options_page()
     4. The options of MadNLP and Ipopt that are not below go through `madnlp_options` and `ipopt_options`.
        `solver_reserved_options(:madnlp)` lists those that quOC.jl sets itself, with the option to use instead.
 
-    The descriptions give measurements on the benchmark problems of `quOC.Benchmarks`, from records kept outside the
-    repository (`bench/run.jl` runs B2(c), B4, B5(a), B5(b) and B2(b) again): B0 and B1 are NV centres of dimension 4 and
+    The descriptions give measurements on the models of `test/models.jl`, from records kept outside the
+    repository: B0 and B1 are NV centres of dimension 4 and
     12, B2 transmons, B4 an NV centre with `p - 1` nuclear spins (dimension `3 * 2^(p-1)`), B5(a) a Heisenberg chain of `p`
     qubits, B5(b) a chain of `p` sites with four levels.
     """)

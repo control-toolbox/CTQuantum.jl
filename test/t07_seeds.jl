@@ -9,7 +9,7 @@ using Test, LinearAlgebra, Random
 using quOC: GateFunctional, StateTransfer, Population, value_and_seed!, seed!, FunctionalDiff, functional_seeds!,
            quProblem, PointCondition
 using DifferentiationInterface: AutoForwardDiff, AutoMooncake
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 # The Wirtinger seed and the v-gradient of a functional by central differences on
 # w = (v, vec Re Q, vec Im Q); one row per output.

@@ -1,9 +1,9 @@
 # The benchmark problems written twice: with `@def` of OptimalControlModels, and as a quProblem on the models of
-# quOC.Benchmarks. `benchmark_pairs()` lists them as (name, model of OCM, quProblem).
+# TestModels. `benchmark_pairs()` lists them as (name, model of OCM, quProblem).
 # To be included in a module: both packages export `GateInfidelity`.
 
 import quOC
-import quOC.Benchmarks as B
+import Main.TestModels as B
 using OptimalControlModels, OptimalControlModels.Quantum, LinearAlgebra, Random
 
 const PAR = B.PARAMETERS

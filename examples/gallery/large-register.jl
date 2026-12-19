@@ -4,10 +4,10 @@
 # 768 × 768, propagated over 1000 intervals. The trajectory is not stored, and the matrix of the Hamiltonian is never
 # formed. This is where a GPU is worth it: the same solve takes minutes instead of hours.
 #
-# The controls that define the target are those of the benchmarks of the repository, sums of a few sines.
+# The controls that define the target are sums of a few sines.
 
 using quOC, LinearAlgebra
-include(joinpath(pkgdir(quOC), "bench", "target_controls.jl"))
+include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p = 9                                       # sites: the electron and eight nuclei
 d = [3; fill(2, p - 1)]

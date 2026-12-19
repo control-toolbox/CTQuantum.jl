@@ -12,7 +12,7 @@
 using Test, LinearAlgebra, Random
 using quOC: quProblem, Propagator, analyze_layers, gradients, contraction_F!, gate_sensitivity
 using quOC: PathJacobians, VJacobian, uv_jacobians!, v_jacobian!
-import quOC.Benchmarks as B
+import Main.TestModels as B
 import ForwardDiff
 
 @testset "contraction against ForwardDiff through exp ($case)" for case in (:equal, :close, :distinct)

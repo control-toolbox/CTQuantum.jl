@@ -5,7 +5,7 @@
 
 using Test, CUDA, LinearAlgebra, Random
 using quOC: quProblem, PointCondition, Propagator, propagate!, gradients
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "dense forward on CUDA by matrix products (B5(a) p = 6, n = 64)" begin
     m = B.b5a(6)

@@ -5,7 +5,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quProblem, propagate, propagate_exact, analyze_layers
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "T3 order, BM4, the default ($name, $lname)" for (name, model) in (("B0", B.b0()), ("B1", B.b1())),
                                                   lname in ("best L >= 2", "standard")

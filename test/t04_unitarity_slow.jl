@@ -6,7 +6,7 @@
 
 using Test, LinearAlgebra, Random
 using quOC: quProblem, propagate, analyze_layers
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 @testset "T4 unitarity at N = 1000 ($name, $layout)" for (name, model) in
         (("B1", B.b1()), ("B4 p=6", B.b4(6)), ("B5(a) p=4", B.b5a(4))), layout in (:auto, :standard)

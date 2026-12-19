@@ -6,7 +6,7 @@
 # D = 2, 3, 4, 6. Included by runtests_gpu.jl after t09_2b_backward.jl (t9b2_check, t9_mixed_model).
 
 using Test, CUDA, LinearAlgebra, Random
-import quOC.Benchmarks as B
+import Main.TestModels as B
 
 const X2AW = Base.get_extension(quOC, :quOCCUDAExt)
 

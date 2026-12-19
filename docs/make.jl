@@ -99,7 +99,7 @@ end
 
 # No deployment while the repository is private: the site is built, and the CI keeps it as an artifact of the run
 makedocs(;
-    sitename = "quOC.jl", modules = [quOC], checkdocs = :exports, checkdocs_ignored_modules = [quOC.Layers, quOC.Benchmarks], remotes = nothing,
+    sitename = "quOC.jl", modules = [quOC], checkdocs = :exports, checkdocs_ignored_modules = [quOC.Layers], remotes = nothing,
     format = DocumenterVitepress.MarkdownVitepress(; repo = REPO, devbranch = "main", devurl = "dev", sidebar_drawer = true,
                                                    deploy_decision = Documenter.DeployDecision(; all_ok = true, branch = "gh-pages",
                                                                                                is_preview = false, repo = REPO, subfolder = get(ENV, "QUOC_DOCS_BASE", ""))),
