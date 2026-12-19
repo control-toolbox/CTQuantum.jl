@@ -44,18 +44,18 @@ The state and the costate are not stored: for a gate on a large register, one st
 
 ## Multipliers
 
-`multiplier(sol, label)` gives the multipliers of a constraint, with a part for the lower bound, one for the upper bound and one for an equality. For a constraint at all times, they are functions of the time, constant on each interval:
+`multiplier(sol, label)` gives the multipliers of a constraint, one per row. For a constraint at all times, they are functions of the time, constant on each interval:
 
 ```@example solution
 μ = multiplier(sol, :box)
-plot(t, [μ.upper(t)' -μ.lower(t)']; seriestype = :steppost, label = ["upper, u₁" "upper, u₂" "lower, u₁" "lower, u₂"], xlabel = "t")
+plot(t, μ(t)'; seriestype = :steppost, label = ["u₁" "u₂"], xlabel = "t")
 ```
 
 ```@example solution
 multiplier(sol, :halfway)
 ```
 
-The conventions are those of OptimalControlModels.jl, for a criterion to minimise as to maximise: the parts `lower` and `upper` are nonnegative, and close to zero where the constraint is not active.
+The conventions are those of OptimalControlModels.jl, for a criterion to minimise as to maximise: the multiplier is close to zero where the constraint is not active. With two finite bounds, as for `:box`, it is positive where the upper bound is active and negative where the lower one is. With one finite bound, as for `:halfway`, it is nonnegative.
 
 ## What the conditions mean here
 
