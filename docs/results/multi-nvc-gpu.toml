@@ -1,11 +1,25 @@
+# time counts the check of the substeps (verification), over all the stages and the retry
 hardware = "NVIDIA H100 NVL"
 status = "converged"
 converged = true
-cost = 4.908072837e-10
-checked = 4.909241902e-10
-iterations = 2512
+cost = 5.128704128e-10
+checked = 5.129692227e-10
+iterations = 2585
 substeps = 1
-time = 88.7
+time = 84.8
 verification = 0.6
 v = []
-constraints = {amplitude = 0.24994542952986074}
+constraints = {amplitude = 0.2499484890686904}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu multi-nvc"
+commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997209"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 1
+threads = 16
+versions = ["Ipopt 1.17.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]
