@@ -35,4 +35,4 @@ sol = solve(qu; options...)
 # same solve stopped at $3.2 \cdot 10^{-8}$. With that default, `seed = 1` and `seed = 2` ended at $3.3 \cdot 10^{-6}$ and
 # $3.9 \cdot 10^{-6}$; they were not tried with more iterations.
 #
-# Starting from `seed = 10` directly also reaches the target, in 5714 iterations and 646 s on the same GPU model.
+# Starting from `seed = 10` directly also reaches the target, in 5714 iterations and 870 s on the same GPU model.
