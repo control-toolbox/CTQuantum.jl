@@ -34,7 +34,7 @@ function activity(a)
     limit, share = @sprintf("%g", a["limit"]), a["active"]
     share == 0 && return "The constraint is not active in this solution: the amplitude is at most $(@sprintf("%.2f", a["max"])), below its limit $limit."
     share == 1 && return "The constraint is active on the whole time interval: the amplitude is within 1 % of its limit, $limit, at every time."
-    return "The constraint is active on a part of the time only: $(@sprintf("%.1f", 100share)) % of the values are within 1 % of the limit, $limit, and the smallest is $(@sprintf("%.2f", a["min"]))."
+    return "The constraint is active $(share >= 0.95 ? "almost everywhere" : "on a part of the time only"): $(@sprintf("%.1f", 100share)) % of the values are within 1 % of the limit, $limit, and the smallest is $(@sprintf("%.2f", a["min"]))."
 end
 # a small cost as a power of ten, a time or an energy with its digits
 cost(x) = abs(x) < 1e-2 ? @sprintf("%.1e", x) : @sprintf("%.5g", x)
