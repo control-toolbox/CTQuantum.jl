@@ -4,7 +4,10 @@
 #     julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu [name ...]
 #
 # An example is evaluated up to the line `sol = solve(...)`. A short solve comes first, so that the time has no compilation.
-using quOC, Printf
+# What is needed to run it again (commit, versions, command, seed) goes to the file of the result, and from there to the page:
+# run it from a clean commit, with QUOC_GALLERY_DIR outside the checkout when several examples are run. With
+# QUOC_GALLERY_RECORDS=DIR, the solves also write their records in DIR.
+using quOC, Printf, SHA, TOML, Dates
 const DEVICE = Symbol(ARGS[1])
 DEVICE in (:cpu, :gpu) || error("the device is cpu or gpu, not $DEVICE")
 DEVICE === :gpu && @eval using CUDA
@@ -12,14 +15,29 @@ include(joinpath(@__DIR__, "..", "plots.jl"))
 const NAMES = length(ARGS) > 1 ? ARGS[2:end] : ["two-spins", "minimum-time", "transmons", "nv-centre", "detuning", "heisenberg", "multi-nvc", "cavity", "ground-state", "eight-spins", "large-register", "transmon-chain", "hadamard", "heisenberg-ten", "ground-state-ten", "detuning-seven"]
 const OUT = mkpath(get(ENV, "QUOC_GALLERY_DIR", joinpath(@__DIR__, "..", "..", "docs", "results")))
 const DISKS = ("two-spins", "cavity", "multi-nvc")        # two controls in a disk: their amplitude is drawn too
-# an example again, with other values of p, tf and N
-const SIZES = Dict("heisenberg-ten" => ("heisenberg", (10, 20, 400)), "ground-state-ten" => ("ground-state", (10, 4, 100)))
+# an example again, with other values of p, tf and N, and the options that change
+const SIZES = Dict("heisenberg-ten" => ("heisenberg", (10, 20, 400), (;)), "ground-state-ten" => ("ground-state", (10, 4, 100), (; seed = 2)))
 hardware() = DEVICE === :gpu ? CUDA.name(CUDA.device()) : "$(strip(Sys.cpu_info()[1].model)), $(Threads.nthreads()) threads"
+
+# what is needed to run the example again
+const ROOT = normpath(joinpath(@__DIR__, "..", ".."))
+git(args...) = readchomp(Cmd(["git", "-C", ROOT, args...]))
+const COMMIT, CLEAN = git("rev-parse", "HEAD"), isempty(git("status", "--porcelain", "--", "src", "ext", "examples", "test/gpu"))
+function provenance(name, sol)
+    manifest = joinpath(dirname(Base.active_project()), "Manifest.toml")
+    deps = TOML.parsefile(manifest)["deps"]
+    o = infos(sol)[:options]
+    packages = [o.solver === :ipopt ? "Ipopt" : "MadNLP"; "OptimalControlModels"; DEVICE === :gpu ? ["CUDA"] : String[]]
+    return Dict("commit" => COMMIT, "clean" => CLEAN, "julia" => string(VERSION), "versions" => ["$p $(only(deps[p])["version"])" for p in packages if haskey(deps, p)],
+                "manifest" => bytes2hex(open(sha256, manifest)), "threads" => Threads.nthreads(), "cpu" => strip(Sys.cpu_info()[1].model),
+                "command" => "julia --startup-file=no --project=$(relpath(dirname(manifest), ROOT)) -t $(Threads.nthreads()) examples/gallery/run.jl $DEVICE $name",
+                "seed" => o.u0 === nothing ? o.seed : -1, "job" => get(ENV, "SLURM_JOB_ID", ""), "date" => string(today()))     # -1: the start is given by u0
+end
 
 function definition(name)
     M = Module(Symbol(name))
     Core.eval(M, :(include(f) = Base.include($M, f)))
-    script, sizes = get(SIZES, name, (name, nothing))
+    script, sizes, _ = get(SIZES, name, (name, nothing, (;)))
     file = joinpath(@__DIR__, script * ".jl")
     for ex in Meta.parseall(read(file, String); filename = file).args
         ex isa Expr && ex.head === :(=) && ex.args[1] === :sol && break
@@ -32,6 +50,7 @@ end
 function run(name)
     M = definition(name)
     qu, options = Base.invokelatest(() -> (M.qu, M.options))
+    haskey(SIZES, name) && (options = merge(options, SIZES[name][3]))
     Base.invokelatest(run, name, qu, options)        # the functions of the model have just been defined
 end
 
@@ -41,7 +60,8 @@ function run(name, qu, options)
     short = (; device = DEVICE, max_iter = 3, substeps = 1, verify = false)
     solve(qu; options..., short...)
     autotune(qu; options..., device = DEVICE).retry === :multistart && solve(qu; options..., short..., stall_window = 500)
-    sol = solve(qu; options..., device = DEVICE)
+    records = haskey(ENV, "QUOC_GALLERY_RECORDS") ? (; record = mkpath(ENV["QUOC_GALLERY_RECORDS"])) : (;)
+    sol = solve(qu; options..., records..., device = DEVICE)
     d = infos(sol)
     time = d[:timings][:preprocessing] + d[:timings][:solver]
     v = d[:verification]
@@ -49,7 +69,8 @@ function run(name, qu, options)
     open(joinpath(OUT, "$name-$DEVICE.toml"), "w") do io
         @printf(io, "hardware = \"%s\"\nstatus = \"%s\"\nconverged = %s\ncost = %.9e\nchecked = %.9e\niterations = %d\nsubsteps = %d\ntime = %.1f\nverification = %.1f\n",
                 hardware(), status(sol), successful(sol), objective(sol), v.g_exact, iterations(sol), d[:substeps], time, v.time)
-        println(io, "v = [", join(w, ", "), "]\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in d[:constraints]), ", "), "}")
+        println(io, "v = [", join(w, ", "), "]\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in d[:constraints]), ", "), "}\n\n[provenance]")
+        TOML.print(io, provenance(name, sol); sorted = true)
     end
     write(joinpath(OUT, "$name-model.txt"), sprint(show, MIME("text/plain"), qu))
     print(name, " ", DEVICE, "\n", read(joinpath(OUT, "$name-$DEVICE.toml"), String), "\n")

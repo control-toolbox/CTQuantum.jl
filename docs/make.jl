@@ -54,10 +54,9 @@ program(name) = "```julia\n" * strip(read(joinpath(@__DIR__, "..", "examples", "
 const AGAIN = Dict(
     "heisenberg" => ("heisenberg-ten", "With ten spins", "The same program with `p, tf, N = 10, 20, 400`: dimension 1024, and 20 controls."),
     "ground-state" => ("ground-state-ten", "With ten spins", """
-        The same program with `p, tf, N = 10, 4, 100`: dimension 1024, 20 controls, and 1000 disk constraints. The initial energy is
-        ``-2.25``, and the ground state has ``-4.2580``. The table and the figures are for the default start, `seed = 1`. The solver also
-        converges with `seed = 2` and `seed = 3`, to other energies, ``-3.8233`` and ``-3.8086``: the energy depends on the start,
-        and the one shown is not the lowest of the three."""),
+        The same program with `p, tf, N = 10, 4, 100` and `options = (; N, seed = 2)`: dimension 1024, 20 controls, and 1000 disk constraints. The initial energy is
+        ``-2.25``, and the ground state has ``-4.2580``. The energy reached depends on the start. Three were tried, and all converge: `seed = 2`,
+        shown here, gives the lowest energy, ``-3.8233``, against ``-3.8093`` for `seed = 1`, the default, and ``-3.8086`` for `seed = 3`."""),
     "detuning" => ("detuning-seven", "With seven nuclei", """
         The same two unknowns with seven nuclear spins in place of two: dimension 384, a final time 50 and 1000 intervals. The target is
         now made with ``\\delta = 0`` and ``\\varphi = 0``, and the solve starts from `v0 = [0.3, 1.0]`.
@@ -66,11 +65,25 @@ const AGAIN = Dict(
 
         This problem needs the option `vscale`, the scale of the variables. With the default, `vscale = 1`, none of the five starts tried
         (`seed = 1, 2, 3, 12, 13`) reaches the gate in 3000 iterations: the infidelity is still above 0.4. With `vscale = 0.03`, starts 2, 3
-        and 12 converge, to infidelities below 1e-9, and starts 1 and 13 end on a plateau at 0.125. The result shown is that of start 3."""))
+        and 12 converge, to infidelities below 1e-9, and starts 1 and 13 end on a plateau at 0.125. The result shown is that of start 12, the lowest."""))
 function results(name)
     haskey(AGAIN, name) || return outcome(name)
     other, heading, text = AGAIN[name]
     return outcome(name) * outcome(other; heading = heading, text = text * "\n\n")
+end
+# how to run the example again, from what examples/gallery/run.jl wrote with the result
+function reproduce(p)
+    p["clean"] || error("a result of the gallery comes from a modified checkout: run it again from a commit")
+    seed = p["seed"] < 0 ? "The start is the one given by `u0` in the program." : "The start is `seed = $(p["seed"])`$(p["seed"] == 1 ? ", the default" : "")."
+    return """
+        **To reproduce this result.** $seed The run was made on $(p["date"]) with Julia $(p["julia"]), $(join(p["versions"], ", ")), on a machine with an $(p["cpu"]), from the commit
+        [`$(p["commit"][1:7])`](https://$REPO/tree/$(p["commit"])) of quOC.jl. At the root of this commit, the manifest of `test/gpu` gives the same versions of all the packages:
+
+        ```bash
+        git checkout $(p["commit"][1:7])
+        julia --startup-file=no --project=test/gpu -e 'using Pkg; Pkg.instantiate()'
+        $(p["command"])
+        ```"""
 end
 function outcome(name; heading = "Results", text = "")
     rows = [d => TOML.parsefile(joinpath(RESULTS, "$name-$d.toml")) for d in devices(name)]
@@ -83,6 +96,7 @@ function outcome(name; heading = "Results", text = "")
     heading == "Results" && println(io, "\nOn the GPU, the calls are `using CUDA`, then `solve(qu; options..., device = :gpu)`. The cost checked is `infos(sol)[:verification].g_exact`, ",
             "computed by a more accurate propagation of the controls found. The time is that of a second call, so without the compilation, and it does not include this check. ",
             "Another machine can follow another path: rounding differs, and these problems have many solutions.")
+    haskey(last(rows)[2], "provenance") && println(io, "\n", reproduce(last(rows)[2]["provenance"]))
     isempty(last(rows)[2]["v"]) || println(io, "\nThe variable found: `variable(sol) = ", found(last(rows)[2]["v"]), "`.")
     isempty(figures(name)) && return String(take!(io))
     foreach(f -> println(io, "\n![The controls found, constant on each interval of the grid.]($(last(f)))"), figures(name))

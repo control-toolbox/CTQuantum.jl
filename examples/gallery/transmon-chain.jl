@@ -33,6 +33,4 @@ options = (; N = 1000)
 sol = solve(qu; options...)
 
 # The start is far from the controls that made the target, and the solver finds these controls again, to about one part in a
-# thousand. The result below is that of a stored run of the same problem:
-# its target was computed by the exact flow, and not by `propagate` as here, so its entries differ by about 1e-8, and the
-# number of iterations can differ too.
+# thousand.
