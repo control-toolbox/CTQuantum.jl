@@ -15,8 +15,8 @@ include(joinpath(@__DIR__, "..", "plots.jl"))
 const NAMES = length(ARGS) > 1 ? ARGS[2:end] : ["two-spins", "minimum-time", "transmons", "nv-centre", "detuning", "heisenberg", "multi-nvc", "cavity", "ground-state", "eight-spins", "large-register", "transmon-chain", "heisenberg-ten", "ground-state-ten", "detuning-seven"]
 const OUT = mkpath(get(ENV, "QUOC_GALLERY_DIR", joinpath(@__DIR__, "..", "..", "docs", "results")))
 const DISKS = ("two-spins", "cavity", "multi-nvc")        # two controls in a disk: their amplitude is drawn too
-# an example again, with other values of p, tf and N, and the options that change
-const SIZES = Dict("heisenberg-ten" => ("heisenberg", (10, 20, 400), (;)), "ground-state-ten" => ("ground-state", (10, 4, 100), (; seed = 2)))
+# an example again, with other values of p, tf and N
+const SIZES = Dict("heisenberg-ten" => ("heisenberg", (10, 20, 400)), "ground-state-ten" => ("ground-state", (10, 4, 100)))
 hardware() = DEVICE === :gpu ? CUDA.name(CUDA.device()) : "$(strip(Sys.cpu_info()[1].model)), $(Threads.nthreads()) threads"
 
 # what is needed to run the example again
@@ -37,7 +37,7 @@ end
 function definition(name)
     M = Module(Symbol(name))
     Core.eval(M, :(include(f) = Base.include($M, f)))
-    script, sizes, _ = get(SIZES, name, (name, nothing, (;)))
+    script, sizes = get(SIZES, name, (name, nothing))
     file = joinpath(@__DIR__, script * ".jl")
     for ex in Meta.parseall(read(file, String); filename = file).args
         ex isa Expr && ex.head === :(=) && ex.args[1] === :sol && break
@@ -50,7 +50,6 @@ end
 function run(name)
     M = definition(name)
     qu, options = Base.invokelatest(() -> (M.qu, M.options))
-    haskey(SIZES, name) && (options = merge(options, SIZES[name][3]))
     Base.invokelatest(run, name, qu, options)        # the functions of the model have just been defined
 end
 
@@ -63,12 +62,13 @@ function run(name, qu, options)
     records = haskey(ENV, "QUOC_GALLERY_RECORDS") ? (; record = mkpath(ENV["QUOC_GALLERY_RECORDS"])) : (;)
     sol = solve(qu; options..., records..., device = DEVICE)
     d = infos(sol)
-    time = d[:timings][:preprocessing] + d[:timings][:solver]
+    check = d[:timings][:verification]                # of every stage and of the retry; it is a part of the solve
+    time = d[:timings][:preprocessing] + d[:timings][:solver] + check
     v = d[:verification]
     w = something(variable(sol), ())                  # nothing, a number or a vector
     open(joinpath(OUT, "$name-$DEVICE.toml"), "w") do io
         @printf(io, "hardware = \"%s\"\nstatus = \"%s\"\nconverged = %s\ncost = %.9e\nchecked = %.9e\niterations = %d\nsubsteps = %d\ntime = %.1f\nverification = %.1f\n",
-                hardware(), status(sol), successful(sol), objective(sol), v.g_exact, iterations(sol), d[:substeps], time, v.time)
+                hardware(), status(sol), successful(sol), objective(sol), v.g_exact, iterations(sol), d[:substeps], time, check)
         println(io, "v = [", join(w, ", "), "]\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in d[:constraints]), ", "), "}\n\n[provenance]")
         TOML.print(io, provenance(name, sol); sorted = true)
     end

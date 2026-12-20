@@ -54,7 +54,7 @@ program(name) = "```julia\n" * strip(read(joinpath(@__DIR__, "..", "examples", "
 const AGAIN = Dict(
     "heisenberg" => ("heisenberg-ten", "With ten spins", "The same program with `p, tf, N = 10, 20, 400`: dimension 1024, and 20 controls."),
     "ground-state" => ("ground-state-ten", "With ten spins", """
-        The same program with `p, tf, N = 10, 4, 100` and `options = (; N, seed = 2)`: dimension 1024, 20 controls, and 1000 disk constraints. The initial energy is
+        The same program with `p, tf, N = 10, 4, 100`: dimension 1024, 20 controls, and 1000 disk constraints. The initial energy is
         ``-2.25``, and the ground state has ``-4.2580``. The energy reached depends on the start. Three were tried, and all converge: `seed = 2`,
         shown here, gives the lowest energy, ``-3.8233``, against ``-3.8093`` for `seed = 1`, the default, and ``-3.8086`` for `seed = 3`."""),
     "detuning" => ("detuning-seven", "With seven nuclei", """
@@ -89,12 +89,12 @@ function outcome(name; heading = "Results", text = "")
     rows = [d => TOML.parsefile(joinpath(RESULTS, "$name-$d.toml")) for d in devices(name)]
     isempty(rows) && return "\n## $heading\n\n*To come: this example has not been run yet.*\n"
     io = IOBuffer()
-    println(io, "\n## $heading\n\n$text| `device` | Machine | Status | Cost | Cost checked | Iterations | Time |\n| --- | --- | --- | --- | --- | --- | --- |")
+    println(io, "\n## $heading\n\n$text| `device` | Machine | Status | Cost | Cost checked | Iterations | Time | of which the check |\n| --- | --- | --- | --- | --- | --- | --- | --- |")
     for (d, r) in rows
-        @printf(io, "| `:%s` | %s | `:%s` | %s | %s | %d | %s |\n", d, r["hardware"], r["status"], cost(r["cost"]), cost(r["checked"]), r["iterations"], duration(r["time"]))
+        @printf(io, "| `:%s` | %s | `:%s` | %s | %s | %d | %s | %s |\n", d, r["hardware"], r["status"], cost(r["cost"]), cost(r["checked"]), r["iterations"], duration(r["time"]), duration(r["verification"]))
     end
     heading == "Results" && println(io, "\nOn the GPU, the calls are `using CUDA`, then `solve(qu; options..., device = :gpu)`. The cost checked is `infos(sol)[:verification].g_exact`, ",
-            "computed by a more accurate propagation of the controls found. The time is that of a second call, so without the compilation, and it does not include this check. ",
+            "computed by a more accurate propagation of the controls found. This check is a part of the solve, since it decides whether more substeps are needed, so the time includes it. The time is that of a second call, without the compilation. ",
             "Another machine can follow another path: rounding differs, and these problems have many solutions.")
     haskey(last(rows)[2], "provenance") && println(io, "\n", reproduce(last(rows)[2]["provenance"]))
     isempty(last(rows)[2]["v"]) || println(io, "\nThe variable found: `variable(sol) = ", found(last(rows)[2]["v"]), "`.")
