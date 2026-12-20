@@ -48,4 +48,5 @@ options = (; N = 100, u0 = values(control(start)), v0 = 12.0, solver = :ipopt)
 sol = solve(qu; options...)
 
 # The time found is `objective(sol)`, which is also `variable(sol)`, and `time_grid(sol)` is the grid in the time of the
-# model. It is a local minimum: try both solvers and several starts. Here, MadNLP ends at a longer time than Ipopt.
+# model. It may be a local minimum: try both solvers and several starts. Here, MadNLP and
+# Ipopt find the same time.
