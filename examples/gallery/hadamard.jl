@@ -26,7 +26,7 @@ qu = @def begin
     gate_infidelity(q(tf), V) → min
 end
 
-options = (; N, g_target = 1e-8, seed = 3)
+options = (; N, g_target = 1e-8, max_iter = 10000, seed = 3)
 sol = solve(qu; options...)
 
 # This is a hard problem, and the solve below does not converge: it aims at an infidelity of $10^{-8}$, and stops at
