@@ -1,3 +1,4 @@
+# time counts the check of the substeps (verification), over all the stages and the retry
 hardware = "NVIDIA H100 NVL"
 status = "target"
 converged = true
@@ -5,8 +6,8 @@ cost = 9.996531825e-09
 checked = 9.997021211e-09
 iterations = 7631
 substeps = 2
-time = 818.8
-verification = 112.1
+time = 1139.3
+verification = 320.5
 v = []
 constraints = {control_1 = 0.3459747162089726}
 
