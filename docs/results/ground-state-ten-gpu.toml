@@ -1,13 +1,25 @@
-# from a stored run: the problem of the page with p, tf, N = 10, 4, 100, default options (seed = 1), 19 December 2026,
-# quOC.jl 0a98a61, Julia 1.13.4, MadNLP 0.12.0
+# time counts the check of the substeps (verification), over all the stages and the retry
 hardware = "NVIDIA H100 NVL"
 status = "converged"
 converged = true
-cost = -3.809337110e+00
-checked = -3.809337110e+00
-iterations = 541
+cost = -3.823340276e+00
+checked = -3.823340276e+00
+iterations = 709
 substeps = 1
-time = 57.1
-verification = 69.2
+time = 140.3
+verification = 68.8
 v = []
-constraints = {disks = 0.9999997283900117}
+constraints = {disks = 0.999999781637315}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu ground-state-ten"
+commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997209"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 2
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]

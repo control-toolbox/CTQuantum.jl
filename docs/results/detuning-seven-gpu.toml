@@ -1,13 +1,25 @@
-# from a stored run: the problem of the page, with v0 = [0.3, 1.0], vscale = 0.03, seed = 3, 19 December 2026,
-# quOC.jl 0a98a61, Julia 1.13.4, MadNLP 0.12.0
+# time counts the check of the substeps (verification), over all the stages and the retry
 hardware = "NVIDIA H100 NVL"
 status = "converged"
 converged = true
-cost = 3.666167370e-11
-checked = 3.602274035e-11
-iterations = 414
+cost = 8.619593928e-11
+checked = 8.556788611e-11
+iterations = 420
 substeps = 1
-time = 143.5
-verification = 68.5
-v = [0.02034405096137625, 1.0172025881691305]
-constraints = {variable_1 = 0.02034405096137625, variable_2 = 1.0172025881691305, control_1 = 0.38501661465640014}
+time = 211.2
+verification = 67.6
+v = [0.27156834639047284, 1.0120463788155192]
+constraints = {variable_1 = 0.27156834639047284, variable_2 = 1.0120463788155192, control_1 = 0.23336215489536463}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu detuning-seven"
+commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997209"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 12
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]

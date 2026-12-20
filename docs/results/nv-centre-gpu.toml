@@ -1,11 +1,25 @@
+# time counts the check of the substeps (verification), over all the stages and the retry
 hardware = "NVIDIA H100 NVL"
 status = "target"
 converged = true
-cost = 7.383956779e-09
+cost = 7.383953782e-09
 checked = 7.383956557e-09
 iterations = 91
 substeps = 1
-time = 0.8
-verification = 0.7
+time = 1.4
+verification = 0.6
 v = []
-constraints = {control_1 = 0.32610955773819406}
+constraints = {control_1 = 0.3261095593219649}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu nv-centre"
+commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997209"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 1
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]

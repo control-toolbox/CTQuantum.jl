@@ -1,13 +1,25 @@
-# from a stored run: p = 5, N = 1000, default options, seed = 1, 16 December 2026,
-# quOC.jl bad2ad0, Julia 1.13.4, MadNLP 0.12.0
+# time counts the check of the substeps (verification), over all the stages and the retry
 hardware = "NVIDIA H100 NVL"
 status = "converged"
 converged = true
-cost = 2.205000627e-10
-checked = 2.120300000e-10
-iterations = 558
+cost = 2.593056880e-10
+checked = 2.509696895e-10
+iterations = 539
 substeps = 1
-time = 1178.0
-verification = 909.4
+time = 2033.8
+verification = 915.1
 v = []
-constraints = {control_1 = 0.333510376408551}
+constraints = {control_1 = 0.3335098571451136}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu transmon-chain"
+commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997212"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 1
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]
