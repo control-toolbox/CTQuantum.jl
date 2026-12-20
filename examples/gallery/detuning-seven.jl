@@ -25,5 +25,5 @@ V = only(propagate(nv(Matrix(I, n, n)), target_controls(2, N), [0.0, 0.0]; traje
 V = V ./ norm.(eachcol(V))'                  # the columns of a target have norm 1, up to rounding
 qu = nv(V)
 
-options = (; N, v0 = [0.3, 1.0], vscale = 0.03, seed = 3)
+options = (; N, v0 = [0.3, 1.0], vscale = 0.03, seed = 12)
 sol = solve(qu; options...)
