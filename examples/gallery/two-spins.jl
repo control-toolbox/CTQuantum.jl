@@ -20,7 +20,11 @@ qu = @def begin
     gate_infidelity(q(60), CNOT) → min
 end
 
-options = (; N = 300, g_target = 1e-8)
+options = (; N = 300, g_target = 1e-8, seed = 2)
 sol = solve(qu; options...)
 
+# The start matters, even on this small problem. Of the twelve starts tried on a CPU (`seed` from 1 to 10, 12 and 22), nine reach the target in
+# 50 to 90 iterations, and three, among them the default `seed = 1`, are still above it after 3000. From `seed = 1`,
+# `barrier = :monotone` or `solver = :ipopt` reaches it too.
+#
 # The values of the constraint on the 300 intervals are in `infos(sol)[:constraints][:amplitude]`.

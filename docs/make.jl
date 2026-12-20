@@ -65,7 +65,7 @@ const AGAIN = Dict(
 
         This problem needs the option `vscale`, the scale of the variables. With the default, `vscale = 1`, none of the five starts tried
         (`seed = 1, 2, 3, 12, 13`) reaches the gate in 3000 iterations: the infidelity is still above 0.4. With `vscale = 0.03`, starts 2, 3
-        and 12 converge, to infidelities below 1e-9, and starts 1 and 13 end on a plateau at 0.125. The result shown is that of start 12, the lowest."""))
+        and 12 converge, to infidelities below 1e-9, and starts 1 and 13 end on a plateau at 0.125. The result shown is that of start 12."""))
 function results(name)
     haskey(AGAIN, name) || return outcome(name)
     other, heading, text = AGAIN[name]
