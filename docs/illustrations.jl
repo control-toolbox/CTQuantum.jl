@@ -236,9 +236,19 @@ function transmon_chain()
     return io * label(140, 282, "J"; italic = true, fill = MODE) * caption("a gate V on 4^{5} = 1024 dimensions")
 end
 
+function hadamard()
+    xs = 50:60:590
+    io = join(coupling(xs[k] + 16, 190, xs[k+1] - 16, 190; amplitude = 4, period = 12) for k in 1:9)
+    for (k, x) in enumerate(xs)
+        io *= drive(x, 66, x, 156; amplitude = 7, cycles = 4, width = 2) * spin(x, 190, 14, SPIN; angle = (15, -20, 30, -10, 20, -30, 10, -15, 25, -25)[k])
+        io *= line(x, 242, x, 254) * "<rect x=\"$(x - 18)\" y=\"254\" width=\"36\" height=\"36\" rx=\"5\" fill=\"none\" stroke=\"$INK\" stroke-width=\"2\"/>\n" * label(x, 278, "H") * line(x, 290, x, 316)
+    end
+    return io * label(320, 42, "20 controls"; size = 16, fill = DRIVE) * label(320, 230, "coupling ZZ"; size = 14, fill = MODE) * caption("a Hadamard gate on each of ten qubits")
+end
+
 const DRAWINGS = Dict("two-spins" => two_spins, "minimum-time" => minimum_time, "transmons" => transmons, "nv-centre" => nv_centre, "detuning" => detuning,
                       "heisenberg" => heisenberg, "multi-nvc" => multi_nvc, "cavity" => cavity, "ground-state" => ground_state, "eight-spins" => eight_spins,
-                      "large-register" => large_register, "transmon-chain" => transmon_chain)
+                      "large-register" => large_register, "transmon-chain" => transmon_chain, "hadamard" => hadamard)
 
 gradient(id, color) = "<radialGradient id=\"$id\" cx=\"0.35\" cy=\"0.3\" r=\"0.75\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\"0.3\" stop-color=\"$color\"/><stop offset=\"1\" stop-color=\"$color\" stop-opacity=\"0.75\"/></radialGradient>\n"
 arrowhead(id, color) = "<marker id=\"$id\" viewBox=\"0 0 10 10\" refX=\"7\" refY=\"5\" markerWidth=\"5\" markerHeight=\"5\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10 Z\" fill=\"$color\"/></marker>\n"
