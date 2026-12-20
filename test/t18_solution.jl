@@ -350,13 +350,17 @@ end
 
 @testset "infos" begin
     qu = flip()
-    prob, r = solved(qu; N = 10)
+    prob, r = solved(qu; N = 10, exact_check = true)
     i = OCM.infos(quOC.build_solution(qu, prob, r))
-    @test Set(keys(i)) == Set([:verification, :substeps, :refined, :history, :solver_status, :last_iterations, :optimality,
+    @test Set(keys(i)) == Set([:verification, :exact_check, :substeps, :refined, :history, :solver_status, :last_iterations, :optimality,
                                :primal_infeasibility, :options, :timings, :passes, :counters, :drift, :layout, :analysis, :active_path,
                                :constraints, :solver_multipliers])
     @test i[:verification].g_exact ≈ -r.verification.g_exact && Set(keys(i[:constraints])) == Set([:drives, :halfway])
     @test i[:solver_multipliers].y == r.multipliers.y
+    # the exact check, also with a constraint on the state and a cost to maximise
+    x = i[:exact_check]
+    @test x.g_exact ≈ i[:verification].g_exact atol = 1e-9
+    @test x.g_exact == -r.exact_check.g_exact && x.Δ <= 1e-8 && length(x.d_exact) == length(prob.points) && x.violation <= 1e-6
 end
 
 end

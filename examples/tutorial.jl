@@ -109,7 +109,7 @@ function chain(p; tf = 20.0)
 end
 
 report(sol) = @printf("%s  infidelity %.1e   %d iterations   %.1f s\n",
-                    status(sol), exact(sol), iterations(sol), infos(sol)[:timings][:solver])
+                    status(sol), exact(sol), iterations(sol), infos(sol)[:timings][:total])
 
 solve(chain(4); N = 100, seed = 2, g_target = 1e-8)                  # compiles: not timed
 for p in (4, 6, 8)

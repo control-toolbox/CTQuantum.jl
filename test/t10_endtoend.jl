@@ -52,7 +52,7 @@ end
         @test r.verification.Δ <= 1e-8                               # verify
         # the split solution meets the bounds of the point constraints to tol, the exact model differs by Δ
         @test r.verification.violation <= 1e-8 + r.verification.Δ + 1e-12
-        @info "T10 $name, $label, $solver" status = r.status iterations = r.iterations total = r.total_iterations g = r.g substeps = r.substeps Δ = r.verification.Δ passes = r.passes time = round(r.timings[:solver]; digits = 1)
+        @info "T10 $name, $label, $solver" status = r.status iterations = r.iterations total = r.total_iterations g = r.g substeps = r.substeps Δ = r.verification.Δ passes = r.passes time = round(r.timings[:optimisation]; digits = 1)
     end
     gm, gi = rs[:madnlp].g, rs[:ipopt].g
     @test abs(gm - gi) <= 1e-6 * max(1.0, abs(gm))

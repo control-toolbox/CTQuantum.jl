@@ -4,7 +4,7 @@ quOC.jl has no format of its own for a problem: it solves the quantum models of 
 
 1. **Sites**, not one large space: `C³ ⊗ C² ⊗ C²` is a spin 1 and two qubits.
 2. **Operators with a name and a site**: `Z₁*X₂`, `a[k]'*a[k]`, and sums over the sites. No Kronecker product is written.
-3. **A Hamiltonian as on paper**: the modeller splits it into terms on one or two sites, and finds which ones are driven. `solve` works on these terms, and does not form the matrix of the whole system to propagate (only the operator of an `expectation` is a full matrix, and the final check propagates the full matrices up to ``n = 1024``, the option `dense_max_verify`).
+3. **A Hamiltonian as on paper**: the modeller splits it into terms on one or two sites, and finds which ones are driven. `solve` works on these terms, and does not form the matrix of the whole system to propagate (only the operator of an `expectation` is a full matrix, and the optional `exact_check` of the result uses the full matrices).
 4. **Costs and constraints as formulas**: infidelities, energies, times, limits on the amplitude of a drive.
 
 This page has what is needed for `solve`; the documentation of the modeller has its whole syntax.

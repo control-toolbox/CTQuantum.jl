@@ -123,8 +123,8 @@ end
         include(joinpath(@__DIR__, "t09_options.jl"))       # the GPU options of solve
         include(joinpath(@__DIR__, "t18_solution_gpu.jl"))  # the state and the costate of a solution
         @testset "refinement check on the device" begin
-            # verification above dense_max_verify: s against 2s on the device propagator, the same
-            # report as on the host (forced with dense_max_verify = 0), and close to the exact one
+            # the verification: s against 2s on the device propagator, the same report as on the host, and
+            # close to the exact one
             m = TestModels.b5a(4)
             N, tf = 10, 5.0
             n = quOC.dimension(m)
@@ -133,9 +133,9 @@ end
             # the same layout on both sides, that of the device: the selection of :auto depends on the device
             Pg = quOC.Propagator(prob; substeps = 1, device = :gpu)
             Pc = quOC.Propagator(prob; substeps = 1, threaded = false, layout = Pg.analysis.selected)
-            rc = quOC.verification(Pc, U, Float64[]; dense_max_verify = 0)
-            rg = quOC.verification(Pg, U, Float64[]; dense_max_verify = 0)
-            rd = quOC.verification(Pc, U, Float64[])
+            rc = quOC.verification(Pc, U, Float64[])
+            rg = quOC.verification(Pg, U, Float64[])
+            rd = quOC.verification(Pc, U, Float64[]; exact = true)
             @info "refinement check on the device" rc.Δ rg.Δ rd.Δ rg.time rd.time
             @test rg.reference === :refinement && rg.reference_substeps == 2
             @test isapprox(rg.Δ, rc.Δ; rtol = 1e-8) && isapprox(rg.δ, rc.δ; rtol = 1e-8)

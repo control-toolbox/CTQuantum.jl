@@ -89,6 +89,8 @@ function reproduce(p)
     pinned = project == "test/gpu" ? "the manifest of `test/gpu` gives the same versions of all the packages" :
         "install the environment, which has no manifest in the repository: the versions of the other packages can differ"
     apart = get(p, "check_apart", false) ? " At this commit, the file written by the run gives the time of the check (`verification`) apart, and not in `time`; the table has their sum." : ""
+    # results from before the check by refinement at every size (no entry `check`): the check was the exact propagation
+    haskey(p, "check") || (apart *= " At this commit, the check was an exact propagation of the controls up to dimension 1024; that of the present version takes about three propagations.")
     return """
         **To reproduce this result.** $seed The run was made on $(p["date"]) with Julia $(p["julia"]), $(join(p["versions"], ", ")), on a machine with an $(p["cpu"]), from the commit
         [`$(p["commit"][1:7])`](https://$REPO/tree/$(p["commit"])) of quOC.jl. At the root of this commit, $pinned.$apart

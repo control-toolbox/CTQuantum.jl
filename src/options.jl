@@ -75,14 +75,21 @@ const OPTION_SPECS = [
           "The intervals of the measured-error tie-break between near-minimum layout candidates. When to " *
           "change: rarely; no measurement."),
     _spec(:dense_max_verify, 1024, ("an integer ≥ 0",), "discretisation",
-          "Up to this `n` the verification is against the dense propagator, above it the refinement " *
-          "check `s` against `2s`. When to change: lower it when the dense " *
-          "verification is too slow or too large in memory: at `n = 1024` it takes about 900 to 1000 s per solve on " *
-          "an H100, and at `n = 768` it took 498 of the 513 s of a short solve on an A100. A wall time far above " *
-          "the solver's time at these sizes is the verification."),
+          "Up to this `n` a tie between layout candidates is decided by their errors, measured against the dense " *
+          "propagator on a few intervals; above it, by an estimate from the commutators. It has no effect on the check of " *
+          "the result (`verify`, `exact_check`). When to change: rarely; no measurement."),
     _spec(:verify, true, (true, false), "discretisation",
-          "Run the verification at the solution; `substeps = :auto` needs it. When to change: `false` for " *
-          "probes and timings with a fixed `substeps` (it saves one dense or refined propagation)."),
+          "Check the solution: the controls are propagated with `s` and `2s` substeps, the states are extrapolated, and " *
+          "the cost and the constraints on the state are compared with those of the model (`Δ`). `substeps = :auto` needs it. " *
+          "It costs about three propagations: on an H100, 0.6 s at `n = 768` and 2 s at `n = 1024` (gates, 1000 intervals). " *
+          "It is an estimate of the error, not a bound. When to change: `false` for probes and timings with a fixed `substeps`."),
+    _spec(:exact_check, false, (true, false), "discretisation",
+          "Compare the result returned, once, with the exact propagation of its controls (exponentials of the full matrix, on " *
+          "the CPU): `infos(sol)[:exact_check]`. Its time is not in the time of the solve; it is in " *
+          "`infos(sol)[:timings][:exact_check]`. If it finds `Δ > refine_tol` or a missed `g_target`, a warning says so, and " *
+          "`successful(sol)` is `false` (with a fixed `substeps`, only for the target). When to change: `true` for a final " *
+          "result, when the time allows it: with 1000 intervals, about 2 s at `n = 96`, 70 s at `n = 384`, 7 min at " *
+          "`n = 768` and 15 min at `n = 1024`."),
     _spec(:refine_tol, 1e-8, ("a number > 0",), "discretisation",
           "The discrepancy `Δ` below which the solution counts as refined. When to change: looser when the " *
           "target accuracy of `g` is looser; no measurement."),
@@ -463,6 +470,7 @@ Base.@kwdef struct SolveOptions
     layout_intervals::Int = 10
     dense_max_verify::Int = 1024
     verify::Bool = true
+    exact_check::Bool = false
     refine_tol::Float64 = 1e-8
     max_doublings::Int = 4
     device::Symbol = :cpu
@@ -562,8 +570,8 @@ function solve_options(; kwargs...)
         throw(ArgumentError("substeps = :auto needs verify = true (the loop refines on the discrepancy Δ of verify); " *
                             "give an integer substeps to solve without verification"))
     o.dense_max >= 0 && o.layout_intervals >= 1 && o.dense_max_verify >= 0 ||
-        throw(ArgumentError("dense_max and dense_max_verify must be ≥ 0 (0: no dense candidate, the refinement check " *
-                            "always), layout_intervals positive"))
+        throw(ArgumentError("dense_max and dense_max_verify must be ≥ 0 (0: no dense candidate, no measured " *
+                            "error), layout_intervals positive"))
     o.max_doublings >= 0 || throw(ArgumentError("max_doublings must be nonnegative"))
     o.max_iter >= 1 && o.lbfgs_history >= 1 || throw(ArgumentError("max_iter and lbfgs_history must be positive"))
     o.max_time > 0 || throw(ArgumentError("max_time must be positive (seconds; Inf for no limit), got $(o.max_time)"))

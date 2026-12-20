@@ -33,7 +33,7 @@ function provenance(name, sol)
     return Dict("commit" => COMMIT, "clean" => CLEAN, "julia" => string(VERSION), "versions" => ["$p $(only(DEPS[p])["version"])" for p in packages if haskey(DEPS, p)],
                 "manifest" => bytes2hex(open(sha256, MANIFEST)), "threads" => Threads.nthreads(), "cpu" => strip(Sys.cpu_info()[1].model),
                 "project" => PROJECT, "command" => "julia --startup-file=no --project=$PROJECT -t $(Threads.nthreads()) examples/gallery/run.jl $DEVICE $name",
-                "seed" => o.u0 === nothing ? o.seed : -1, "job" => get(ENV, "SLURM_JOB_ID", ""), "date" => string(today()))     # -1: the start is given by u0
+                "check" => string(infos(sol)[:verification].reference), "seed" => o.u0 === nothing ? o.seed : -1, "job" => get(ENV, "SLURM_JOB_ID", ""), "date" => string(today()))     # -1: the start is given by u0
 end
 
 function definition(name)
@@ -65,8 +65,7 @@ function run(name, qu, options)
     records = haskey(ENV, "QUOC_GALLERY_RECORDS") ? (; record = mkpath(ENV["QUOC_GALLERY_RECORDS"])) : (;)
     sol = solve(qu; options..., records..., device = DEVICE)
     d = infos(sol)
-    check = d[:timings][:verification]                # of every stage and of the retry; it is a part of the solve
-    time = d[:timings][:preprocessing] + d[:timings][:solver] + check
+    time, check = d[:timings][:total], d[:timings][:check]          # of every stage and of the retry, the check included
     v = d[:verification]
     u = values(control(sol))
     u = u isa AbstractVector ? reshape(u, 1, :) : u

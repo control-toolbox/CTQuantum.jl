@@ -585,8 +585,8 @@ Solves the problem `prob`: the NLP model (`quNLPModel`) with
 MadNLP (`CompactLBFGS`, `SparseKKTSystem`; `LDLSolver` unless `linear_solver = :mumps`, option
 `linear_solver`) or Ipopt (limited memory) at `tol`,
 with tuned limited-memory settings (initial
-scaling `lbfgs_init = :scalar2`, history `lbfgs_history = 100`), from the initial guess, then the verification (exact propagation up to `dense_max_verify`, the
-refinement check `s` against `2s` above it). With
+scaling `lbfgs_init = :scalar2`, history `lbfgs_history = 100`), from the initial guess, then the verification (`s` against
+`2s` substeps, extrapolated). With
 `substeps = :auto` (the default): solve with `s = 1`, verify, and while the
 discrepancy `Δ > refine_tol` and fewer than `max_doublings` doublings, double `s`
 and solve again warm-started from the previous primal and dual solution (if that
@@ -603,7 +603,8 @@ the target instead, refines and verifies that result, and `converged` says wheth
 whole solve (status `:max_time`), `callback` is called once per solver iteration (`true` stops it,
 status `:user_stop`), and `SolveResult.options` holds the options as resolved, every `:auto` replaced
 by what was chosen, with the rule behind each choice; `autotune(prob; device, options...)` gives
-the same without solving and `option_table()` lists every option.
+the same without solving and `option_table()` lists every option. `exact_check = true` compares the result
+returned, once, with the exact propagation.
 """
 function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _model = nothing, _note_start::Bool = true,
                        _kept = nothing, kwargs...)
@@ -622,11 +623,28 @@ function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _mod
     _notes === nothing && o.solver === :ipopt && (ign = filter(k -> getfield(o, k) !== :auto, _MADNLP_ONLY); !isempty(ign)) &&
         push!(notes, "solver = :ipopt: " * join(ign, ", ") * " (MadNLP only) not used; see ipopt_options for the options of Ipopt")
     r = _solve(prob, o, clock, notes, _note_start; kwargs..., record = false)
+    _notes === nothing && o.exact_check && (r = _exact_check(prob, o, r, notes))       # once, on the result returned
     _notes === nothing && foreach(n -> (@warn n), notes)
     _kept === nothing || append!(_kept, notes)
     o.record === false && return r
     U0, v0 = initial_guess(prob; u0 = o.u0, v0 = o.v0, seed = o.seed)
     write_record(_record_dir(o.record), prob, o, r; start = (; u0 = U0, v0 = v0), model = _model)
+    return r
+end
+
+# the option exact_check: the report of the exact propagation; a success that it contradicts is none
+function _exact_check(prob::quProblem, o::SolveOptions, r::SolveResult, notes)
+    rep = _exact_report(prob, r)
+    r.timings[:exact_check] = rep.time
+    r = _with(r; exact_check = rep)
+    if rep.Δ > o.refine_tol && r.refined !== false
+        push!(notes, "exact_check: Δ = $(rep.Δ) against the exact propagation, above refine_tol = $(o.refine_tol) (raise substeps)")
+        o.substeps === :auto && (r = _with(r; converged = false))
+    end
+    if r.status === :target && rep.g_exact > _target(o)
+        push!(notes, "exact_check: g = $(prob.maximised ? -rep.g_exact : rep.g_exact) by the exact propagation misses g_target")
+        r = _with(r; status = :target_missed, converged = false)
+    end
     return r
 end
 
@@ -657,8 +675,11 @@ const _MADNLP_ONLY = (:barrier, :linear_solver, :lbfgs_init_value, :lbfgs_reset)
 const _STATIONARY_NOTE = "the solve converged at the cost of its start"
 _stationary(notes) = any(n -> startswith(n, _STATIONARY_NOTE), notes)
 
-# the report of `f()`, a verification; `nothing`, with a note, when the device has not enough memory for it (above
-# dense_max_verify it runs a pass with twice the substeps): the result is kept, and _solve says whether it is a success
+# the time of the solve: the layers, the optimisation and the check, which is a part of the stopping criterion
+_total!(t) = (t[:total] = t[:layers] + t[:optimisation] + t[:check]; t)
+
+# the report of `f()`, a verification; `nothing`, with a note, when the device has not enough memory for it (it runs a
+# pass with twice the substeps): the result is kept, and _solve says whether it is a success
 function _verified(f, notes)
     try
         return f()
@@ -680,7 +701,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
     s = o.substeps === :auto ? 1 : Int(o.substeps)
     warm = nothing
     history = NamedTuple[]
-    timings = Dict(:preprocessing => 0.0, :forward => 0.0, :backward => 0.0, :solver => 0.0, :verification => 0.0)
+    timings = Dict(:layers => 0.0, :optimisation => 0.0, :check => 0.0, :total => 0.0, :forward => 0.0, :backward => 0.0)
     passes = Dict(:forward => 0, :backward => 0)
     total = 0
     local nlp, st, rep
@@ -708,7 +729,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
         catch e
             stagefail(e)
         end
-        timings[:preprocessing] += tp
+        timings[:layers] += tp
         retried = false
         it = 0                              # the iterations of this stage, its retry included
         if !failed
@@ -772,7 +793,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                 st !== nothing && _stopped(st.status) && (stopped = st.status)
                 retried = true
             end
-            timings[:solver] += ts
+            timings[:optimisation] += ts
             timings[:forward] += nlp.timers[:forward]
             timings[:backward] += nlp.timers[:backward]
             passes[:forward] += nlp.passes[:forward]
@@ -797,8 +818,8 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
         drift = max(drift, nlp.drift_max[])
         U = reshape(st.x[1:m*N] .* repeat(nlp.κu, N), m, N)
         v = st.x[m*N+1:end] .* nlp.κv
-        rep = o.verify ? _verified(() -> verification(nlp.P, U, v; dense_max_verify = o.dense_max_verify), notes) : nothing
-        rep === nothing || (timings[:verification] += rep.time)
+        rep = o.verify ? _verified(() -> verification(nlp.P, U, v), notes) : nothing
+        rep === nothing || (timings[:check] += rep.time)
         nlp.tables_valid[] = false          # verification ran on the propagator of the model
         push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = rep === nothing ? NaN : rep.Δ,
                         retried = retried, lbfgs_resets = get(st, :resets, nothing)))
@@ -868,10 +889,10 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                                                             linear_solver = string(ro.rules.linear_solver, "; the second solve, " *
                                                                                    "returned: LDLSolver"))))
     return SolveResult(collect(range(0, prob.tf; length = N + 1)), Matrix(U), collect(v), e.f, Dict{Symbol,Array{Float64}}(),
-                       Matrix(c), d, collect(h), rep, s, history, status,
+                       Matrix(c), d, collect(h), rep, nothing, s, history, status,
                        _solved(status) && !unchecked && (o.substeps !== :auto || refined !== false), st.raw, st.iter, total,
                        st.dual, st.primal,
-                       (y = st.y, zL = st.zL, zU = st.zU), active, timings, deepcopy(nlp.counters), passes,
+                       (y = st.y, zL = st.zL, zU = st.zU), active, _total!(timings), deepcopy(nlp.counters), passes,
                        refined, drift, an, layout, ro)
 end
 
@@ -1001,12 +1022,13 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
         r = _combined(best, [p for p in probes if p !== best], hist)
         if o.verify
             rep = _verified(notes) do
-                r.timings[:preprocessing] += @elapsed P =
+                r.timings[:layers] += @elapsed P =
                     _stage_model(prob, o, r.u, r.v, r.substeps, nothing, _gpu_knobs(o, keys(kwargs))).P
-                verification(P, r.u, r.v; dense_max_verify = o.dense_max_verify)
+                verification(P, r.u, r.v)
             end
+            rep === nothing || (r.timings[:check] += rep.time)
+            _total!(r.timings)
             if rep !== nothing
-                r.timings[:verification] += rep.time
                 r = _with(r; verification = rep, refined = rep.Δ <= o.refine_tol)
                 r.refined || stop !== :user_stop || push!(notes, _user_stop_note(rep, o))
             end

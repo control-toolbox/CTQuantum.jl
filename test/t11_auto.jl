@@ -17,7 +17,7 @@ import Main.TestModels as B
     prob = quProblem(model; N, tf, g = GateFunctional(V))
     U = rand_controls(Xoshiro(111), model.m, N)
     lay = best_L2(analyze_layers(model))
-    reps = [verification(prob, U, Float64[]; substeps = s, layout = lay) for s in (1, 2, 4, 8)]
+    reps = [verification(prob, U, Float64[]; substeps = s, layout = lay, exact = true) for s in (1, 2, 4, 8)]
     δ = [r.δ for r in reps]
     Δ = [r.Δ for r in reps]
     @info "T11 (a) $name" δ Δ
@@ -28,14 +28,13 @@ import Main.TestModels as B
         Δ[i+1] > 1e-13 && @test f / 1.3 <= Δ[i] / Δ[i+1] <= f * 1.3
     end
     # the dense layout is exact: δ and Δ at rounding level
-    rd = verification(prob, U, Float64[]; substeps = 1, layout = :dense)
+    rd = verification(prob, U, Float64[]; substeps = 1, layout = :dense, exact = true)
     @test rd.δ <= 1e-12 && rd.Δ <= 1e-12
 end
 
-# Above dense_max_verify the verification compares s with 2s
-# on the propagator of the model (Richardson at the order of the composition) instead of the
-# dense flow; forced here with dense_max_verify = 0 and checked against the dense reference
-@testset "refinement check above dense_max_verify ($name)" for (name, model) in
+# The verification compares s with 2s on the propagator of the model (Richardson at the order of the
+# composition); checked here against the dense reference (exact = true)
+@testset "refinement check ($name)" for (name, model) in
         (("B1", B.b1()), ("B5(a) p=4", B.b5a(4)))
     N, tf = 10, 5.0
     n = quOC.dimension(model)
@@ -43,8 +42,8 @@ end
     U = rand_controls(Xoshiro(112), model.m, N)
     lay = best_L2(analyze_layers(model))
     for s in (1, 2)
-        rd = verification(prob, U, Float64[]; substeps = s, layout = lay)
-        rr = verification(prob, U, Float64[]; substeps = s, layout = lay, dense_max_verify = 0)
+        rd = verification(prob, U, Float64[]; substeps = s, layout = lay, exact = true)
+        rr = verification(prob, U, Float64[]; substeps = s, layout = lay)
         @info "refinement check $name, s = $s" rd.δ rr.δ rd.Δ rr.Δ rd.time rr.time
         @test rd.reference === :dense && rd.reference_substeps == 0
         @test rr.reference === :refinement && rr.reference_substeps == 2s && rr.time >= 0
@@ -55,7 +54,7 @@ end
             @test abs(rr.g_exact - rd.g_exact) <= 0.3 * rd.Δ + 1e-14   # the extrapolated reference
         end
     end
-    rz = verification(prob, U, Float64[]; substeps = 1, layout = :dense, dense_max_verify = 0)
+    rz = verification(prob, U, Float64[]; substeps = 1, layout = :dense)
     @test rz.reference === :refinement && rz.δ <= 1e-12 && rz.Δ <= 1e-12   # an exact layout gives Δ = 0
 end
 
@@ -112,12 +111,30 @@ end
     # the analysis, the layout and the drift are in the result
     @test r.analysis isa quOC.LayerAnalysis && r.analysis.selected >= 1 && !isempty(r.layout)
     @test r.refined === true && 0 <= r.drift <= 1e-10
-    @test r.verification.reference === :dense && r.timings[:verification] > 0     # reported apart from the solver
+    @test r.verification.reference === :refinement && r.exact_check === nothing && !haskey(r.timings, :exact_check)
+    # the time of the solve: the layers, the optimisation and the check; the passes are a part of the optimisation
+    t = r.timings
+    @test t[:layers] > 0 && t[:check] > 0 && t[:total] ≈ t[:layers] + t[:optimisation] + t[:check]
+    @test t[:forward] + t[:backward] <= t[:optimisation]
+    # the exact check, on request: once, on the result returned, its time apart
+    rx = solve_problem(prob; threaded = false, exact_check = true, multistart = 2, multistart_iter = 5)
+    @test rx.converged && rx.exact_check.g_exact ≈ prob.g(rx.v, propagate_exact(prob, rx.u, rx.v).qN) atol = 1e-14
+    @test rx.exact_check.Δ <= 1e-8 && rx.timings[:exact_check] == rx.exact_check.time > 0
+    @test rx.timings[:total] ≈ rx.timings[:layers] + rx.timings[:optimisation] + rx.timings[:check]
     # a refinement that stops above refine_tol is not reported as converged; dense_max = 0 keeps
     # a split layout (B0's dense layout is exact, and Δ can round to 0: Julia 1.10, quality function)
     rm = @test_logs (:warn, r"not refined") match_mode = :any solve_problem(prob; threaded = false, refine_tol = 1e-30, max_doublings = 0, dense_max = 0)
     @test rm.refined === false && !rm.converged && rm.status === :converged
     @test_throws ArgumentError quOC.solve_options(; substeps = :auto, verify = false)
+    # what the exact check contradicts is no success: a result said to be refined, a target said to be reached
+    good = quOC._with(r; g = r.g + 1e-3)
+    notes = String[]
+    bad = quOC._exact_check(prob, solve_options(; exact_check = true), good, notes)
+    @test !bad.converged && bad.status === :converged && occursin("above refine_tol", only(notes))
+    @test quOC._exact_check(prob, solve_options(; exact_check = true, substeps = 1), good, String[]).converged
+    notes = String[]
+    bad = quOC._exact_check(prob, solve_options(; exact_check = true, g_target = 0.0), quOC._with(r; status = :target), notes)
+    @test !bad.converged && bad.status === :target_missed && occursin("misses g_target", only(notes))
     r1 = solve_problem(prob; threaded = false, substeps = 1, verify = false)
     @test r1.refined === nothing && r1.verification === nothing && r1.converged
 end

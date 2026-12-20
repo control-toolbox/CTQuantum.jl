@@ -40,7 +40,7 @@ import Main.TestModels as B
     @test x["resolved"]["linear_solver"] == "ldl" && x["start"]["from_seed"] === true && x["tag"]["note"] == "test"
     @test x["outcome"]["total_iterations"] == r.total_iterations && x["outcome"]["status"] == string(r.status)
     @test x["outcome"]["converged"] == r.converged && x["outcome"]["history"] isa AbstractVector
-    @test haskey(x["outcome"]["timings"], "preprocessing") && haskey(x["outcome"]["timings"], "solver")
+    @test all(haskey(x["outcome"]["timings"], k) for k in ("layers", "optimisation", "check", "total"))
     @test all(haskey(x["options"], k) for k in ("solver", "barrier", "device", "seed", "retry"))
     @test all(haskey(x["machine"], k) for k in ("gpu", "cpu", "julia_threads")) && haskey(x["versions"], "quOC_commit")
     @test prod(x["problem"]["dims"]) == 4 && x["problem"]["m"] == 2 && x["problem"]["N"] == N
