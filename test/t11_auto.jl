@@ -127,6 +127,12 @@ end
     rm = @test_logs (:warn, r"not refined") match_mode = :any solve_problem(prob; threaded = false, refine_tol = 1e-30, max_doublings = 0, dense_max = 0)
     @test rm.refined === false && !rm.converged && rm.status === :converged
     @test_throws ArgumentError quOC.solve_options(; substeps = :auto, verify = false)
+    # an error in the exact check, or an interrupt, loses the report, not the result
+    for e in (OutOfMemoryError(), InterruptException())
+        notes = String[]
+        @test quOC._exact_check(prob, solve_options(; exact_check = true), r, notes; report = (p, r) -> throw(e)) === r
+        @test occursin("not done", only(notes))
+    end
     # what the exact check contradicts is no success: a result said to be refined, a target said to be reached
     good = quOC._with(r; g = r.g + 1e-3)
     notes = String[]

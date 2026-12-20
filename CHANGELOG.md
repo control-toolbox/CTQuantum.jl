@@ -11,4 +11,4 @@ First version, from the proof of concept qOC.jl.
 - The times in `infos(sol)[:timings]` are `:layers`, `:optimisation`, `:check` and `:total`, their sum, the time of the solve. They replace `:preprocessing`, `:solver` and `:verification`.
 - A solve with a free final time that ends at a time not after the initial one is now an error.
 - The records of `solve(...; record = true)` are named `quoc-run-*.json`, with the keys `quOC_commit` and `quOC_modified`.
-- On a GPU, a pass with more than 65535 phases (long horizons, or many substeps) no longer stops with an error of the kernel. A problem whose tables do not fit in the memory of the GPU stops with an error that says what to change, and a verification that does not fit no longer loses the result, which is returned unverified with a warning.
+- On a GPU, a pass with more than 65535 phases (long horizons, or many substeps) no longer stops with an error of the kernel. A problem whose tables do not fit in the memory of the GPU stops with an error that says what to change, and a check that does not fit runs on the CPU, with a warning.

@@ -273,7 +273,7 @@ end
     d = mktempdir()
     solve(flip(); N = 10, max_iter = 2, substeps = 1, verify = false, record = d)
     s = read(only(filter(endswith(".json"), readdir(d; join = true))), String)
-    for x in ("\"format\":3", "\"criterion\":\"max\"", "expectation(ψ(3)", "\"point\":[\"halfway\"]", "\"input\":[\"drives\"]", "\"initial_time\":1.0")
+    for x in ("\"format\":4", "\"criterion\":\"max\"", "expectation(ψ(3)", "\"point\":[\"halfway\"]", "\"input\":[\"drives\"]", "\"initial_time\":1.0")
         @test occursin(x, s)
     end
 end

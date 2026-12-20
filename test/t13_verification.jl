@@ -77,6 +77,17 @@ end
     @test isapprox(rr.violation, rd.violation; atol = 0.1 * rd.Δ + 1e-13) && rd.violation > 0
 end
 
+# Two states far apart (steps too long): the extrapolated state still has orthonormal columns. Near: one step is enough.
+@testset "the extrapolated state has orthonormal columns" begin
+    Q = Matrix(qr(randn(Xoshiro(154), ComplexF64, 6, 6)).Q)
+    R = Matrix(qr(randn(Xoshiro(155), ComplexF64, 6, 6)).Q)
+    for k in (4.0, 16.0), (q1, q2) in ((-Q, Q), (R, Q), (-Q[:, 1:2], Q[:, 1:2]), (Q * cis(1e-5), Q), (Q, Q))
+        q = quOC._extrapolated(q1, q2, k)
+        @test size(q) == size(q2) && norm(q' * q - I) <= 1e-13
+    end
+end
+
+# The check on the host in place of the device (with_substeps, device = :cpu) is tested on a GPU (test/gpu).
 # The stall rule: stop once the objective has not fallen below half its value
 # `window` iterations earlier, unless it is at most 1e-6 (an objective at the floor is
 # converging, not stalled). The callback, on a stand-in for the solver that only gives

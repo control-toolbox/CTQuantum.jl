@@ -385,14 +385,14 @@ end
 
 # The propagator `P` with `s` substeps per interval: the same problem, layer analysis,
 # selected candidate, composition, merge, columns, blocks and device, without a new layer
-# analysis; the refinement check of `verification`.
-function with_substeps(P::Propagator, s::Integer)
+# analysis; the refinement check of `verification`. `device = :cpu`: the same pass on the host for a propagator of the GPU.
+function with_substeps(P::Propagator, s::Integer; device::Symbol = P.device)
     prob, an = P.prob, P.analysis
     lay = GateLayout(prob.model, an.candidates[an.selected]; composition = P.layout.composition, s, merge = P.layout.merge)
     T = GateTables(lay, prob.N, timestep(prob))
     ops = op_sequence(lay, prob.N, P.points)
     DT = nothing
-    if P.device === :gpu
+    if device === :gpu
         be, knobs = P.dtables.backend, get(P.dtables.cache, :knobs, NamedTuple())
         check_device_memory(be, T, ops, size(P.E)...; points = length(P.points),
                             phases = _forward_phase_table(be, lay, _forward_kernel(knobs)))
@@ -401,7 +401,7 @@ function with_substeps(P::Propagator, s::Integer)
     end
     return Propagator(prob, an, lay, T, ops, ApplyWork(T; threaded = false), P.E, P.points,
                       P.checks, P.blocks, length(P.blocks) == 1 ? ApplyWork[] : [ApplyWork(T; threaded = false) for _ in P.blocks],
-                      P.device, DT, P.Ed, P.backward_kernel)
+                      device, DT, device === :gpu ? P.Ed : nothing, P.backward_kernel)
 end
 
 """

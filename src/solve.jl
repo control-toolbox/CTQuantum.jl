@@ -633,8 +633,14 @@ function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _mod
 end
 
 # the option exact_check: the report of the exact propagation; a success that it contradicts is none
-function _exact_check(prob::quProblem, o::SolveOptions, r::SolveResult, notes)
-    rep = _exact_report(prob, r)
+# the solve is done: an error there, or an interrupt, loses the report and not the result
+function _exact_check(prob::quProblem, o::SolveOptions, r::SolveResult, notes; report = _exact_report)
+    rep = try
+        report(prob, r)
+    catch e
+        push!(notes, "exact_check: not done, the result is returned without it ($(first(sprint(showerror, e), 400)))")
+        return r
+    end
     r.timings[:exact_check] = rep.time
     r = _with(r; exact_check = rep)
     if rep.Δ > o.refine_tol && r.refined !== false
@@ -678,8 +684,8 @@ _stationary(notes) = any(n -> startswith(n, _STATIONARY_NOTE), notes)
 # the time of the solve: the layers, the optimisation and the check, which is a part of the stopping criterion
 _total!(t) = (t[:total] = t[:layers] + t[:optimisation] + t[:check]; t)
 
-# the report of `f()`, a verification; `nothing`, with a note, when the device has not enough memory for it (it runs a
-# pass with twice the substeps): the result is kept, and _solve says whether it is a success
+# the report of `f()`, a verification; `nothing`, with a note, when the device has not enough memory for it (for the
+# propagator itself: a check that does not fit runs on the CPU): the result is kept, and _solve says whether it is a success
 function _verified(f, notes)
     try
         return f()
@@ -818,7 +824,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
         drift = max(drift, nlp.drift_max[])
         U = reshape(st.x[1:m*N] .* repeat(nlp.κu, N), m, N)
         v = st.x[m*N+1:end] .* nlp.κv
-        rep = o.verify ? _verified(() -> verification(nlp.P, U, v), notes) : nothing
+        rep = o.verify ? _verified(() -> verification(nlp.P, U, v; notes), notes) : nothing
         rep === nothing || (timings[:check] += rep.time)
         nlp.tables_valid[] = false          # verification ran on the propagator of the model
         push!(history, (substeps = s, status = st.status, iterations = st.iter, Δ = rep === nothing ? NaN : rep.Δ,
@@ -1024,7 +1030,7 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
             rep = _verified(notes) do
                 r.timings[:layers] += @elapsed P =
                     _stage_model(prob, o, r.u, r.v, r.substeps, nothing, _gpu_knobs(o, keys(kwargs))).P
-                verification(P, r.u, r.v)
+                verification(P, r.u, r.v; notes)
             end
             rep === nothing || (r.timings[:check] += rep.time)
             _total!(r.timings)

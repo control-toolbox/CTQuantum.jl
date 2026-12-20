@@ -3,14 +3,14 @@
 using LinearAlgebra
 
 """
-    verification(prob, u, v; substeps, exact = false, kwargs...) -> NamedTuple
+    verification(prob, u, v; substeps, exact = false, notes = nothing, kwargs...) -> NamedTuple
 
 The verification at `(u, v)`, with the split propagator of `substeps`
 substeps (the other keywords go to `Propagator`) against a reference:
 
 - by default (`reference = :refinement`), the same controls with `2s` substeps on the propagator of the model (on the
-  device with `device = :gpu`), and the states extrapolated from `s` and `2s` at the order `p` of the composition
-  (Richardson): `q = q_{2s} + (q_{2s} - q_s)/(2^p - 1)`, brought back to orthonormal columns by one Newton-Schulz step.
+  device with `device = :gpu`; on the CPU if its tables do not fit there, which a line in `notes` says), and the states extrapolated from `s` and `2s` at the order `p` of the composition
+  (Richardson): `q = q_{2s} + (q_{2s} - q_s)/(2^p - 1)`, brought back to orthonormal columns by Newton-Schulz steps (one when the two are close).
   The reference values are those of `q`. The states are extrapolated, not the values: a solve brings the cost of the
   model to its minimum, where the error of the cost is not of order `p` (for an infidelity near 0 it is quadratic in the
   error of the state), and extrapolated values then underestimate `Δ`. It is an estimate, not a bound, good down to the
@@ -31,12 +31,12 @@ The report:
   `:refinement`, `0` for `:dense`) and `time`, the wall time of the verification in
   seconds.
 """
-function verification(prob::quProblem, u, v; substeps::Integer, exact::Bool = false, kwargs...)
+function verification(prob::quProblem, u, v; substeps::Integer, exact::Bool = false, notes = nothing, kwargs...)
     P = Propagator(prob; substeps, kwargs...)
-    return verification(P, u, v; exact)
+    return verification(P, u, v; exact, notes)
 end
 
-function verification(P::Propagator, u, v; exact::Bool = false)
+function verification(P::Propagator, u, v; exact::Bool = false, notes = nothing)
     t0 = time()
     prob = P.prob
     rs = propagate!(P, u, v)
@@ -52,7 +52,14 @@ function verification(P::Propagator, u, v; exact::Bool = false)
         # s against 2s on the propagator of the model, extrapolated at order p
         reference, s2 = :refinement, 2 * P.layout.s
         k = 2.0^composition_order(P.layout.composition)
-        r2 = propagate!(with_substeps(P, s2), u, v)
+        r2 = try
+            propagate!(with_substeps(P, s2), u, v)
+        catch e
+            _out_of_device_memory(e) || rethrow()
+            notes === nothing || push!(notes, "the check of the substeps does not fit on the GPU and was run on the CPU, where it " *
+                                              "takes longer: $(first(sprint(showerror, e), 400))")
+            propagate!(with_substeps(P, s2; device = :cpu), u, v)
+        end
         qe = _extrapolated(qs, _to_host(r2.qN), k)
         ds = _point_values(prob, v, i -> _to_host(rs.qj[i]))
         de = _point_values(prob, v, i -> _extrapolated(_to_host(rs.qj[i]), _to_host(r2.qj[i]), k))
@@ -64,11 +71,17 @@ function verification(P::Propagator, u, v; exact::Bool = false)
             violation = _violation(prob, de), reference = reference, reference_substeps = s2, time = time() - t0)
 end
 
-# the states of s and 2s substeps extrapolated, then one Newton-Schulz step: the columns stay orthonormal to the square
-# of the error of the extrapolation, as those of the initial states are
+# the states of s and 2s substeps extrapolated, then Newton-Schulz steps to columns as orthonormal as the initial ones: one
+# when the two states are close; more when s is too small for the extrapolation to mean much. They converge, since the
+# singular values are at most 1 + 2/(k - 1) ≤ 5/3 < √3 and at least 1 - 2/(k - 1) > 0 (k ≥ 4)
 function _extrapolated(q1, q2, k)
     q = q2 .+ (q2 .- q1) ./ (k - 1)
-    return q * (3I - q' * q) ./ 2
+    for _ in 1:30
+        E = q' * q - I
+        q = q * (2I - E) ./ 2
+        norm(E) <= 1e-8 && break                       # the step leaves the square of it
+    end
+    return q
 end
 # the values of the point constraints, for the states `q(i)`; their largest violation; the discrepancy Δ
 _point_values(prob, v, q) = [collect(Float64, point_values(pt.d, v, q(i))) for (i, pt) in enumerate(prob.points)]
