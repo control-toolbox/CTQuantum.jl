@@ -29,9 +29,10 @@ end
 options = (; N, g_target = 1e-8, max_iter = 10000, seed = 3)
 sol = solve(qu; options...)
 
-# This is a hard problem, and the solve below does not converge: it aims at an infidelity of $10^{-8}$, and stops at
-# $3.2 \cdot 10^{-8}$ on its limit of 3000 iterations. The controls are still useful, since their fidelity is above 0.9999999.
-# The start matters: with `seed = 1` and `seed = 2`, the solve ends at $3.3 \cdot 10^{-6}$ and $3.9 \cdot 10^{-6}$.
+# This is a hard problem, and the start matters. The first attempt from `seed = 3` stalls near $10^{-3}$. As `solve` does by default, it
+# then tries eight other starts for 200 iterations each, and continues the best one, that of `seed = 10`, to the target. The iterations
+# and the time below count all of them. The limit is raised to 10000 iterations because the last part is slow: with the default, 3000, the
+# same solve stopped at $3.2 \cdot 10^{-8}$. With that default, `seed = 1` and `seed = 2` ended at $3.3 \cdot 10^{-6}$ and
+# $3.9 \cdot 10^{-6}$; they were not tried with more iterations.
 #
-# The first attempt from `seed = 3` stalls at $7.7 \cdot 10^{-6}$. As `solve` does by default, it then tries eight other starts for 200
-# iterations each, and continues the best one, which gives the result below. The iterations and the time count all of them.
+# Starting from `seed = 10` directly also reaches the target, in 5714 iterations and 646 s on the same GPU model.

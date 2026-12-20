@@ -96,7 +96,7 @@ export const examples: Example[] = [
     id: 'hadamard',
     title: 'A Hadamard transform on ten qubits',
     story: 'A Hadamard gate on every qubit of a chain whose coupling is always on.',
-    introduces: 'a large target known in advance, not made by known controls; a solve that stops short of its goal.',
+    introduces: 'a large target known in advance, not made by known controls.',
     facts: ['dimension 1024', '20 controls', 'gate', 'GPU'],
   },
 ]
