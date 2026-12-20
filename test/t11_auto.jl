@@ -118,7 +118,8 @@ end
     @test t[:forward] + t[:backward] <= t[:optimisation]
     # the exact check, on request: once, on the result returned, its time apart
     rx = solve_problem(prob; threaded = false, exact_check = true, multistart = 2, multistart_iter = 5)
-    @test rx.converged && rx.exact_check.g_exact ≈ prob.g(rx.v, propagate_exact(prob, rx.u, rx.v).qN) atol = 1e-14
+    @test rx.converged
+    @test rx.exact_check.g_exact ≈ prob.g(rx.v, propagate_exact(prob, rx.u, rx.v).qN) atol = 1e-14
     @test rx.exact_check.Δ <= 1e-8 && rx.timings[:exact_check] == rx.exact_check.time > 0
     @test rx.timings[:total] ≈ rx.timings[:layers] + rx.timings[:optimisation] + rx.timings[:check]
     # a refinement that stops above refine_tol is not reported as converged; dense_max = 0 keeps
