@@ -9,6 +9,12 @@ time = 78.2
 verification = 0.0
 v = []
 constraints = {amplitude = 0.2499488421494602}
+# added after the run, from its controls
+[amplitude]
+limit = 0.5000
+min = 0.4994
+max = 0.4999
+active = 1.0000
 
 [provenance]
 clean = true

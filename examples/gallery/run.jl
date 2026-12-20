@@ -11,10 +11,9 @@ using quOC, Printf, SHA, TOML, Dates
 const DEVICE = Symbol(ARGS[1])
 DEVICE in (:cpu, :gpu) || error("the device is cpu or gpu, not $DEVICE")
 DEVICE === :gpu && @eval using CUDA
-include(joinpath(@__DIR__, "..", "plots.jl"))
+include(joinpath(@__DIR__, "figures.jl"))
 const NAMES = length(ARGS) > 1 ? ARGS[2:end] : ["two-spins", "minimum-time", "transmons", "nv-centre", "detuning", "heisenberg", "multi-nvc", "cavity", "ground-state", "eight-spins", "large-register", "transmon-chain", "hadamard", "heisenberg-ten", "ground-state-ten", "detuning-seven"]
 const OUT = mkpath(get(ENV, "QUOC_GALLERY_DIR", joinpath(@__DIR__, "..", "..", "docs", "results")))
-const DISKS = ("two-spins", "cavity", "multi-nvc")        # two controls in a disk: their amplitude is drawn too
 # an example again, with other values of p, tf and N
 const SIZES = Dict("heisenberg-ten" => ("heisenberg", (10, 20, 400)), "ground-state-ten" => ("ground-state", (10, 4, 100)))
 hardware() = DEVICE === :gpu ? CUDA.name(CUDA.device()) : "$(strip(Sys.cpu_info()[1].model)), $(Threads.nthreads()) threads"
@@ -69,22 +68,19 @@ function run(name, qu, options)
     check = d[:timings][:verification]                # of every stage and of the retry; it is a part of the solve
     time = d[:timings][:preprocessing] + d[:timings][:solver] + check
     v = d[:verification]
+    u = values(control(sol))
+    u = u isa AbstractVector ? reshape(u, 1, :) : u
     w = something(variable(sol), ())                  # nothing, a number or a vector
     open(joinpath(OUT, "$name-$DEVICE.toml"), "w") do io
         @printf(io, "hardware = \"%s\"\nstatus = \"%s\"\nconverged = %s\ncost = %.9e\nchecked = %.9e\niterations = %d\nsubsteps = %d\ntime = %.1f\nverification = %.1f\n",
                 hardware(), status(sol), successful(sol), objective(sol), v.g_exact, iterations(sol), d[:substeps], time, check)
-        println(io, "v = [", join(w, ", "), "]\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in d[:constraints]), ", "), "}\n\n[provenance]")
+        println(io, "v = [", join(w, ", "), "]\nconstraints = {", join(("$k = $(maximum(x))" for (k, x) in d[:constraints]), ", "), "}")
+        println(io, amplitude_table(name, u), "\n[provenance]")
         TOML.print(io, provenance(name, sol); sorted = true)
     end
     write(joinpath(OUT, "$name-model.txt"), sprint(show, MIME("text/plain"), qu))
     print(name, " ", DEVICE, "\n", read(joinpath(OUT, "$name-$DEVICE.toml"), String), "\n")
     successful(sol) || @warn "$name does not converge on $DEVICE" status(sol)
-    t, u = time_grid(sol), values(control(sol))
-    u = u isa AbstractVector ? reshape(u, 1, :) : u
-    for (k, I) in enumerate(Iterators.partition(axes(u, 1), 4))          # at most four controls on a figure
-        series = Any[("u$i", t, u[i, :], true) for i in I]
-        name in DISKS && push!(series, ("|u|", t, hypot.(u[1, :], u[2, :]), true))
-        svg_plot(joinpath(OUT, "$name-$DEVICE-$k.svg"), series; title = "Controls", xlabel = "t", ylabel = "u", ylims = (-1.2, 1.2))
-    end
+    figures(joinpath(OUT, "$name-$DEVICE"), name, time_grid(sol), u)
 end
 foreach(run, NAMES)
