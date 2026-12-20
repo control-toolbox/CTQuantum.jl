@@ -10,7 +10,7 @@ sol = solve(qu; N = 250, options...)
 
 1. The model is checked and converted, and the Hamiltonian is split into layers of commuting terms.
 2. An interior point solver, MadNLP or Ipopt, minimises the cost over the controls and the variable, from a random smooth start or from `u0` and `v0`.
-3. The result is verified: the controls are propagated with more accuracy. If the gap is above `refine_tol`, the number of steps per interval is doubled and the solve goes on from where it was.
+3. The result is verified: the controls are propagated with more accuracy. If the gap is above `refine_tol`, the number of steps per interval is doubled and the solve goes on from where it was. This check is a part of the solve, since it decides whether the solve stops.
 4. If the cost is an infidelity, the only constraints are bounds, and the solver did not converge (or converged where it started), other random starts are tried (`retry`), and the attempt with the lower cost is kept.
 
 ## How many intervals
@@ -38,16 +38,18 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 
 | Key | Content |
 | --- | --- |
-| `:verification` | The check: `g_exact`, the cost by the more accurate propagation; `Δ`, the largest gap with the cost and with the constraints on the state; `violation`, the largest violation of the latter. It is `nothing` with `verify = false`, and when the verification does not fit in the memory of the GPU |
+| `:verification` | The check: `g_exact`, the cost by the more accurate propagation; `Δ`, the largest gap with the cost and with the constraints on the state; `violation`, the largest violation of the latter. `g_exact` is an estimate, good when `Δ` is small: if `Δ` is above `refine_tol`, take the value of `exact_check`. It is `nothing` with `verify = false` |
 | `:constraints` | The values of the constraints, by label |
 | `:refined`, `:substeps` | Whether `Δ ≤ refine_tol`, and the final number of steps per interval |
-| `:timings`, `:history` | What was done, with one entry of the history per solve |
+| `:timings` | The times, below |
+| `:history` | What was done, with one entry per solve |
+| `:exact_check` | With `exact_check = true`, the same report as `:verification` against an exact propagation, else `nothing` |
 | `:options` | The options used, every `:auto` replaced by the choice made, and the reason of each in `rules` |
 
 | `status` | Meaning |
 | --- | --- |
 | `:converged` | The optimality conditions hold. It can be a local minimum: read the cost |
-| `:target` | `g_target` is reached, also by the check. If the check did not fit in the memory of the GPU, by the model only, and `successful(sol)` is `false` |
+| `:target` | `g_target` is reached, also by the check |
 | `:target_missed` | The solver converged above `g_target`, or only the model is below it |
 | `:max_iter`, `:max_time` | A limit was reached; the result is the last iterate of the solver, which need not be the best one it saw |
 | `:stalled` | The cost stopped decreasing (`stall_window`) |
@@ -55,6 +57,19 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 | other | With MadNLP, its status, as `:restoration_failed` or `:infeasible_problem_detected`; with Ipopt, `:unknown` or `:infeasible`, and Ipopt's own status in `message(sol)` |
 
 With `substeps = :auto`, `successful(sol)` is also `false` when the solver converged and the discretisation could not be refined enough; `infos(sol)[:refined]` is then `false`. With a fixed `substeps`, `successful(sol)` follows the solver (or `g_target`), and `:refined` only reports whether the gap is below `refine_tol`.
+
+### The time of a solve
+
+`infos(sol)[:timings]` is a dictionary of times in seconds, added over all the stages and all the starts tried:
+
+| Key | Time |
+| --- | --- |
+| `:layers` | The analysis of the layers, and the construction of the propagators |
+| `:optimisation` | MadNLP or Ipopt, with the costs and the gradients they ask for |
+| `:check` | The verifications |
+| `:total` | The sum of the three: **the time of the solve**, the one to report |
+
+The check counts in the time of the solve because it is a part of the stopping criterion: it decides whether more steps are needed, and whether `g_target` is reached. `:forward` and `:backward`, the propagations and the gradients, are a part of `:optimisation`. The time of the optional `exact_check` comes after the solve and is apart, in `:exact_check`. The conversion of the model is not counted, nor is the compilation separated: the first solve of a session is longer.
 
 ## Looking at the choices
 

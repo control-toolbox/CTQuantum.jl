@@ -93,7 +93,7 @@ end
     @test Set(keys(c)) == labels && :box in labels && :third in labels && :detuning in labels
     @test c[:box] == u[1:2, :] && c[:third] == u[3:3, :] && c[:detuning] == [variable(r)]
     # what quOC adds to a solution, documented in `solve`
-    @test Set(keys(infos(r))) == Set([:verification, :constraints, :options, :refined, :substeps, :history, :solver_status,
+    @test Set(keys(infos(r))) == Set([:verification, :exact_check, :constraints, :options, :refined, :substeps, :history, :solver_status,
                                       :last_iterations, :optimality, :primal_infeasibility, :timings, :passes, :counters, :drift,
                                       :layout, :analysis, :active_path, :solver_multipliers])
     # the start inside the bounds, the same errors in autotune and in solve
@@ -273,7 +273,7 @@ end
     d = mktempdir()
     solve(flip(); N = 10, max_iter = 2, substeps = 1, verify = false, record = d)
     s = read(only(filter(endswith(".json"), readdir(d; join = true))), String)
-    for x in ("\"format\":3", "\"criterion\":\"max\"", "expectation(ψ(3)", "\"point\":[\"halfway\"]", "\"input\":[\"drives\"]", "\"initial_time\":1.0")
+    for x in ("\"format\":4", "\"criterion\":\"max\"", "expectation(ψ(3)", "\"point\":[\"halfway\"]", "\"input\":[\"drives\"]", "\"initial_time\":1.0")
         @test occursin(x, s)
     end
 end

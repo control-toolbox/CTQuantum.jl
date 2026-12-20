@@ -48,25 +48,29 @@ end
         e = try Propagator(prob; substeps = 1, device = :gpu); nothing catch e; e end
         @test e isa quOC.DeviceMemoryError && occursin("N = 200 intervals with s = 1 substeps", e.msg)
         @test_throws quOC.DeviceMemoryError quOC.solve_problem(prob; device = :gpu, substeps = 1, max_iter = 3)
-        # room for s = 1 and not for s = 2: the refinement stage fails, the stage s = 1 is returned and the note says why
+        # room for s = 1 and not for s = 2: the check runs on the CPU; then the refinement stage fails, the stage s = 1 is
+        # returned and the notes say why
         quOC.DEVICE_MEMORY_LIMIT[] = (one + two) ÷ 2
-        r = @test_logs (:warn, r"the refinement stage s = 2 failed .*need .* GB on the GPU.*Reduce N or substeps") match_mode = :any begin
+        r = @test_logs (:warn, r"the check of the substeps does not fit on the GPU and was run on the CPU") (:warn,
+                        r"the refinement stage s = 2 failed .*need .* GB on the GPU.*Reduce N or substeps") match_mode = :any begin
             quOC.solve_problem(prob; device = :gpu, refine_tol = 1e-300, retry = :none, g_target = 0.9999)
         end
-        @test r.substeps == 1
-        # the same room, and a verification by a pass with s = 2 (dense_max_verify = 0): the result is kept, unverified,
-        # by a solve with s fixed or :auto, and by a multistart stopped after its first probe
-        quOC.DEVICE_MEMORY_LIMIT[] = typemax(Int)
-        Pv = Propagator(prob; substeps = 1, device = :gpu, dense_max_verify = 0)
-        quOC.DEVICE_MEMORY_LIMIT[] = (need(Pv, 1) + need(quOC.with_substeps(Pv, 2), 0)) ÷ 2
-        for kw in ((; substeps = 1, max_iter = 3), (; g_target = 0.9999), (; substeps = 1, multistart = 2, max_time = 1e-3))
-            r = @test_logs (:warn, r"the verification does not fit on the GPU.*returned unverified") match_mode = :any begin
-                quOC.solve_problem(prob; device = :gpu, dense_max_verify = 0, retry = :none, kw...)
+        @test r.substeps == 1 && r.verification !== nothing && r.refined === false
+        # the same room: the result is verified all the same, by a solve with s fixed or :auto, and by a multistart stopped
+        # after its first probe
+        for kw in ((; substeps = 1, max_iter = 3), (; g_target = 0.9999, refine_tol = 1.0), (; substeps = 1, multistart = 2, max_time = 1e-3))
+            r = @test_logs (:warn, r"was run on the CPU") match_mode = :any begin
+                quOC.solve_problem(prob; device = :gpu, retry = :none, kw...)
             end
-            @test r.verification === nothing && r.refined === nothing && r.substeps == 1 && isfinite(r.g)
-            # at the target by the model only: no success
-            haskey(kw, :g_target) && @test r.status === :target && !r.converged
+            @test r.verification.reference_substeps == 2 && r.refined !== nothing && r.substeps == 1
+            haskey(kw, :g_target) && @test r.status === :target && r.converged
         end
+        # the check on the CPU gives what the check on the GPU gives
+        U = fill(0.3, prob.model.m, 200)
+        host = quOC.verification(P, U, Float64[])
+        quOC.DEVICE_MEMORY_LIMIT[] = typemax(Int)
+        dev = quOC.verification(P, U, Float64[])
+        @test isapprox(host.g_exact, dev.g_exact; atol = 1e-12) && isapprox(host.Δ, dev.Δ; atol = 1e-12)
     finally
         quOC.DEVICE_MEMORY_LIMIT[] = typemax(Int)
     end

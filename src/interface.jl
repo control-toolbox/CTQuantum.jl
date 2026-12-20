@@ -43,9 +43,8 @@ function _model_result(qu::quModel, r::SolveResult)
               options = _model_options(qu, r.options))
     _maximised(qu) || return r
     opposite(x) = map(-, x)                          # a number, or one per attempt
-    rep = r.verification
-    rep === nothing || (rep = merge(rep, (; g_model = -rep.g_model, g_exact = -rep.g_exact)))
-    return _with(r; g = -r.g, verification = rep,
+    report(x) = x === nothing ? nothing : merge(x, (; g_model = -x.g_model, g_exact = -x.g_exact))
+    return _with(r; g = -r.g, verification = report(r.verification), exact_check = report(r.exact_check),
                  history = NamedTuple[haskey(h, :g) ? merge(h, (; g = opposite(h.g))) : h for h in r.history])
 end
 
@@ -92,10 +91,12 @@ The controls are checked by a more accurate propagation, and the substeps of the
 converges too, so look at the cost as well. `infos(sol)` is a dictionary of what is specific to quOC.jl:
 
 - `:verification`: the check, where `g_exact` is the cost by the more accurate propagation, the value to report;
+- `:timings`: in seconds, `:layers` (the analysis of the layers), `:optimisation` (the solver), `:check` (the verification)
+  and `:total`, their sum, the time of the solve: the check is a part of it, since it decides on the refinement and on the stop;
 - `:constraints`: the values of the constraints, by label;
 - `:options`: the options used, each `:auto` replaced by the choice made, with the `rules` behind them;
 - `:refined`, `:substeps`, `:history`, `:solver_status`, `:last_iterations`, `:optimality`, `:primal_infeasibility`,
-  `:timings`, `:passes`, `:counters`, `:drift`, `:layout`, `:analysis`, `:active_path`, `:solver_multipliers`: how it went.
+  `:exact_check`, `:passes`, `:counters`, `:drift`, `:layout`, `:analysis`, `:active_path`, `:solver_multipliers`: how it went.
 
 A solve that stops early, or fails, gives a solution too, with `successful(sol) == false`. It is an error only when it ends at
 a final time that is not after the initial one: give it a lower bound strictly after the initial time.

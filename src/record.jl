@@ -22,8 +22,9 @@ const RECORD_INLINE = 4096
 # entries of the stages. 3: `model`, what the model of OptimalControlModels says (`nothing` for a problem written with the
 # internal types): its statements when it is written with `@def`, the labels of the terms and of the constraints, the
 # criterion and the times. `problem` and `outcome` are those of the internal problem: a cost to maximise has the opposite
-# sign there, and with a free final time the horizon is 1. No option `columns`.
-const RECORD_FORMAT = 3
+# sign there, and with a free final time the horizon is 1. No option `columns`. 4: the times in `outcome.timings` are `layers`, `optimisation`, `check` (before: `preprocessing`,
+# `solver`, `verification`) and `total`, their sum; the check compares `s` with `2s` substeps at every size; option `exact_check`.
+const RECORD_FORMAT = 4
 
 # a minimal JSON writer: Dict, NamedTuple, vectors, numbers, strings, symbols, Bool, nothing
 _json(io, x::Nothing) = print(io, "null")
@@ -154,7 +155,7 @@ function _outcome(side, r::SolveResult)
     return (; status = r.status, converged = r.converged, solver_status = sprint(show, r.solver_status), g = r.g,
             iterations = r.iterations, total_iterations = r.total_iterations, optimality = r.optimality,
             primal_infeasibility = r.primal_infeasibility, substeps = r.substeps, refined = r.refined, drift = r.drift,
-            layout = r.layout, timings = r.timings, passes = r.passes,
+            layout = r.layout, timings = r.timings, exact_check = r.exact_check === nothing ? nothing : (; r.exact_check.g_exact, r.exact_check.Δ, r.exact_check.violation), passes = r.passes,
             history = [Dict(string(k) => (x isa Number || x isa Symbol || x isa Bool || x === nothing ? x : sprint(show, x))
                             for (k, x) in pairs(h)) for h in r.history],
             u = _arr(side, r.u), v = r.v)

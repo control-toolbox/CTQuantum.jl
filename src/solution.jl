@@ -161,7 +161,7 @@ the fields of `SolveResult` under their names, but for `:solver_multipliers`, th
 """
 function solution_infos(qu::OCMQuantum.quModel, r)
     x = _model_result(qu, r)
-    infos = Dict{Symbol,Any}(k => getfield(x, k) for k in (:verification, :substeps, :refined, :history, :solver_status, :optimality,
+    infos = Dict{Symbol,Any}(k => getfield(x, k) for k in (:verification, :exact_check, :substeps, :refined, :history, :solver_status, :optimality,
                                                           :primal_infeasibility, :options, :timings, :passes, :counters, :drift,
                                                           :layout, :analysis, :active_path, :constraints))
     infos[:last_iterations] = x.iterations

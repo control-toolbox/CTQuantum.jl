@@ -66,7 +66,7 @@ end
     # first reading of the costate against one iteration of the solver
     new = quOC.build_solution(qu, prob, r)
     s = @elapsed OCM.costate(new)(t[1])
-    @info "solution on the device, $name" status = r.status first_costate = s iteration = r.timings[:solver] / max(r.total_iterations, 1)
+    @info "solution on the device, $name" status = r.status first_costate = s iteration = r.timings[:optimisation] / max(r.total_iterations, 1)
 end
 
 @testset "solve and propagate on the device" begin

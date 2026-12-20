@@ -81,8 +81,10 @@ end
     # a callback that stops a probe: the result is the probe, verified, with a warning if it is not refined
     coarse = _target_chain(2; N = 5, tf = 10.0)
     for extra in ((;), (; multistart = 2))
-        s, ws = _warnings(() -> solve_problem(coarse; threaded = false, callback = i -> i.objective < 1e-8, extra...))
-        @test s.status === :user_stop && !s.converged && isapprox(s.verification.g_exact, _exact(coarse, s); atol = 1e-12)
+        s, ws = _warnings(() -> solve_problem(coarse; threaded = false, callback = i -> i.objective < 1e-8, exact_check = true, extra...))
+        @test s.status === :user_stop && !s.converged && isapprox(s.exact_check.g_exact, _exact(coarse, s); atol = 1e-12)
+        # five long intervals with one substep: the estimate is rough, and says that the result is not refined
+        @test isapprox(s.verification.g_exact, s.exact_check.g_exact; rtol = 0.2)
         @test s.refined === false && any(contains("stopped by the callback"), ws)
     end
 end

@@ -50,7 +50,7 @@ exact(sol) = infos(sol)[:verification].g_exact
 (successful(coarse), infos(coarse)[:refined], objective(coarse), exact(coarse))
 ```
 
-The third number is the infidelity of the model, the last one that of the same controls under an exact propagation. It is computed by the *verification* that ends every solve, and it is the number to quote. `infos(sol)` has what is specific to quOC.jl, among which this check.
+The third number is the infidelity of the model, the last one that of the same controls under a more accurate propagation. It is computed by the *verification* that ends every solve, and it is the number to quote. `infos(sol)` has what is specific to quOC.jl, among which this check.
 
 You do not have to choose the number of steps. By default `solve` starts with one per interval, verifies, and doubles it until the gap is below `refine_tol`, which is ``10^{-8}``:
 

@@ -22,4 +22,6 @@ MadNLP or Ipopt solve the problem by an interior point method, with a limited-me
 
 ## Verification
 
-The splitting error is not seen by the optimisation. Each result is therefore propagated again, with the exponential of the whole matrix up to the dimension 1024, and with twice as many steps above it. When the gap is larger than `refine_tol`, the number of steps per interval is doubled, and the solver starts again from the solution and its multipliers.
+The splitting error is not seen by the optimisation. Each result is therefore propagated again with twice as many steps, and the two final states are extrapolated at the order of the composition, which gives a much more accurate state, hence the cost and the constraints to compare with those of the model. This takes about three propagations. It is an estimate of the error, not a bound: it assumes steps small enough for the error to decrease at the expected order. The option `exact_check` also compares the result, once, with the exponentials of the whole matrix.
+
+When the gap is larger than `refine_tol`, the number of steps per interval is doubled, and the solver starts again from the solution and its multipliers.
