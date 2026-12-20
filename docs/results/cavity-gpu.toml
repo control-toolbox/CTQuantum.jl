@@ -1,11 +1,24 @@
 hardware = "NVIDIA H100 NVL"
 status = "converged"
 converged = true
-cost = 5.680641513e-10
-checked = 5.679239301e-10
-iterations = 868
+cost = 6.177399703e-10
+checked = 6.175930878e-10
+iterations = 561
 substeps = 1
-time = 55.0
-verification = 1.1
+time = 33.2
+verification = 0.5
 v = []
-constraints = {disk = 0.3619200246707116}
+constraints = {disk = 0.2926068834056625}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu cavity"
+commit = "6614007c633eebca135e2634639516efa497cf1d"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997304"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 1
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]

@@ -1,13 +1,26 @@
-# from a stored run: the Heisenberg chain with p = 10, t_f = 20, N = 400, g_target = 1e-8, seed = 1, 17 December 2026,
-# quOC.jl bad2ad0, Julia 1.13.4, MadNLP 0.12.0
+# the run wrote the time without the check: their sum is written here, from the record of the run
 hardware = "NVIDIA H100 NVL"
 status = "target"
 converged = true
-cost = 9.941376167e-09
-checked = 9.941000000e-09
-iterations = 252
+cost = 9.843875493e-09
+checked = 9.843683424e-09
+iterations = 254
 substeps = 1
-time = 191.8
-verification = 362.5
+time = 547.8
+verification = 361.2
 v = []
-constraints = {control_1 = 0.33507686638961615}
+constraints = {control_1 = 0.3350872403853247}
+
+[provenance]
+check_apart = true
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu heisenberg-ten"
+commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997213"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 1
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]

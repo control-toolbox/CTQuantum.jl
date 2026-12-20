@@ -1,11 +1,24 @@
 hardware = "NVIDIA H100 NVL"
 status = "target"
 converged = true
-cost = 9.971110937e-09
-checked = 9.971107384e-09
-iterations = 172
+cost = 9.526038069e-09
+checked = 9.526038625e-09
+iterations = 167
 substeps = 1
-time = 1.8
-verification = 0.6
-v = [-0.4115641003299441, 0.1676563394229533]
-constraints = {variable_1 = -0.4115641003299441, variable_2 = 0.1676563394229533, control_1 = 0.21153194038805986}
+time = 1.6
+verification = 0.0
+v = [-0.41158128194192084, 0.16750860553987015]
+constraints = {variable_1 = -0.41158128194192084, variable_2 = 0.16750860553987015, control_1 = 0.2116948867013482}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu detuning"
+commit = "6614007c633eebca135e2634639516efa497cf1d"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997304"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 1
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]

@@ -1,11 +1,24 @@
 hardware = "NVIDIA H100 NVL"
 status = "converged"
 converged = true
-cost = 4.908072837e-10
-checked = 4.909241902e-10
-iterations = 2512
+cost = 5.502143186e-10
+checked = 5.503365541e-10
+iterations = 2459
 substeps = 1
-time = 88.7
-verification = 0.6
+time = 78.2
+verification = 0.0
 v = []
-constraints = {amplitude = 0.24994542952986074}
+constraints = {amplitude = 0.2499488421494602}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu multi-nvc"
+commit = "6614007c633eebca135e2634639516efa497cf1d"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997304"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 1
+threads = 16
+versions = ["Ipopt 1.17.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]

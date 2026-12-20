@@ -39,9 +39,9 @@ export const examples: Example[] = [
   {
     id: 'detuning',
     title: 'A gate with two parameters to optimise',
-    story: 'The detuning and the phase of the target are found with the controls.',
+    story: 'The detuning and the phase of the target are found with the controls, with two nuclei, then seven.',
     introduces: 'a variable, a cost that depends on it.',
-    facts: ['dimension 12', '2 controls', '2 parameters', 'gate'],
+    facts: ['dimension 12, then 384', '2 controls', '2 parameters', 'gate'],
   },
   {
     id: 'heisenberg',
@@ -67,9 +67,9 @@ export const examples: Example[] = [
   {
     id: 'ground-state',
     title: 'The lowest energy of a spin chain',
-    story: 'Six spins are brought close to the ground state of their coupling, in a short time and without a target.',
+    story: 'Six spins, then ten, are driven towards the ground state of their coupling, in a short time and without a target.',
     introduces: 'an energy as the cost, one disk per site.',
-    facts: ['dimension 64', '12 controls', 'energy', '6 disks'],
+    facts: ['dimension 64, then 1024', '12 controls, then 20', 'energy', 'a disk per spin'],
   },
   {
     id: 'eight-spins',

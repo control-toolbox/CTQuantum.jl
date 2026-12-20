@@ -33,3 +33,5 @@ sol = solve(qu; options...)
 
 # The detuning and the phase found are `variable(sol)`. They need not be 0.2 and 0, which gave the target: other pairs, with other
 # controls, reach the same gate. Here, `solve` found the pair shown below the table.
+#
+# The end of the page has a larger problem of the same kind, with seven nuclei in place of two.

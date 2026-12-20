@@ -1,11 +1,24 @@
 hardware = "NVIDIA H100 NVL"
 status = "target"
 converged = true
-cost = 7.013900571e-11
-checked = 7.014056003e-11
-iterations = 61
+cost = 8.662737194e-11
+checked = 8.662603967e-11
+iterations = 55
 substeps = 1
-time = 0.4
-verification = 0.5
+time = 0.5
+verification = 0.0
 v = []
-constraints = {amplitude = 0.49151768669714313}
+constraints = {amplitude = 0.3503677812956608}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu two-spins"
+commit = "6614007c633eebca135e2634639516efa497cf1d"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997304"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 2
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]

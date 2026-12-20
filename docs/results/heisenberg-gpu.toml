@@ -1,11 +1,24 @@
 hardware = "NVIDIA H100 NVL"
 status = "target"
 converged = true
-cost = 9.652437294e-09
-checked = 9.652433741e-09
-iterations = 290
+cost = 9.922901056e-09
+checked = 9.922909605e-09
+iterations = 287
 substeps = 1
-time = 50.0
-verification = 0.7
+time = 49.3
+verification = 0.1
 v = []
-constraints = {control_1 = 0.9149977526674921}
+constraints = {control_1 = 0.9150236808631574}
+
+[provenance]
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu heisenberg"
+commit = "6614007c633eebca135e2634639516efa497cf1d"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-20"
+job = "11997304"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+seed = 1
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]
