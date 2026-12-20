@@ -1,4 +1,3 @@
-# the run wrote the time without the check: their sum is written here, from the record of the run
 hardware = "NVIDIA H100 NVL"
 status = "converged"
 converged = true
@@ -6,11 +5,11 @@ cost = -3.823340276e+00
 checked = -3.823340276e+00
 iterations = 709
 substeps = 1
-time = 140.3
-verification = 68.8
+time = 71.3
+verification = 0.1
 v = []
 constraints = {disks = 0.999999781637315}
-# added after the run, from its controls
+
 [amplitude]
 limit = 1.0000
 min = 0.7240
@@ -18,15 +17,16 @@ max = 1.0000
 active = 0.9990
 
 [provenance]
-check_apart = true
+check = "refinement"
 clean = true
 command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu ground-state-ten"
-commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"
+commit = "fdb482e1184eda4006fb5ed49ffb0b6590d69971"
 cpu = "Intel(R) Xeon(R) Gold 5420+"
 date = "2026-12-20"
-job = "11997209"
+job = "11997676"
 julia = "1.13.4"
 manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+project = "test/gpu"
 seed = 2
 threads = 16
 versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]
