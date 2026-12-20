@@ -1,4 +1,4 @@
-# time counts the check of the substeps (verification), over all the stages and the retry
+# the run wrote the time without the check: their sum is written here, from the record of the run
 hardware = "NVIDIA H100 NVL"
 status = "target"
 converged = true
@@ -12,6 +12,7 @@ v = []
 constraints = {control_1 = 0.34671341989703436}
 
 [provenance]
+check_apart = true
 clean = true
 command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu eight-spins"
 commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"

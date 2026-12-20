@@ -23,14 +23,17 @@ hardware() = DEVICE === :gpu ? CUDA.name(CUDA.device()) : "$(strip(Sys.cpu_info(
 const ROOT = normpath(joinpath(@__DIR__, "..", ".."))
 git(args...) = readchomp(Cmd(["git", "-C", ROOT, args...]))
 const COMMIT, CLEAN = git("rev-parse", "HEAD"), isempty(git("status", "--porcelain", "--", "src", "ext", "examples", "test/gpu"))
+# read before the solves: a missing manifest stops here, not after a long run
+const MANIFEST = something(Base.project_file_manifest_path(Base.active_project()), "")
+isfile(MANIFEST) || error("the project $(Base.active_project()) has no manifest: instantiate it")
+const DEPS = TOML.parsefile(MANIFEST)["deps"]
+const PROJECT = relpath(dirname(MANIFEST), ROOT)
 function provenance(name, sol)
-    manifest = joinpath(dirname(Base.active_project()), "Manifest.toml")
-    deps = TOML.parsefile(manifest)["deps"]
     o = infos(sol)[:options]
     packages = [o.solver === :ipopt ? "Ipopt" : "MadNLP"; "OptimalControlModels"; DEVICE === :gpu ? ["CUDA"] : String[]]
-    return Dict("commit" => COMMIT, "clean" => CLEAN, "julia" => string(VERSION), "versions" => ["$p $(only(deps[p])["version"])" for p in packages if haskey(deps, p)],
-                "manifest" => bytes2hex(open(sha256, manifest)), "threads" => Threads.nthreads(), "cpu" => strip(Sys.cpu_info()[1].model),
-                "command" => "julia --startup-file=no --project=$(relpath(dirname(manifest), ROOT)) -t $(Threads.nthreads()) examples/gallery/run.jl $DEVICE $name",
+    return Dict("commit" => COMMIT, "clean" => CLEAN, "julia" => string(VERSION), "versions" => ["$p $(only(DEPS[p])["version"])" for p in packages if haskey(DEPS, p)],
+                "manifest" => bytes2hex(open(sha256, MANIFEST)), "threads" => Threads.nthreads(), "cpu" => strip(Sys.cpu_info()[1].model),
+                "project" => PROJECT, "command" => "julia --startup-file=no --project=$PROJECT -t $(Threads.nthreads()) examples/gallery/run.jl $DEVICE $name",
                 "seed" => o.u0 === nothing ? o.seed : -1, "job" => get(ENV, "SLURM_JOB_ID", ""), "date" => string(today()))     # -1: the start is given by u0
 end
 
@@ -56,8 +59,9 @@ end
 function run(name, qu, options)
     # both kinds of first solve are compiled: without and with the stop on a stall, which comes with the retry of MadNLP
     # (where the retry applies: stall_window is refused elsewhere)
+    # the check of the result is compiled too, since its time counts
     short = (; device = DEVICE, max_iter = 3, substeps = 1, verify = false)
-    solve(qu; options..., short...)
+    solve(qu; options..., short..., verify = true)
     autotune(qu; options..., device = DEVICE).retry === :multistart && solve(qu; options..., short..., stall_window = 500)
     records = haskey(ENV, "QUOC_GALLERY_RECORDS") ? (; record = mkpath(ENV["QUOC_GALLERY_RECORDS"])) : (;)
     sol = solve(qu; options..., records..., device = DEVICE)

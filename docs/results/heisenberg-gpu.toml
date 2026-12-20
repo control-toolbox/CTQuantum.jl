@@ -1,23 +1,22 @@
-# time counts the check of the substeps (verification), over all the stages and the retry
 hardware = "NVIDIA H100 NVL"
 status = "target"
 converged = true
-cost = 9.653634003e-09
-checked = 9.653630895e-09
-iterations = 288
+cost = 9.922901056e-09
+checked = 9.922909605e-09
+iterations = 287
 substeps = 1
-time = 50.2
-verification = 0.7
+time = 49.3
+verification = 0.1
 v = []
-constraints = {control_1 = 0.9147350227864831}
+constraints = {control_1 = 0.9150236808631574}
 
 [provenance]
 clean = true
 command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu heisenberg"
-commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"
+commit = "6614007c633eebca135e2634639516efa497cf1d"
 cpu = "Intel(R) Xeon(R) Gold 5420+"
 date = "2026-12-20"
-job = "11997209"
+job = "11997304"
 julia = "1.13.4"
 manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
 seed = 1
