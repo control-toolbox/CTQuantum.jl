@@ -75,13 +75,17 @@ end
 function reproduce(p)
     p["clean"] || error("a result of the gallery comes from a modified checkout: run it again from a commit")
     seed = p["seed"] < 0 ? "The start is the one given by `u0` in the program." : "The start is `seed = $(p["seed"])`$(p["seed"] == 1 ? ", the default" : "")."
+    project = get(p, "project", "test/gpu")             # the only environment whose manifest is in the repository
+    pinned = project == "test/gpu" ? "the manifest of `test/gpu` gives the same versions of all the packages" :
+        "install the environment, which has no manifest in the repository: the versions of the other packages can differ"
+    apart = get(p, "check_apart", false) ? " At this commit, the file written by the run gives the time of the check (`verification`) apart, and not in `time`; the table has their sum." : ""
     return """
         **To reproduce this result.** $seed The run was made on $(p["date"]) with Julia $(p["julia"]), $(join(p["versions"], ", ")), on a machine with an $(p["cpu"]), from the commit
-        [`$(p["commit"][1:7])`](https://$REPO/tree/$(p["commit"])) of quOC.jl. At the root of this commit, the manifest of `test/gpu` gives the same versions of all the packages:
+        [`$(p["commit"][1:7])`](https://$REPO/tree/$(p["commit"])) of quOC.jl. At the root of this commit, $pinned.$apart
 
         ```bash
         git checkout $(p["commit"][1:7])
-        julia --startup-file=no --project=test/gpu -e 'using Pkg; Pkg.instantiate()'
+        julia --startup-file=no --project=$project -e 'using Pkg; Pkg.instantiate()'
         $(p["command"])
         ```"""
 end

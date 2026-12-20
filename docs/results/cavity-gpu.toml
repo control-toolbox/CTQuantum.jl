@@ -1,23 +1,22 @@
-# time counts the check of the substeps (verification), over all the stages and the retry
 hardware = "NVIDIA H100 NVL"
 status = "converged"
 converged = true
-cost = 6.188342061e-10
-checked = 6.186904322e-10
-iterations = 564
+cost = 6.177399703e-10
+checked = 6.175930878e-10
+iterations = 561
 substeps = 1
-time = 33.8
-verification = 1.1
+time = 33.2
+verification = 0.5
 v = []
-constraints = {disk = 0.29261354604201756}
+constraints = {disk = 0.2926068834056625}
 
 [provenance]
 clean = true
 command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu cavity"
-commit = "83c3aa481c34ec152dd35519c4e87aa8408dba9b"
+commit = "6614007c633eebca135e2634639516efa497cf1d"
 cpu = "Intel(R) Xeon(R) Gold 5420+"
 date = "2026-12-20"
-job = "11997209"
+job = "11997304"
 julia = "1.13.4"
 manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
 seed = 1
