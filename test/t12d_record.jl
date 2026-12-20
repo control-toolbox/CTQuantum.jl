@@ -22,7 +22,7 @@ import Main.TestModels as B
     js = filter(endswith(".json"), files)
     @test length(js) == 1 && startswith(js[1], "quoc-run-") && length(filter(endswith(".bin"), files)) == 1
     s = read(joinpath(d, js[1]), String)
-    for key in ("\"format\":3", "\"tag\":{\"benchmark\":\"B0\",\"note\":\"test\"}", "\"versions\"", "\"machine\"",
+    for key in ("\"format\":4", "\"tag\":{\"benchmark\":\"B0\",\"note\":\"test\"}", "\"versions\"", "\"machine\"",
                 "\"options\"", "\"problem\"", "\"start\"", "\"outcome\"", "\"GateInfidelity\"", "\"from_seed\":true")
         @test occursin(key, s)
     end

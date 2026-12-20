@@ -131,15 +131,17 @@ end
             prob = quOC.quProblem(m; N, tf, g = quOC.GateFunctional(Matrix{ComplexF64}(LinearAlgebra.I, n, n)))
             U = 2 .* rand(Random.Xoshiro(5), m.m, N) .- 1
             # the same layout on both sides, that of the device: the selection of :auto depends on the device
-            Pg = quOC.Propagator(prob; substeps = 1, device = :gpu)
-            Pc = quOC.Propagator(prob; substeps = 1, threaded = false, layout = Pg.analysis.selected)
+            # (dense_max = 0: a split layout, whose error is not at rounding level)
+            Pg = quOC.Propagator(prob; substeps = 1, device = :gpu, dense_max = 0)
+            Pc = quOC.Propagator(prob; substeps = 1, threaded = false, dense_max = 0, layout = Pg.analysis.selected)
             rc = quOC.verification(Pc, U, Float64[])
             rg = quOC.verification(Pg, U, Float64[])
             rd = quOC.verification(Pc, U, Float64[]; exact = true)
             @info "refinement check on the device" rc.Δ rg.Δ rd.Δ rg.time rd.time
             @test rg.reference === :refinement && rg.reference_substeps == 2
-            @test isapprox(rg.Δ, rc.Δ; rtol = 1e-8) && isapprox(rg.δ, rc.δ; rtol = 1e-8)
-            rd.δ > 1e-11 && @test 1 / 1.3 <= rg.δ / rd.δ <= 1.3
+            @test rd.δ > 1e-6 && rd.Δ > 1e-8
+            @test isapprox(rg.Δ, rc.Δ; atol = 1e-13) && isapprox(rg.δ, rc.δ; atol = 1e-12)
+            @test isapprox(rg.δ, rd.δ; rtol = 0.05) && isapprox(rg.Δ, rd.Δ; rtol = 0.05)
         end
         @testset "device = :gpu through the extension (no backend keyword)" begin
             m = TestModels.b0()

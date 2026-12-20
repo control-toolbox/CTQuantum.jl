@@ -48,12 +48,13 @@ end
         e = try Propagator(prob; substeps = 1, device = :gpu); nothing catch e; e end
         @test e isa quOC.DeviceMemoryError && occursin("N = 200 intervals with s = 1 substeps", e.msg)
         @test_throws quOC.DeviceMemoryError quOC.solve_problem(prob; device = :gpu, substeps = 1, max_iter = 3)
-        # room for s = 1 and not for s = 2: the refinement stage fails, the stage s = 1 is returned and the note says why
-        quOC.DEVICE_MEMORY_LIMIT[] = (one + two) ÷ 2
-        r = @test_logs (:warn, r"the refinement stage s = 2 failed .*need .* GB on the GPU.*Reduce N or substeps") match_mode = :any begin
+        # room for s = 2 and not for s = 4: the stage s = 1 is verified and refined, the stage s = 2 cannot be verified; it is
+        # returned and the note says why
+        quOC.DEVICE_MEMORY_LIMIT[] = (two + need(quOC.with_substeps(P, 4), 0)) ÷ 2
+        r = @test_logs (:warn, r"the verification does not fit on the GPU.*s = 4 substeps need .* GB on the GPU.*Reduce N or substeps") match_mode = :any begin
             quOC.solve_problem(prob; device = :gpu, refine_tol = 1e-300, retry = :none, g_target = 0.9999)
         end
-        @test r.substeps == 1
+        @test r.substeps == 2 && r.verification === nothing && !r.converged && length(r.history) == 2
         # the same room, and a verification, by a pass with s = 2: the result is kept, unverified,
         # by a solve with s fixed or :auto, and by a multistart stopped after its first probe
         quOC.DEVICE_MEMORY_LIMIT[] = typemax(Int)
