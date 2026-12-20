@@ -26,6 +26,16 @@ write(joinpath(SRC, "solve", "options.md"), quOC._options_page())
 devices(name) = [d for d in ("cpu", "gpu") if isfile(joinpath(RESULTS, "$name-$d.toml"))]
 figures(name) = isempty(devices(name)) ? Pair{String,String}[] :
     [f => (k == 1 ? "$name.svg" : "$name-$k.svg") for k in 1:9 for f in ("$name-$(last(devices(name)))-$k.svg",) if isfile(joinpath(RESULTS, f))]
+# the figure of the amplitude, for the examples whose controls are limited by a disk
+amplitude(name) = isempty(devices(name)) ? Pair{String,String}[] :
+    [f => "$name-amplitude.svg" for f in ("$name-$(last(devices(name)))-amplitude.svg",) if isfile(joinpath(RESULTS, f))]
+# what it shows, from the table [amplitude] of the result
+function activity(a)
+    limit, share = @sprintf("%g", a["limit"]), a["active"]
+    share == 0 && return "The constraint is not active in this solution: the amplitude is at most $(@sprintf("%.2f", a["max"])), below its limit $limit."
+    share == 1 && return "The constraint is active on the whole time interval: the amplitude is within 1 % of its limit, $limit, at every time."
+    return "The constraint is active on a part of the time only: $(@sprintf("%.1f", 100share)) % of the values are within 1 % of the limit, $limit, and the smallest is $(@sprintf("%.2f", a["min"]))."
+end
 # a small cost as a power of ten, a time or an energy with its digits
 cost(x) = abs(x) < 1e-2 ? @sprintf("%.1e", x) : @sprintf("%.5g", x)
 
@@ -105,6 +115,10 @@ function outcome(name; heading = "Results", text = "")
     isempty(figures(name)) && return String(take!(io))
     foreach(f -> println(io, "\n![The controls found, constant on each interval of the grid.]($(last(f)))"), figures(name))
     println(io, "\n*The controls found, in the units of the model: they are constant on each interval of the grid.*")
+    for (_, svg) in amplitude(name)
+        println(io, "\n![The amplitude of the controls against the time, and its limit.]($svg)\n\n*The amplitude of each pair of controls, ``\\sqrt{u_1^2 + u_2^2}`` for the first one, and its limit (dashed). ",
+                activity(last(rows)[2]["amplitude"]), "*")
+    end
     return String(take!(io))
 end
 const PUBLIC = joinpath(SRC, "public")
@@ -124,7 +138,7 @@ for name in GALLERY
     file = joinpath(@__DIR__, "..", "examples", "gallery", name * ".jl")
     Literate.markdown(file, joinpath(SRC, "examples"); name, execute = false, flavor = Literate.CommonMarkFlavor(), credit = false,
                       postprocess = s -> with_problem(name, s) * model(name) * results(name) * neighbours(name))
-    for (file, svg) in [figures(name); haskey(AGAIN, name) ? figures(first(AGAIN[name])) : []]
+    for other in (haskey(AGAIN, name) ? (name, first(AGAIN[name])) : (name,)), (file, svg) in [figures(other); amplitude(other)]
         cp(joinpath(RESULTS, file), joinpath(SRC, "examples", svg); force = true)
     end
     # on the page of the example, and on its card in the gallery

@@ -9,6 +9,12 @@ time = 14.7
 verification = 0.0
 v = [2.9822448373480333]
 constraints = {variable_1 = 2.9822448373480333, disks = 1.0000000084687124, target = 0.0010000099997093947}
+# added after the run, from its controls
+[amplitude]
+limit = 1.0000
+min = 1.0000
+max = 1.0000
+active = 1.0000
 
 [provenance]
 clean = true

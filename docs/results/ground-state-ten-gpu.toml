@@ -10,6 +10,12 @@ time = 140.3
 verification = 68.8
 v = []
 constraints = {disks = 0.999999781637315}
+# added after the run, from its controls
+[amplitude]
+limit = 1.0000
+min = 0.7240
+max = 1.0000
+active = 0.9990
 
 [provenance]
 check_apart = true

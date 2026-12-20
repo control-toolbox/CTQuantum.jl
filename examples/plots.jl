@@ -1,8 +1,8 @@
 # The plotting function of the examples.
 using Printf
 
-# A dependency-free SVG line plot: `series` are (label, x, y, stairs::Bool).
-function svg_plot(file, series; title = "", xlabel = "", ylabel = "", ylims = nothing, logy = false, marks = false)
+# A dependency-free SVG line plot: `series` are (label, x, y, stairs::Bool); `limit` is drawn as a dashed line.
+function svg_plot(file, series; title = "", xlabel = "", ylabel = "", ylims = nothing, logy = false, marks = false, limit = nothing)
     W, Hh, l, r, t, b = 640, 360, 70, 150, 36, 48
     tf(y) = logy ? log10(max(y, 1e-16)) : y
     series = [(s[1], s[2], tf.(s[3]), s[4]) for s in series]
@@ -14,7 +14,7 @@ function svg_plot(file, series; title = "", xlabel = "", ylabel = "", ylims = no
     pad = 0.05 * (y1 - y0); ylims === nothing && (y0 -= pad; y1 += pad)
     X(x) = l + (x - x0) / (x1 - x0) * (W - l - r)
     Y(y) = Hh - b - (y - y0) / (y1 - y0) * (Hh - t - b)
-    colours = ("#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e")
+    colours = ("#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#ff7f0e", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf")
     io = IOBuffer()
     println(io, """<svg xmlns="http://www.w3.org/2000/svg" width="$W" height="$Hh" font-family="sans-serif" font-size="12">""")
     println(io, """<rect width="$W" height="$Hh" fill="white"/><text x="$(W ÷ 2 - r ÷ 2)" y="20" text-anchor="middle" font-size="14">$title</text>""")
@@ -43,6 +43,12 @@ function svg_plot(file, series; title = "", xlabel = "", ylabel = "", ylims = no
         end
         println(io, """<line x1="$(W - r + 10)" x2="$(W - r + 30)" y1="$(t + 14i)" y2="$(t + 14i)" stroke="$c" stroke-width="2"/>""")
         println(io, """<text x="$(W - r + 34)" y="$(t + 14i + 4)">$lab</text>""")
+    end
+    if limit !== nothing
+        println(io, """<line x1="$l" x2="$(W - r)" y1="$(Y(tf(limit)))" y2="$(Y(tf(limit)))" stroke="black" stroke-dasharray="6 4"/>""")
+        k = t + 14 * (length(series) + 1)
+        println(io, """<line x1="$(W - r + 10)" x2="$(W - r + 30)" y1="$k" y2="$k" stroke="black" stroke-dasharray="6 4"/>""")
+        println(io, """<text x="$(W - r + 34)" y="$(k + 4)">limit</text>""")
     end
     println(io, "</svg>")
     write(file, take!(io))
