@@ -1,0 +1,32 @@
+hardware = "NVIDIA H100 NVL"
+status = "converged"
+converged = true
+cost = 5.610351397e+00
+checked = 5.610351397e+00
+iterations = 19628
+substeps = 1
+time = 3122.8
+verification = 0.1
+v = [5.610351396551242]
+constraints = {variable_1 = 5.610351396551242, disks = 0.9999921463346209, target = 0.0010000098961137072}
+
+[amplitude]
+limit = 1.0000
+min = 0.9793
+max = 1.0000
+active = 0.9988
+
+[provenance]
+check = "refinement"
+clean = true
+command = "julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu minimum-time-eight"
+commit = "3d1a8a651926b995fd669f3d54029fb348447ad0"
+cpu = "Intel(R) Xeon(R) Gold 5420+"
+date = "2026-12-21"
+job = "11997851"
+julia = "1.13.4"
+manifest = "43376a01d04592f6f2f5b0e67776144dbbecc15d224f3fdc515438c912461eac"
+project = "test/gpu"
+seed = -1
+threads = 16
+versions = ["MadNLP 0.12.0", "OptimalControlModels 0.4.0", "CUDA 6.6.0"]

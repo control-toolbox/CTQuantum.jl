@@ -62,6 +62,16 @@ found(v) = length(v) == 1 ? string(round(only(v); digits = 3)) : "[" * join(roun
 # problem of the same kind, with a program of its own, shown before the result
 program(name) = "```julia\n" * strip(read(joinpath(@__DIR__, "..", "examples", "gallery", "$name.jl"), String)) * "\n```"
 const AGAIN = Dict(
+    "minimum-time" => ("minimum-time-eight", "With eight spins", """
+        The same transfer along a chain of eight spins: dimension 256, 16 controls and, with 200 intervals, 1600 disk constraints. The
+        first solve, in the fixed time 32, starts from `seed = 2`; the final time is then free in ``[1, 50]``.
+
+        $(program("minimum-time-eight"))
+
+        At this size the solver needs many iterations to meet its tolerance: the program loosens it to `tol = 1e-6`, the largest allowed,
+        and raises `max_iter`. The final time falls from 32 to 5.610, and the amplitude of the controls is at its limit almost everywhere.
+        Only this start was tried with this program: the time found is a local minimum, and another start or the other solver can end
+        at another one."""),
     "heisenberg" => ("heisenberg-ten", "With ten spins", "The same program with `p, tf, N = 10, 20, 400`: dimension 1024, and 20 controls."),
     "ground-state" => ("ground-state-ten", "With ten spins", """
         The same program with `p, tf, N = 10, 4, 100`: dimension 1024, 20 controls, and 1000 disk constraints. The initial energy is
