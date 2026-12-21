@@ -33,5 +33,5 @@ qu = @def begin
     tf → min
 end
 
-options = (; N = 200, u0 = values(control(start)), v0 = 20.0, tol = 1e-6, max_iter = 40_000)
+options = (; N = 200, u0 = values(control(start)), v0 = 20.0, tol = 1e-6, max_iter = 100_000)
 sol = solve(qu; options...)
