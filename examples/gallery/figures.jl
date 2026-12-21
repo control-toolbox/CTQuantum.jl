@@ -1,7 +1,7 @@
 # The figures of a result: the controls, at most four on each, and for the examples whose pairs of controls are limited by a
 # disk, the amplitude of each pair, the square root of u₁² + u₂², with its limit.
 include(joinpath(@__DIR__, "..", "plots.jl"))
-const LIMITS = Dict("two-spins" => 1.0, "cavity" => 1.0, "multi-nvc" => 0.5, "minimum-time" => 1.0, "ground-state" => 1.0, "ground-state-ten" => 1.0)
+const LIMITS = Dict("two-spins" => 1.0, "cavity" => 1.0, "multi-nvc" => 0.5, "minimum-time" => 1.0, "ground-state" => 1.0, "ground-state-ten" => 1.0, "minimum-time-eight" => 1.0)
 amplitudes(u) = [hypot(u[2a-1, j], u[2a, j]) for a in 1:size(u, 1)÷2, j in axes(u, 2)]
 
 # `file` is the path without its end, NAME-DEVICE; `t` has the N + 1 times of the grid, `u` is m × N

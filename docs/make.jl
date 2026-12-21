@@ -62,11 +62,32 @@ found(v) = length(v) == 1 ? string(round(only(v); digits = 3)) : "[" * join(roun
 # problem of the same kind, with a program of its own, shown before the result
 program(name) = "```julia\n" * strip(read(joinpath(@__DIR__, "..", "examples", "gallery", "$name.jl"), String)) * "\n```"
 const AGAIN = Dict(
+    "minimum-time" => ("minimum-time-eight", "With eight spins", """
+        The same transfer along a chain of eight spins: dimension 256, 16 controls and, with 200 intervals, 1600 disk constraints. The
+        first solve, in the fixed time 32, starts from `seed = 2`; the final time is then free in ``[1, 50]``.
+
+        $(program("minimum-time-eight"))
+
+        At this size the solver needs many iterations to meet its tolerance: the program loosens it to `tol = 1e-6`, the largest allowed,
+        and raises `max_iter`. The final time falls from 32 to 5.610, and the amplitude of the controls is at its limit almost everywhere.
+        Only this start was tried with this program: the time found is a local minimum, and another start or the other solver can end
+        at another one."""),
     "heisenberg" => ("heisenberg-ten", "With ten spins", "The same program with `p, tf, N = 10, 20, 400`: dimension 1024, and 20 controls."),
     "ground-state" => ("ground-state-ten", "With ten spins", """
         The same program with `p, tf, N = 10, 4, 100`: dimension 1024, 20 controls, and 1000 disk constraints. The initial energy is
         ``-2.25``, and the ground state has ``-4.2580``. The energy reached depends on the start. Three were tried, and all converge: `seed = 2`,
         shown here, gives the lowest energy, ``-3.8233``, against ``-3.8093`` for `seed = 1`, the default, and ``-3.8086`` for `seed = 3`."""),
+    "eight-spins" => ("eight-spins-time", "In minimum time", """
+        The same gate, now in minimum time: the final time is a variable and the cost, and the infidelity becomes a constraint,
+        at most ``10^{-3}``. The controls that made the target take the time 20; the first solve, in this time from `seed = 3`, gives the start.
+
+        $(program("eight-spins-time"))
+
+        As for the transfer in minimum time on eight spins, the program loosens the tolerance to `tol = 1e-6`, the largest allowed, and
+        raises `max_iter`: with `max_iter = 40_000`, the solve stopped at its limit with the same time to six digits. The final time is
+        19.854, 0.7 % below that of the known controls: in this problem, these controls are already close to a minimum time. The bounds
+        are reached on a few intervals only, 12 of the 3200 values being above 0.99 in absolute value. Only this start was tried with
+        this program."""),
     "detuning" => ("detuning-seven", "With seven nuclei", """
         The same two unknowns with seven nuclear spins in place of two: dimension 384, a final time 50 and 1000 intervals. The target is
         now made with ``\\delta = 0`` and ``\\varphi = 0``, and the solve starts from `v0 = [0.3, 1.0]`.
