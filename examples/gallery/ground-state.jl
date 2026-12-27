@@ -7,7 +7,7 @@
 # two controls are limited together by a disk: one line gives the six constraints, and they are
 # what limits the energy here.
 
-using quOC
+using quOC, MadNLP
 
 p, tf, N = 6, 4, 100                       # spins, final time, intervals
 start = [iseven(a) ? 1 : 0 for a in 1:p]   # 0, 1, 0, 1, ...

@@ -152,13 +152,13 @@ end
     r = solve_problem(prob; substeps = 1, verify = false, retry = :none, madnlp_options = (; diverging_iterates_tol = 1e-30))
     @test r.status === :diverging_iterates
     # the feasibility fallback of MadNLP 0.12, which max_iter does not bound, is off unless it is asked for
-    if hasfield(quOC.MadNLP.MadNLPOptions, :feasibility_fallback)
-        @test quOC._NO_FALLBACK == (; feasibility_fallback = false)
+    if hasfield(MadNLP.MadNLPOptions, :feasibility_fallback)
+        @test MadNLPExt._NO_FALLBACK == (; feasibility_fallback = false)
         @test solve_options(; madnlp_options = (; feasibility_fallback = true)) isa SolveOptions
         @test solve_problem(prob; substeps = 1, verify = false, retry = :none, max_iter = 2,
                             madnlp_options = (; feasibility_fallback = true)).status === :max_iter
     else
-        @test quOC._NO_FALLBACK == (;)
+        @test MadNLPExt._NO_FALLBACK == (;)
     end
     r = solve_problem(prob; substeps = 1, solver = :ipopt, ipopt_options = Dict("mu_strategy" => "adaptive"))
     @test r.converged && r.options.barrier === :adaptive

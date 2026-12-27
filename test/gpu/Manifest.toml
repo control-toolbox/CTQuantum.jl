@@ -2,7 +2,7 @@
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "eff4e3fe39c31d3e68a6604ad2c72bda6f18a2de"
+project_hash = "07da9ea94be649988f1fac9b9b9207c675de95c9"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -1464,14 +1464,16 @@ uuid = "54f56a70-6062-5590-a942-1226658f6c83"
 version = "7.2.3+9"
 
 [[deps.quOC]]
-deps = ["ADTypes", "Atomix", "DifferentiationInterface", "FastLapackInterface", "ForwardDiff", "KernelAbstractions", "LinearAlgebra", "MadNLP", "Mooncake", "NLPModels", "NLPModelsIpopt", "OptimalControlModels", "Random"]
+deps = ["ADTypes", "Atomix", "DifferentiationInterface", "FastLapackInterface", "ForwardDiff", "KernelAbstractions", "LinearAlgebra", "Mooncake", "NLPModels", "OptimalControlModels", "Random"]
 path = "../.."
 uuid = "c102b6d6-c28e-4a60-9c08-64ea04b25675"
 version = "0.1.0"
-weakdeps = ["CUDA"]
+weakdeps = ["CUDA", "MadNLP", "NLPModelsIpopt"]
 
     [deps.quOC.extensions]
     quOCCUDAExt = "CUDA"
+    quOCIpoptExt = "NLPModelsIpopt"
+    quOCMadNLPExt = "MadNLP"
 
 [[deps.tree_sitter_gcn_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]

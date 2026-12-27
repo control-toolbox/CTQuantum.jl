@@ -53,7 +53,7 @@ features:
 quOC.jl relies on [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl) for the modelling, and on the interior point solvers [MadNLP](https://github.com/MadNLP/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt) for the optimisation. The problem is a *model*, written with `@def` from [OptimalControlModels.Quantum](@ref problem): the sites, the operators, the Hamiltonian, the constraints and the cost, as on paper. Here, a CNOT gate on two coupled qubits, where the amplitude of the two controls of each qubit is limited:
 
 ```@example main
-using quOC
+using quOC, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin

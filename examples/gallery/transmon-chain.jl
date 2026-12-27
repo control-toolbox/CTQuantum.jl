@@ -7,7 +7,7 @@
 # As for the other large examples, the target is the gate made by known controls, sums of a few sines, so that it can be
 # reached.
 
-using quOC, LinearAlgebra
+using quOC, MadNLP, LinearAlgebra
 include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p = 5

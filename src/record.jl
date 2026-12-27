@@ -111,11 +111,14 @@ function _git_dirty(dir)
     end
 end
 
+# "" for a solver that is not loaded
+_solver_versionstring(s::Symbol) = (v = _solver_version(Val(s)); v === nothing ? "" : string(v))
+
 function _versions()
     dir = pkgdir(@__MODULE__)
     return (; quOC = _pkgversion(@__MODULE__), quOC_commit = dir === nothing ? "" : _git_commit(dir),
             quOC_modified = _git_dirty(dir), julia = string(VERSION),
-            MadNLP = _pkgversion(MadNLP), NLPModelsIpopt = _pkgversion(NLPModelsIpopt))
+            MadNLP = _solver_versionstring(:madnlp), NLPModelsIpopt = _solver_versionstring(:ipopt))
 end
 
 function _functional(side, f)

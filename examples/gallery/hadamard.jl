@@ -7,7 +7,7 @@
 # In the other large examples, the target is made by known controls, so that it can be reached. Here it is not: nothing says
 # in advance how close to the gate one can get in this time.
 
-using quOC, LinearAlgebra
+using quOC, MadNLP, LinearAlgebra
 
 p = 10
 J, w = 0.8π, 2π                             # the coupling, 100 MHz, and the largest drive, 500 MHz, for the spin matrices

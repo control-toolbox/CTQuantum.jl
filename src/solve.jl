@@ -3,8 +3,6 @@
 # verification and the `:auto` refinement, the result.
 
 using Random
-import MadNLP
-import NLPModelsIpopt
 
 """
     initial_guess(prob; u0 = nothing, v0 = nothing, seed = 1) -> (u, v)
@@ -41,6 +39,25 @@ function initial_guess(prob::quProblem; u0 = nothing, v0 = nothing, seed::Intege
     return U, v
 end
 
+# The solvers are weak dependencies: their calls are in the extensions quOCMadNLPExt and quOCIpoptExt, which add the
+# methods below for Val(:madnlp) and Val(:ipopt). The rules of the options stay here.
+_solver_loaded(::Val) = false
+_solver_version(::Val) = nothing
+const _SOLVER_PACKAGE = (; madnlp = "MadNLP", ipopt = "NLPModelsIpopt")
+_solver_missing(solver::Symbol, what = "solver = :$solver") =
+    ArgumentError("$what needs the package $(_SOLVER_PACKAGE[solver]), which is not loaded: add `using $(_SOLVER_PACKAGE[solver])`" *
+                  (solver === :madnlp ? ", or `using NLPModelsIpopt` with `solver = :ipopt`" : ""))
+_check_solver(o::SolveOptions) = _solver_loaded(Val(o.solver)) ? nothing : throw(_solver_missing(o.solver))
+# one run of the solver from the start of nlp or from `warm`; `stall`: the window of the stall stop, 0 for none
+_run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, stall::Int = 0) =
+    _run_once(Val(o.solver), nlp, o, warm, clock; z, stall)
+_run_once(::Val{S}, nlp, o, warm, clock; kwargs...) where {S} = throw(_solver_missing(S))
+# the keys of madnlp_options and of ipopt_options, checked against the options of the solver
+_check_solver_keys(::Val{S}, d) where {S} = isempty(d) ? d : throw(_solver_missing(S, "$(S)_options"))
+# whether the key k of madnlp_options is an option of MUMPS that LDLSolver does not have
+_mumps_only(::Val, k) = throw(_solver_missing(:madnlp, "madnlp_options"))
+_mumps_only(k) = _mumps_only(Val(:madnlp), k)
+
 # The code that mirrors MadNLP internals: `lbfgs_init_value = :auto` inverts MadNLP 0.11.0's start of the compact
 # L-BFGS, and `_madnlp_z` without the option bound_mult_init_val writes the bound multipliers between initialize!
 # and solve!. The first was checked against MadNLP 0.11.0 and 0.12.0 (the same start), the second is used with 0.11.0
@@ -48,17 +65,16 @@ end
 # check stops a solve that would run them on another version (a compat bumped without re-checking them) instead of
 # letting it mis-scale silently.
 const _MADNLP_CHECKED = (v"0.11.0", v"0.12.0")
-const _MADNLP_VERSION = pkgversion(MadNLP)          # nothing for a MadNLP without a version (a source tree): unchecked
-function _check_madnlp_internals(what::AbstractString, remedy::AbstractString; loaded::Union{Nothing,VersionNumber} = _MADNLP_VERSION)
+# without `loaded`: the MadNLP that is loaded; nothing to check when there is none (autotune), since `solve` requires it
+_check_madnlp_internals(what::AbstractString, remedy::AbstractString) =
+    _solver_loaded(Val(:madnlp)) ? _check_madnlp_internals(what, remedy, _solver_version(Val(:madnlp))) : nothing
+# loaded = nothing: a MadNLP without a version (a source tree)
+function _check_madnlp_internals(what::AbstractString, remedy::AbstractString, loaded::Union{Nothing,VersionNumber})
     loaded in _MADNLP_CHECKED && return nothing
     loaded = something(loaded, "(no version)")
     throw(ErrorException("quOC: $what mirrors the internals of MadNLP $(join(_MADNLP_CHECKED, " and ")), and MadNLP $loaded is loaded. " *
                          "$remedy, or re-check that code against MadNLP $loaded and update _MADNLP_CHECKED."))
 end
-
-# the initial scaling σ of the limited-memory matrix, as MadNLP names it
-_madnlp_init(s::Symbol) = s === :scalar1 ? MadNLP.SCALAR1 : s === :scalar2 ? MadNLP.SCALAR2 :
-                          s === :scalar3 ? MadNLP.SCALAR3 : MadNLP.SCALAR4
 
 # MadNLP's `init_value`. MadNLP (0.11.0 and 0.12.0) starts its compact L-BFGS at B0 = 2 ρ0 init_value I with ρ0 = |f0|/‖g0‖²
 # (the Gilbert-Lemaréchal scaling of the inverse Hessian, used as the Hessian), on its scaled problem: f0 and
@@ -94,13 +110,6 @@ _auto_barrier(prob::quProblem) =
         dimension(prob.model) <= MONOTONE_MAX_N ? :monotone : :quality_function
 _barrier(prob::quProblem, o::SolveOptions) = o.barrier === :auto ? _auto_barrier(prob) : o.barrier
 
-# MadNLP's barrier update: built as MadNLP builds its default
-# (mu_min = min(1e-4, tol) / (barrier_tol_factor + 1), barrier_tol_factor = 10), with mu_init
-function _madnlp_barrier(o::SolveOptions, barrier::Symbol)
-    B = barrier === :monotone ? MadNLP.MonotoneUpdate : barrier === :quality_function ? MadNLP.QualityFunctionUpdate :
-        barrier === :loqo ? MadNLP.LOQOUpdate : throw(ArgumentError("barrier :$barrier is not resolved"))
-    return B{Float64}(; mu_min = min(1e-4, o.tol) / 11, mu_init = o.mu_init)
-end
 # The barrier of a warm-started refinement stage: monotone, from a small barrier parameter, as the continuation
 # of multistart. With dual_initialized MadNLP 0.11.0 skips the only factorisation before its loop, and the
 # quality-function update then solves with a matrix that has no factors yet: every warm start throws at
@@ -109,27 +118,6 @@ end
 # on 77 refined solves (CPU, n <= 64) the quality function takes 22% more iterations in the warm stages, for the
 # same costs; with mu_max and the bound multipliers at 1e-4 it takes 6% fewer, but not less time.
 const _WARM_MU_INIT = 1e-6
-_madnlp_warm_barrier(o::SolveOptions) =
-    (o.barrier === :loqo ? MadNLP.LOQOUpdate : MadNLP.MonotoneUpdate){Float64}(; mu_min = min(1e-4, o.tol) / 11, mu_init = _WARM_MU_INIT)
-
-# The stall stop (stall_window, and the first solve of the retry): false (stop) once the objective has not
-# fallen below half its value `window` iterations earlier and is above 1e-6
-struct _StallStop <: MadNLP.AbstractUserCallback
-    window::Int
-    hist::Vector{Float64}
-    stalled::Base.RefValue{Bool}
-end
-_StallStop(w) = _StallStop(w, Float64[], Ref(false))
-function (cb::_StallStop)(solver, ::MadNLP.AbstractUserCallbackStatus)
-    push!(cb.hist, MadNLP.get_obj_val(solver))
-    k = length(cb.hist)
-    if k > cb.window && cb.hist[k] > 1e-6 && cb.hist[k] > 0.5 * cb.hist[k - cb.window]
-        cb.stalled[] = true
-        return false
-    end
-    return true
-end
-
 # The user callback of the option `callback`: `f(info)` once per solver iteration with info = (; iteration, objective,
 # inf_pr, inf_du, mu, time), `time` in seconds since the start of `solve`; `true` stops. The same object serves Ipopt
 # (NLPModelsIpopt 0.11.4 calls `(nlp, solver, stats)`, 0.11.3 the Ipopt-style 11 arguments) and, wrapped in
@@ -176,45 +164,6 @@ end
 # the empty memory must last this many regular iterations in a row before the reset: a short spell ends with the next
 # accepted update, and a reset then would only move the path (measured: see the text of the option)
 const LBFGS_RESET_AFTER = Ref(10)
-mutable struct _LBFGSReset
-    after::Int          # LBFGS_RESET_AFTER at the start of the solve
-    empty::Int          # regular iterations in a row with an empty memory
-    pending::Bool       # the diagonal was set at the last regular iteration
-    resets::Int         # the iterations factorised with the diagonal set (an accepted update overwrites it)
-end
-_LBFGSReset() = (_check_madnlp_internals("lbfgs_reset = :auto", "Use lbfgs_reset = :none");
-                 _LBFGSReset(LBFGS_RESET_AFTER[], 0, false, 0))
-function _lbfgs_reset!(r::_LBFGSReset, solver, mode)
-    mode isa MadNLP.UserCallbackRegular && MadNLP.get_cnt(solver).k >= 2 || return nothing
-    kkt = MadNLP.get_kkt(solver)
-    qn = kkt.quasi_newton
-    qn isa MadNLP.CompactLBFGS || return nothing
-    empty = qn.current_mem == 0
-    r.pending && empty && (r.resets += 1)       # the update after the last reset was skipped: it was factorised
-    r.empty = empty ? r.empty + 1 : 0
-    h = kkt.hess
-    o = one(eltype(h))
-    r.pending = r.empty >= r.after && any(!=(o), h)  # a diagonal already at 1 is left as it is, and not counted
-    r.pending && fill!(h, o)
-    return nothing
-end
-
-# MadNLP's intermediate callback: the stall stop (stall_window), the user callback (with the target) and the reset of
-# the L-BFGS diagonal (lbfgs_reset); each may be nothing
-struct _MadNLPCallback{S,U,R} <: MadNLP.AbstractUserCallback
-    stall::S
-    user::U
-    reset::R
-end
-function (cb::_MadNLPCallback)(solver, mode::MadNLP.AbstractUserCallbackStatus)
-    cb.reset === nothing || _lbfgs_reset!(cb.reset, solver, mode)
-    cb.user !== nothing &&
-        _user_stop!(cb.user, mode isa MadNLP.UserCallbackRegular, MadNLP.get_cnt(solver).k,
-                    MadNLP.unpack_obj(MadNLP.get_cb(solver), MadNLP.get_obj_val(solver)),
-                    MadNLP.get_inf_pr(solver), MadNLP.get_inf_du(solver), MadNLP.get_mu(solver)) && return false
-    return cb.stall === nothing || cb.stall(solver, mode)
-end
-
 # the wall-clock time a solver run may take (option max_time): `max_wall_time` for MadNLP and Ipopt
 _wall_kw(clock) = (r = clock.deadline - time(); isfinite(r) ? (; max_wall_time = max(r, 1e-3)) : (;))
 _stopped(status) = status === :user_stop || status === :max_time
@@ -242,29 +191,6 @@ function _start_at_target(nlp::quNLPModel, o::SolveOptions, warm)
             dual = warm === nothing ? NaN : get(warm, :dual, NaN), primal, f, init_value)
 end
 
-# MadNLP with the bound multipliers started at z. z = 1 is MadNLP's own start. A MadNLP with the option
-# bound_mult_init_val (madsuite-org/MadNLP.jl#759) gets it; otherwise the solver is built and initialised, zl = zu
-# = z are written, and solve! goes on through reinitialize!, which keeps zl, zu and resets x to the model's x0:
-# x0 is set for that call to the point initialize! pushed inside the bounds, so the iterates are those of the
-# option on problems with bounds only (with constraints, y is estimated with z = 1).
-function _madnlp_z(nlp, z; kwargs...)
-    z == 1 && return MadNLP.madnlp(nlp; kwargs...)
-    hasfield(MadNLP.MadNLPOptions, :bound_mult_init_val) && return MadNLP.madnlp(nlp; kwargs..., bound_mult_init_val = z)
-    _check_madnlp_internals("bound_mult_init = $z with MadNLP (no option bound_mult_init_val)", "Use bound_mult_init = 1 or solver = :ipopt")
-    solver = MadNLP.MadNLPSolver(nlp; kwargs...)
-    st = MadNLP.initialize!(solver)
-    T = eltype(MadNLP.get_zl_r(solver))
-    fill!(MadNLP.get_zl_r(solver), T(z)); fill!(MadNLP.get_zu_r(solver), T(z))
-    MadNLP.set_status!(solver, st)
-    x0 = copy(nlp.meta.x0)
-    nlp.meta.x0 .= MadNLP.variable(MadNLP.get_x(solver))
-    try
-        return Base.invokelatest(MadNLP.solve!, solver)
-    finally
-        nlp.meta.x0 .= x0
-    end
-end
-
 # The rank of an attempt, lowest first, for the retry and among the probes of multistart: a feasible attempt
 # (converged, at g_target, or with a primal infeasibility at most tol) by the lower objective, converged or not (a solve
 # can converge at a worse point than an unconverged one: a plateau, a stationary start), then an infeasible one by the
@@ -281,46 +207,8 @@ function _run_solver(nlp::quNLPModel, o::SolveOptions, warm, clock)
     r0 = _start_at_target(nlp, o, warm)
     r0 === nothing || return r0
     o.solver === :madnlp && o.stall_window > 0 &&
-        return _run_once(nlp, o, warm, clock; z = o.bound_mult_init, callback = _StallStop(o.stall_window))
+        return _run_once(nlp, o, warm, clock; z = o.bound_mult_init, stall = Int(o.stall_window))
     return _run_once(nlp, o, warm, clock; z = o.bound_mult_init)
-end
-# MadNLP's linear solver: with bounds only (no constraint) the sparse part of the compact L-BFGS KKT matrix is
-# diagonal, and MadNLP solves the 2 lbfgs_history columns of its low-rank update one call at a time; LDLSolver
-# (pure Julia) costs 14 to 18 times less than MUMPS per iteration there. With constraints it takes the same iterations
-# as MUMPS in less time (the text of the option): MUMPS, MadNLP's default, is used when asked for, or when madnlp_options
-# sets options of MUMPS.
-#
-# The keys MadNLP 0.11 reads (`MadNLP.load_options`): its primary options, the fields of
-# `MadNLPOptions`, of the options of the linear solver and of the iterative refinement. MadNLP ignores any other
-# key, and names it only in its log above print_level 0, so a misspelled key would leave an agent comparing runs
-# that did not differ: quOC rejects it. `LS === nothing`: the linear solver is not known yet (`solve_options`), the
-# keys of both linear solvers that quOC uses are accepted; the precise check runs when the solver is called.
-const _MADNLP_PRIMARY_KEYS = (:tol, :linear_solver, :callback, :kkt_system)
-function _madnlp_known_keys(LS = nothing, iterator = nothing)
-    ks = Set{Symbol}(_MADNLP_PRIMARY_KEYS)
-    # the refinement options are those of the iterator MadNLP builds (`default_options(iterator, tol)`), Richardson
-    # unless `madnlp_options` sets `iterator`
-    it = iterator === nothing ? MadNLP.RichardsonOptions : typeof(MadNLP.default_options(iterator, 1e-8))
-    union!(ks, fieldnames(MadNLP.MadNLPOptions), fieldnames(it))
-    for L in (LS === nothing ? (MadNLP.LDLSolver, MadNLP.MumpsSolver) : (LS,))
-        union!(ks, fieldnames(typeof(MadNLP.default_options(L))))
-    end
-    return ks
-end
-function _check_madnlp_keys(d::AbstractDict, LS = nothing)
-    it = get(d, :iterator, nothing)
-    known = _madnlp_known_keys(LS, it)
-    bad = sort!([k for k in keys(d) if !(k in known)])
-    isempty(bad) && return d
-    k = first(bad)
-    if LS !== nothing && k in _madnlp_known_keys(nothing, it)
-        throw(ArgumentError("madnlp_options: `$k` is an option of the other linear solver, not of $(nameof(LS)) " *
-                            "(set linear_solver accordingly)"))
-    end
-    near = sort!([string(c) for c in known if _near_key(string(k), string(c))])
-    throw(ArgumentError("madnlp_options: `$k` is not an option of MadNLP $(pkgversion(MadNLP))" *
-                        (isempty(near) ? "" : "; did you mean $(join(near, ", "))?") *
-                        (length(bad) > 1 ? " (also unknown: $(join(bad[2:end], ", ")))" : "")))
 end
 # a close name: at most two edits apart (Levenshtein), or one name a prefix of the other of at least 4 characters
 function _near_key(a::String, b::String)
@@ -340,7 +228,7 @@ function _near_key(a::String, b::String)
 end
 # Ipopt (NLPModelsIpopt) takes an `Integer`, a `Float64` (`AddIpoptNumOption`) or a `String`; it warns and drops any
 # other value (a Symbol, a SubString), so quOC converts the other strings and reals and rejects the rest. The keys and
-# the values are then checked by Ipopt itself (`_check_ipopt_keys`).
+# the values are then checked by Ipopt itself (`_check_ipopt_keys`, in quOCIpoptExt).
 function _check_ipopt_values(d::AbstractDict)
     out = Dict{Symbol,Any}()
     for (k, v) in d
@@ -350,41 +238,6 @@ function _check_ipopt_values(d::AbstractDict)
     end
     return out
 end
-# Each key and value of `ipopt_options` set on a small problem of Ipopt, as NLPModelsIpopt sets them (by the type of the
-# value): a key or a value that Ipopt refuses is an ArgumentError with Ipopt's own message, before any solve. Ipopt
-# prints that message on the standard output of C; it is captured.
-const _Ipopt = NLPModelsIpopt.Ipopt
-_ipopt_unused(args...) = error("quOC: not called")
-function _check_ipopt_keys(d::AbstractDict)
-    isempty(d) && return d
-    p = _Ipopt.CreateIpoptProblem(1, [0.0], [1.0], 0, Float64[], Float64[], 0, 0, _ipopt_unused, _ipopt_unused,
-                                  _ipopt_unused, _ipopt_unused, _ipopt_unused)
-    for k in sort!(collect(keys(d)))
-        v = d[k]
-        Libc.flush_cstdio(); flush(stdout)          # what is pending goes out first, not into the capture
-        ok, msg = mktemp() do path, io
-            ok = redirect_stdout(io) do
-                ok = try
-                    v isa Integer ? _Ipopt.AddIpoptIntOption(p, string(k), v) :
-                    v isa Float64 ? _Ipopt.AddIpoptNumOption(p, string(k), v) : _Ipopt.AddIpoptStrOption(p, string(k), v)
-                    true
-                catch e
-                    e isa ErrorException || rethrow()
-                    false
-                end
-                Libc.flush_cstdio()
-                ok
-            end
-            close(io)
-            ok, read(path, String)
-        end
-        ok && continue
-        text = strip(first(split(msg, "\n\n")))
-        throw(ArgumentError("ipopt_options: Ipopt refuses `$k` = $(repr(v))" * (isempty(text) ? "" : ": $text")))
-    end
-    return d
-end
-
 # the options of Ipopt given by the user, with `sb = "yes"` unless given: no banner of Ipopt, which it otherwise prints
 # at the first solve of a process, whatever its print_level
 function _ipopt_passthrough(o::SolveOptions)
@@ -395,13 +248,6 @@ end
 
 # linear_solver = :auto: LDLSolver, with constraints as well (the measurements are in the text of the option), unless
 # madnlp_options sets options of MUMPS only
-_madnlp_linear_solver(nlp, choice = :auto) = choice === :mumps ? MadNLP.MumpsSolver : MadNLP.LDLSolver
-# whether the key k of madnlp_options is an option of MUMPS that LDLSolver does not have
-function _mumps_only(k)
-    mumps = fieldnames(typeof(MadNLP.default_options(MadNLP.MumpsSolver)))
-    ldl = fieldnames(typeof(MadNLP.default_options(MadNLP.LDLSolver)))
-    return Symbol(k) in mumps && !(Symbol(k) in ldl)
-end
 _mumps_keys(o::SolveOptions) = o.madnlp_options !== nothing && any(_mumps_only, keys(o.madnlp_options))
 # madnlp_options without the options of MUMPS only (a NamedTuple or a Dict, as given)
 function _without_mumps_keys(d)
@@ -468,59 +314,6 @@ end
 # the second solve is kept when it converges, or ends at a feasible point at a cost no higher
 _keep_second(nlp, st, st2) = st2 !== nothing &&
     (_solved(st2.status) || (_feasible(nlp, st2.x) && st2.f <= st.f))
-# The feasibility fallback of MadNLP 0.12 (a descent on the constraint violation after a failed restoration, up to 3 times
-# 10000 iterations) is off unless madnlp_options sets it: its iterations are not counted, so max_iter would not bound a
-# solve, and the callback would be called for each of them with the same iteration. MadNLP 0.11 does not have it
-const _NO_FALLBACK = hasfield(MadNLP.MadNLPOptions, :feasibility_fallback) ? (; feasibility_fallback = false) : (;)
-function _run_once(nlp::quNLPModel, o::SolveOptions, warm, clock; z, callback = nothing)
-    user = o.callback === nothing && o.g_target === nothing ? nothing : _UserCallback(o, clock.t0)
-    if o.solver === :madnlp
-        reset = o.lbfgs_reset === :auto ? _LBFGSReset() : nothing
-        cbkw = callback === nothing && user === nothing && reset === nothing ? (;) :
-               (; intermediate_callback = _MadNLPCallback(callback, user, reset))
-        iv = _lbfgs_init_value(nlp, o, nlp.meta.x0)
-        LS = _madnlp_linear_solver(nlp, _linear_solver(o))
-        pt = _check_madnlp_keys(_passthrough(o.madnlp_options, :madnlp_options, MADNLP_SET_BY_QUOC), LS)
-        st = _madnlp_z(nlp, z; _NO_FALLBACK..., pt..., _wall_kw(clock)...,
-                           cbkw..., hessian_approximation = MadNLP.CompactLBFGS, kkt_system = MadNLP.SparseKKTSystem,
-                           linear_solver = LS,
-                           tol = o.tol, acceptable_tol = o.tol, acceptable_iter = typemax(Int) ÷ 2,
-                           max_iter = o.max_iter,
-                           quasi_newton_options = MadNLP.QuasiNewtonOptions(; max_history = o.lbfgs_history,
-                                                                            init_strategy = _madnlp_init(o.lbfgs_init),
-                                                                            init_value = iv),
-                           barrier = warm === nothing ? _madnlp_barrier(o, _barrier(nlp.prob, o)) : _madnlp_warm_barrier(o),
-                           dual_initialized = warm !== nothing,
-                           print_level = o.print_level == 0 ? MadNLP.ERROR : MadNLP.INFO)
-        status = st.status == MadNLP.SOLVE_SUCCEEDED ? :converged :
-                 st.status == MadNLP.SOLVED_TO_ACCEPTABLE_LEVEL ? :acceptable :
-                 st.status == MadNLP.MAXIMUM_ITERATIONS_EXCEEDED ? :max_iter :
-                 st.status == MadNLP.MAXIMUM_WALLTIME_EXCEEDED ? :max_time : Symbol(lowercase(string(st.status)))
-        callback !== nothing && callback.stalled[] && (status = :stalled)        # the stall stop
-        user !== nothing && user.stopped[] && (status = :user_stop)             # the user callback
-        user !== nothing && user.reached[] && (status = :target)                # g_target
-        return (status = status, raw = st.status, x = copy(st.solution), y = copy(st.multipliers),
-                zL = copy(st.multipliers_L), zU = copy(st.multipliers_U), iter = st.iter,
-                dual = Float64(st.dual_feas), primal = Float64(st.primal_feas), f = Float64(st.objective), init_value = iv,
-                resets = reset === nothing ? nothing : reset.resets)
-    end
-    kw = warm === nothing ? (;) : (; x0 = warm.x, y0 = warm.y, zL0 = warm.zL, zU0 = warm.zU)
-    ckw = user === nothing ? (;) : (; callback = user)
-    st = NLPModelsIpopt.ipopt(nlp; _ipopt_passthrough(o)..., _wall_kw(clock)..., ckw...,
-                              hessian_approximation = "limited-memory", limited_memory_max_history = o.lbfgs_history,
-                              limited_memory_initialization = string(o.lbfgs_init),
-                              tol = o.tol, acceptable_tol = o.tol, acceptable_iter = 1_000_000, max_iter = o.max_iter,
-                              mu_init = o.mu_init, bound_mult_init_val = z,
-                              print_level = o.print_level == 0 ? 0 : 5, kw...)
-    status = st.status === :first_order ? :converged : st.status === :user ? :user_stop : st.status
-    user !== nothing && user.stopped[] && (status = :user_stop)
-    user !== nothing && user.reached[] && (status = :target)
-    raw = get(st.solver_specific, :internal_msg, st.status)      # Ipopt's own message, e.g. :Restoration_Failed
-    return (status = status, raw = raw, x = copy(st.solution), y = copy(st.multipliers),
-            zL = copy(st.multipliers_L), zU = copy(st.multipliers_U), iter = st.iter,
-            dual = Float64(st.dual_feas), primal = Float64(st.primal_feas), f = Float64(st.objective), init_value = nothing)
-end
-
 # a usable GPU: set by the CUDA extension to CUDA.functional
 const _GPU_AVAILABLE = Ref{Function}(() -> false)
 
@@ -615,6 +408,7 @@ function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _mod
     # multistart, whose start is a solution already (no note when it converges where it started). `_kept` (internal): a
     # vector that gets the warnings shown
     o = solve_options(; kwargs...)
+    _check_solver(o)
     _check_device(prob, o)
     _check_start(prob, o)
     _check_stall(prob, o)

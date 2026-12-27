@@ -6,7 +6,7 @@
 # The site is in docs/build/1; to read it: python3 docs/serve.py, then http://localhost:8000. The pages on `solve` and the tutorial run their code. The examples of the gallery do not: they
 # need a GPU or a long time. Their results are in docs/results, written by examples/gallery/run.jl.
 using Documenter, DocumenterVitepress, Literate, TOML, Printf
-using quOC, Plots
+using quOC, MadNLP, NLPModelsIpopt, Plots
 
 include("illustrations.jl")
 using .Illustrations

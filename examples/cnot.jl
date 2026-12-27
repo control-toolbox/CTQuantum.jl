@@ -3,7 +3,7 @@
 #
 #     julia --startup-file=no --project examples/cnot.jl
 
-using quOC
+using quOC, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J, Ω = 1.0, 1.0                                      # coupling, bound on the drives

@@ -5,7 +5,7 @@
 The solver looks for a local minimum, and can find one where the target is not reached. Always read the cost next to the status.
 
 ```@example failures
-using quOC, LinearAlgebra
+using quOC, MadNLP, LinearAlgebra
 
 function chain(p; tf)
     bit(k, a) = (k >> (p - a)) & 1

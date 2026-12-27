@@ -13,7 +13,7 @@ H(u) = J\,Z_1 Z_2 + u_1 X_1 + u_2 Y_1 + u_3 X_2 + u_4 Y_2, \qquad \lvert u_i \rv
 where ``X``, ``Y``, ``Z`` are the spin operators, that is, the Pauli matrices divided by 2. The units are those of ``J = 1``, with ``\hbar = 1``. The target is a CNOT, up to a global phase. We write the problem in a function, to change the duration later.
 
 ```@example tutorial
-using quOC, Plots
+using quOC, MadNLP, NLPModelsIpopt, Plots
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J = 1.0

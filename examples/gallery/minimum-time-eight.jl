@@ -1,4 +1,4 @@
-using quOC
+using quOC, MadNLP
 
 p = 8
 d = fill(2, p)

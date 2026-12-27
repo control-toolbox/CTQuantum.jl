@@ -3,7 +3,7 @@
 `solve` returns a `Solution` of [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), the type of the ecosystem for what a solver finds. It knows its model, and it is read with functions.
 
 ```@example solution
-using quOC, Plots, LinearAlgebra
+using quOC, MadNLP, Plots, LinearAlgebra
 
 qu = @def begin
     t ∈ [0, 4], time

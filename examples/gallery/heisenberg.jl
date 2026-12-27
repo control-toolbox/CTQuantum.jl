@@ -6,7 +6,7 @@
 # An infidelity of $10^{-8}$ is enough here, and `g_target` says so: the solver stops as soon as it is reached, instead of
 # going on to its own tolerance.
 
-using quOC, LinearAlgebra
+using quOC, MadNLP, LinearAlgebra
 include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p, tf, N = 4, 50, 1000                      # spins, final time, intervals

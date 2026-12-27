@@ -7,7 +7,7 @@
 # What is needed to run it again (commit, versions, command, seed) goes to the file of the result, and from there to the page:
 # run it from a clean commit, with QUOC_GALLERY_DIR outside the checkout when several examples are run. With
 # QUOC_GALLERY_RECORDS=DIR, the solves also write their records in DIR.
-using quOC, Printf, SHA, TOML, Dates
+using quOC, MadNLP, NLPModelsIpopt, Printf, SHA, TOML, Dates
 const DEVICE = Symbol(ARGS[1])
 DEVICE in (:cpu, :gpu) || error("the device is cpu or gpu, not $DEVICE")
 DEVICE === :gpu && @eval using CUDA

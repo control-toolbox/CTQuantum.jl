@@ -15,7 +15,7 @@ println("Julia $VERSION, $(Sys.cpu_info()[1].model), $(Threads.nthreads()) threa
 
 section("1. A first gate")
 
-using quOC, LinearAlgebra
+using quOC, MadNLP, NLPModelsIpopt, LinearAlgebra
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J, Ω = 1.0, 1.0                             # coupling, bound on the controls
