@@ -43,11 +43,7 @@ using .Layers: analyze_layers, LayerAnalysis
 export solve, autotune, propagate, propagate_exact, option_table, solver_reserved_options, gpu_available
 export ResolvedOptions
 
-"""
-    quOC
-
-The short name of `CTQuantum`: `quOC.SolveOptions` is `CTQuantum.SolveOptions`.
-"""
+# the short name of the module
 const quOC = CTQuantum
 export quOC
 

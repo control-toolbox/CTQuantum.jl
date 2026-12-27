@@ -8,7 +8,6 @@ The names below are those of CTQuantum.jl. `using CTQuantum` also exports the na
 
 ```@docs
 CTQuantum
-quOC
 solve
 autotune
 propagate
