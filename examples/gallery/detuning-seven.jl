@@ -1,4 +1,4 @@
-using quOC, MadNLP, LinearAlgebra
+using quOC, MadNLP, Mooncake, LinearAlgebra
 include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p, tf, N = 8, 50, 1000                      # sites (the electron and seven nuclei), final time, intervals

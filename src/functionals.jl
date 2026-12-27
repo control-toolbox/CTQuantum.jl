@@ -4,9 +4,8 @@
 # convention: Λ = ∂J/∂conj(Q), dJ = 2 Re Tr(Λ' dQ).
 
 using LinearAlgebra
-using DifferentiationInterface: prepare_gradient, gradient!, prepare_jacobian, jacobian!
+using DifferentiationInterface: check_available, prepare_gradient, gradient!, prepare_jacobian, jacobian!
 using ADTypes: AutoMooncake, AutoForwardDiff, AbstractADType
-import Mooncake
 
 """
     Functional
@@ -191,11 +190,22 @@ end
 
 const DEFAULT_FUNCTIONAL_BACKEND = AutoMooncake(; config = nothing)
 
+# Mooncake is a weak dependency: only the functions of the state written by the user need it
+function _check_functional_backend(backend)
+    check_available(backend) && return nothing
+    what = "a cost or a constraint on the state other than gate_infidelity, transfer_infidelity or expectation (`tf → min` " *
+           "included) needs"
+    throw(ArgumentError(backend isa AutoMooncake ?
+        "$what the package Mooncake for its derivatives, which is not loaded: add `using Mooncake`" :
+        "$what the package of functional_backend = $backend for its derivatives, which is not loaded"))
+end
+
 function FunctionalDiff(f, nout::Integer, q::Integer, n::Integer, k::Integer; backend = DEFAULT_FUNCTIONAL_BACKEND)
     if f isa Functional
         nout == 1 || throw(ArgumentError("a built-in functional has one output, got nout = $nout"))
         return BuiltinDiff(f)
     end
+    _check_functional_backend(backend)
     map = _WMap(f, Int(q), Int(n), Int(k))
     len = q + 2n * k
     w = zeros(len)

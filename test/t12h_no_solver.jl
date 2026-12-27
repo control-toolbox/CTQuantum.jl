@@ -1,11 +1,12 @@
 # The solvers are weak dependencies: `using quOC` loads neither; without one, `autotune` and `propagate` run, and `solve`
-# stops before any work, with the package to load. In a process of its own, since the other tests load both.
+# stops before any work, with the package to load. The same for Mooncake, which only the functions of the state written by
+# the user need. In a process of its own, since the other tests load them.
 using quOC, Test
 
 @testset "without a solver" begin
     code = """
     using quOC
-    loaded() = [n for n in ("MadNLP", "NLPModelsIpopt", "Ipopt") if any(k -> k.name == n, keys(Base.loaded_modules))]
+    loaded() = [n for n in ("MadNLP", "NLPModelsIpopt", "Ipopt", "Mooncake") if any(k -> k.name == n, keys(Base.loaded_modules))]
     qs = @def begin
         t ∈ [0, 4], time
         ψ ∈ C², state
@@ -22,6 +23,14 @@ using quOC, Test
     println("propagate: ", propagate(qs, zeros(1, 8)) !== nothing)
     println("madnlp: ", message(() -> solve(qs; N = 8)))
     println("ipopt: ", message(() -> solve(qs; N = 8, solver = :ipopt)))
+    @eval import NLPModelsIpopt
+    println("builtin: ", message(() -> solve(qs; N = 8, solver = :ipopt, max_iter = 2)))
+    own = @update qs begin
+        abs2(ψ₁(4)) → min, replace
+    end
+    println("own: ", message(() -> solve(own; N = 8, solver = :ipopt)))
+    println("forward: ", message(() -> solve(own; N = 8, solver = :ipopt, max_iter = 2, functional_backend = quOC.AutoForwardDiff())))
+    println("still: ", loaded())
     println("options: ", message(() -> autotune(qs; N = 8, madnlp_options = (; bound_push = 1e-3))))
     """
     out = readchomp(`$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`)
@@ -30,5 +39,8 @@ using quOC, Test
     @test occursin("propagate: true", out)
     @test occursin("madnlp: solver = :madnlp needs the package MadNLP, which is not loaded: add `using MadNLP`", out)
     @test occursin("ipopt: solver = :ipopt needs the package NLPModelsIpopt, which is not loaded: add `using NLPModelsIpopt`", out)
+    @test occursin("builtin: none", out) && occursin("forward: none", out)
+    @test occursin(r"own: .*needs the package Mooncake for its derivatives, which is not loaded: add `using Mooncake`", out)
+    @test !occursin(r"still:.*Mooncake", out)
     @test occursin("options: madnlp_options needs the package MadNLP", out)
 end

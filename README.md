@@ -25,7 +25,7 @@ where each $P_k$ acts on one or two sites and the coefficients $a_k$ are smooth 
 
 - **Direct shooting:** the unknowns of the optimisation problem are $u$ and $v$ only, not the state.
 - **Splitting:** the state is propagated by products of small gates (by default the composition of order 4 of [Blanes and Moan](https://doi.org/10.1016/S0377-0427(01)00492-7)), so it stays unitary and the full Hamiltonian is never formed. Each result is checked against a more accurate propagation, and the time step is refined if needed.
-- **Exact gradients** of the discretised problem, by a hand-written adjoint.
+- **Exact gradients** of the discretised problem, by a hand-written adjoint. A cost of one's own, or a minimum time, also needs `using Mooncake`.
 - **Solvers:** MadNLP or Ipopt, on the CPU, loaded with `using MadNLP` or `using NLPModelsIpopt`. The propagation runs on the CPU or on an NVIDIA GPU.
 
 ## Installation

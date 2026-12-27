@@ -409,6 +409,7 @@ function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _mod
     # vector that gets the warnings shown
     o = solve_options(; kwargs...)
     _check_solver(o)
+    all(f -> f isa Functional, (prob.g, (pt.d for pt in prob.points)...)) || _check_functional_backend(o.functional_backend)
     _check_device(prob, o)
     _check_start(prob, o)
     _check_stall(prob, o)
