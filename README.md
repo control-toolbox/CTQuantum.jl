@@ -33,8 +33,10 @@ where each $P_k$ acts on one or two sites and the coefficients $a_k$ are smooth 
 quOC.jl needs Julia 1.10 or later and is not registered yet. From a clone of this repository:
 
 ```sh
-julia --project -e 'using Pkg; Pkg.instantiate()'
+julia --project=examples -e 'using Pkg; Pkg.instantiate()'
 ```
+
+This environment has quOC.jl and its two solvers, MadNLP and NLPModelsIpopt, which are packages of their own, and runs the examples below and those of `examples/` (Julia 1.11 or later). In another environment, or with Julia 1.10, add the clone with `Pkg.develop(path = "quOC.jl")` and the solver with `Pkg.add("MadNLP")`.
 
 quOC.jl works with MadNLP 0.11.0 or 0.12.0, so it cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
 

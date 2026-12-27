@@ -1,6 +1,6 @@
 # Runs the examples of this folder and stores what the documentation shows: the outcome on a device and the controls.
 #
-#     julia --startup-file=no --project -t 16 examples/gallery/run.jl cpu [name ...]
+#     julia --startup-file=no --project=examples -t 16 examples/gallery/run.jl cpu [name ...]
 #     julia --startup-file=no --project=test/gpu -t 16 examples/gallery/run.jl gpu [name ...]
 #
 # An example is evaluated up to the line `sol = solve(...)`. A short solve comes first, so that the time has no compilation.

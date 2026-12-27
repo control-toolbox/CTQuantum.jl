@@ -8,7 +8,7 @@ quOC.jl solves quantum optimal control problems by direct shooting on the unitar
 - `ext/quOCCUDAExt/`: the kernels that need CUDA.
 - `ext/quOCMadNLPExt.jl`, `ext/quOCIpoptExt.jl`: the calls to the solvers, which are weak dependencies. The rules of their options are in `src/solve.jl`, which names neither.
 - `test/`: `models.jl` (the models of the tests, also those of the measurements quoted in the options), `runtests.jl` (groups `fast` and `slow`, chosen with `QUOC_TEST_GROUP`) and `gpu/`, with its own environment.
-- `docs/`: the documentation, built by `docs/make.jl` (its first lines say how). The page of the options comes from `OPTION_SPECS`, and the pages of the gallery from `examples/gallery/`, with the results of `examples/gallery/run.jl` stored in `docs/results/`: run an example again when its script changes. The mathematical statement of each example is in `docs/problems/`, and its illustration is drawn by `docs/illustrations.jl`: keep both consistent with the script.
+- `docs/`: the documentation, built by `docs/make.jl` (its first lines say how). The page of the options comes from `OPTION_SPECS`, and the pages of the gallery from `examples/gallery/`, with the results of `examples/gallery/run.jl` stored in `docs/results/`: run an example again when its script changes. The examples run in the environment `examples` (quOC and both solvers), or `test/gpu` on a GPU. The mathematical statement of each example is in `docs/problems/`, and its illustration is drawn by `docs/illustrations.jl`: keep both consistent with the script.
 
 ## Conventions
 
