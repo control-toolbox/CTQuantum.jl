@@ -1,5 +1,5 @@
 """
-    quOC.Layers
+    CTQuantum.Layers
 
 The layer analysis: blocks, the candidate layouts,
 the conflict graphs and all their minimum colourings, the order of the classes,
@@ -14,7 +14,7 @@ hold more than one distinct layout.
 module Layers
 
 using LinearAlgebra, Random
-using ..quOC: quHamiltonian, Term, nterms, dimension
+using ..CTQuantum: quHamiltonian, Term, nterms, dimension
 
 export analyze_layers, LayerAnalysis
 

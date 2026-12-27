@@ -5,37 +5,37 @@
 # from it; the struct below holds the same defaults (a test checks the names and the defaults against the specs),
 # and `solve_options` the checks.
 
-# the keys that quOC sets itself in the options of MadNLP and of Ipopt, and the quOC option that sets each (an
-# entry of `madnlp_options` or `ipopt_options` with one of these keys is an error that names the quOC option)
+# the keys that CTQuantum sets itself in the options of MadNLP and of Ipopt, and the CTQuantum option that sets each (an
+# entry of `madnlp_options` or `ipopt_options` with one of these keys is an error that names the CTQuantum option)
 const MADNLP_SET_BY_QUOC = Dict{Symbol,String}(
-    :hessian_approximation => "nothing: quOC fixes it (CompactLBFGS, the quasi-Newton approximation)",
-    :kkt_system => "nothing: quOC fixes it (SparseKKTSystem)",
+    :hessian_approximation => "nothing: CTQuantum fixes it (CompactLBFGS, the quasi-Newton approximation)",
+    :kkt_system => "nothing: CTQuantum fixes it (SparseKKTSystem)",
     :linear_solver => "linear_solver",
-    :tol => "tol", :acceptable_tol => "tol (quOC sets acceptable_tol = tol)",
+    :tol => "tol", :acceptable_tol => "tol (CTQuantum sets acceptable_tol = tol)",
     :acceptable_iter => "tol (the acceptable stop is off)",
     :max_iter => "max_iter", :max_wall_time => "max_time",
     :quasi_newton_options => "lbfgs_history, lbfgs_init and lbfgs_init_value",
     :barrier => "barrier and mu_init",
-    :dual_initialized => "nothing: quOC sets it for the warm start of a refinement stage (substeps = :auto)",
-    # quOC's rules assume MadNLP's defaults of these: lbfgs_init_value = :auto inverts the objective scale
+    :dual_initialized => "nothing: CTQuantum sets it for the warm start of a refinement stage (substeps = :auto)",
+    # CTQuantum's rules assume MadNLP's defaults of these: lbfgs_init_value = :auto inverts the objective scale
     # (nlp_scaling_max_gradient = 100), the barriers use barrier_tol_factor = 10
     :nlp_scaling => "nothing: lbfgs_init_value = :auto assumes MadNLP's objective scaling",
     :nlp_scaling_max_gradient => "nothing: lbfgs_init_value = :auto assumes MadNLP's objective scaling",
-    :barrier_tol_factor => "nothing: the barrier updates of quOC assume MadNLP's barrier_tol_factor = 10",
+    :barrier_tol_factor => "nothing: the barrier updates of CTQuantum assume MadNLP's barrier_tol_factor = 10",
     :print_level => "print_level", :intermediate_callback => "callback (and stall_window, lbfgs_reset)",
     :bound_mult_init_val => "bound_mult_init",
     # an option of MadNLP 0.12: a set of options (the refinement, the scaling, ...) that the check of the keys does not see
-    :preset => "nothing: quOC keeps MadNLP's default preset; pass the options of the preset one by one")
+    :preset => "nothing: CTQuantum keeps MadNLP's default preset; pass the options of the preset one by one")
 const IPOPT_SET_BY_QUOC = Dict{Symbol,String}(
-    :hessian_approximation => "nothing: quOC fixes it (limited-memory)",
+    :hessian_approximation => "nothing: CTQuantum fixes it (limited-memory)",
     :limited_memory_max_history => "lbfgs_history", :limited_memory_initialization => "lbfgs_init",
-    :tol => "tol", :acceptable_tol => "tol (quOC sets acceptable_tol = tol)",
+    :tol => "tol", :acceptable_tol => "tol (CTQuantum sets acceptable_tol = tol)",
     :acceptable_iter => "tol (the acceptable stop is off)", :max_iter => "max_iter", :max_wall_time => "max_time",
     :mu_init => "mu_init", :bound_mult_init_val => "bound_mult_init", :print_level => "print_level",
     :callback => "callback", :x0 => "u0 and v0",
-    :y0 => "nothing: quOC sets it for the warm start of a refinement stage (substeps = :auto)",
-    :zL0 => "nothing: quOC sets it for the warm start of a refinement stage (substeps = :auto)",
-    :zU0 => "nothing: quOC sets it for the warm start of a refinement stage (substeps = :auto)")
+    :y0 => "nothing: CTQuantum sets it for the warm start of a refinement stage (substeps = :auto)",
+    :zL0 => "nothing: CTQuantum sets it for the warm start of a refinement stage (substeps = :auto)",
+    :zU0 => "nothing: CTQuantum sets it for the warm start of a refinement stage (substeps = :auto)")
 
 const OPTION_GROUPS = ("discretisation", "device/kernels", "NLP solver", "robustness", "start", "output")
 
@@ -52,7 +52,7 @@ const OPTION_SPECS = [
     _spec(:solver, :madnlp, (:madnlp, :ipopt), "NLP solver",
           "The NLP solver: MadNLP (`CompactLBFGS`, `SparseKKTSystem`) or Ipopt (limited memory). " *
           "When to change: Ipopt as a second opinion where MadNLP stalls (both are run in robustness studies); " *
-          "with quOC's default settings neither is uniformly better (same order of iterations and time per " *
+          "with CTQuantum's default settings neither is uniformly better (same order of iterations and time per " *
           "iteration); MadNLP converges on the B4 gates where Ipopt stalls (`p = 3` to 5), and on the B5(a) chains " *
           "Ipopt was 1.4 to 15 times faster, with MUMPS in MadNLP (not measured again with `LDLSolver`). `barrier`, " *
           "`linear_solver`, `lbfgs_init_value`, `lbfgs_reset` and `stall_window` are MadNLP only."),
@@ -255,18 +255,18 @@ const OPTION_SPECS = [
           "but lost convergences on B4 gates, hence not the default."),
     _spec(:madnlp_options, nothing, (nothing, "a NamedTuple or a Dict"), "NLP solver",
           "Further options passed to MadNLP as they are (with `solver = :madnlp` only, else an error), e.g. " *
-          "`madnlp_options = (; bound_push = 1e-3)`. A key that quOC sets is an error naming the quOC option to use " *
+          "`madnlp_options = (; bound_push = 1e-3)`. A key that CTQuantum sets is an error naming the CTQuantum option to use " *
           "instead; the reserved keys are `solver_reserved_options(:madnlp)`. MadNLP ignores an unknown " *
-          "key silently at `print_level = 0`, so quOC checks each key against the options of MadNLP (its own, those of the " *
+          "key silently at `print_level = 0`, so CTQuantum checks each key against the options of MadNLP (its own, those of the " *
           "linear solver in use and of the iterative refinement): an unknown key is an error that lists the options " *
           "at most two edits away or sharing a prefix of at least 4 characters. The feasibility fallback of MadNLP 0.12 " *
           "(`feasibility_fallback`) is off unless set here: `max_iter` does not bound its iterations."),
     _spec(:ipopt_options, nothing, (nothing, "a NamedTuple or a Dict"), "NLP solver",
           "Further options passed to Ipopt as they are (with `solver = :ipopt` only, else an error), e.g. " *
-          "`ipopt_options = (; mu_strategy = \"adaptive\")`. A key that quOC sets is an error naming the quOC option; " *
+          "`ipopt_options = (; mu_strategy = \"adaptive\")`. A key that CTQuantum sets is an error naming the CTQuantum option; " *
           "the reserved keys are `solver_reserved_options(:ipopt)`. The MadNLP-only options have Ipopt " *
           "counterparts here where Ipopt has one: `barrier` ~ `mu_strategy`, `linear_solver` ~ `linear_solver` " *
-          "(the Julia build ships MUMPS only). quOC sets Ipopt's `sb = \"yes\"` (no banner) unless given here. Each key and " *
+          "(the Julia build ships MUMPS only). CTQuantum sets Ipopt's `sb = \"yes\"` (no banner) unless given here. Each key and " *
           "value is checked by Ipopt before the solve: an unknown key, or a value Ipopt refuses, is an error; a value must be an " *
           "integer, a real or a string (other reals are converted to `Float64`, other strings to `String`; a Symbol, " *
           "which Ipopt would drop, is an error)."),
@@ -372,8 +372,8 @@ option_table() = collect(OPTION_SPECS)
 """
     solver_reserved_options(solver::Symbol) -> Dict{Symbol,String}
 
-The keys of `madnlp_options` (`solver = :madnlp`) or `ipopt_options` (`solver = :ipopt`) that quOC sets itself, each
-with the quOC option to use instead (a string starting with `"nothing: "` when no quOC option sets it and it cannot be
+The keys of `madnlp_options` (`solver = :madnlp`) or `ipopt_options` (`solver = :ipopt`) that CTQuantum sets itself, each
+with the CTQuantum option to use instead (a string starting with `"nothing: "` when no CTQuantum option sets it and it cannot be
 passed). Passing one of these keys is an error; every other key of the solver is passed
 as it is.
 """
@@ -416,7 +416,7 @@ const _GROUP_IDS = Dict("discretisation" => "discretisation", "device/kernels" =
 function _options_page()
     io = IOBuffer()
     print(io, """
-    # [Options](@id solve-options)
+    # [Options](@id quoc-solve-options)
 
     The $(length(OPTION_SPECS)) options of `solve`, besides the number of intervals `N`. All are keywords, also accepted by
     `autotune`. None is needed for a first call. This page is made from `option_table()`, which gives the same list as data.
@@ -442,7 +442,7 @@ function _options_page()
     2. For a short trial: `substeps = 1, verify = false`, a small `max_iter` (below `retry_after` it also disables `retry`) and a `max_time`.
     3. Change one option at a time, and compare `infos(sol)[:options]`, `iterations(sol)` and `infos(sol)[:timings]`.
     4. The options of MadNLP and Ipopt that are not below go through `madnlp_options` and `ipopt_options`.
-       `solver_reserved_options(:madnlp)` lists those that quOC.jl sets itself, with the option to use instead.
+       `solver_reserved_options(:madnlp)` lists those that CTQuantum.jl sets itself, with the option to use instead.
 
     The descriptions give measurements on the models of `test/models.jl`, from records kept outside the
     repository: B0 and B1 are NV centres of dimension 4 and
@@ -452,7 +452,7 @@ function _options_page()
     for g in OPTION_GROUPS
         specs = filter(s -> s.group == g, OPTION_SPECS)
         title = g == "device/kernels" ? "Device and kernels" : uppercasefirst(g)
-        print(io, "\n## [", title, "](@id solve-options-", _GROUP_IDS[g], ")\n\n| Option | Default | Allowed |\n| --- | --- | --- |\n")
+        print(io, "\n## [", title, "](@id quoc-solve-options-", _GROUP_IDS[g], ")\n\n| Option | Default | Allowed |\n| --- | --- | --- |\n")
         for s in specs
             print(io, "| `", s.name, "` | ", _fmt_default(s.default), " | ", _fmt_allowed(s.allowed), " |\n")
         end
@@ -519,7 +519,7 @@ end
 
 @doc _options_doc() SolveOptions
 
-# the passthrough options as a Dict of Symbol keys; an error for a key that quOC sets
+# the passthrough options as a Dict of Symbol keys; an error for a key that CTQuantum sets
 function _passthrough(x, name::Symbol, set::Dict{Symbol,String})
     x === nothing && return Dict{Symbol,Any}()
     x isa NamedTuple || x isa AbstractDict ||
@@ -529,8 +529,8 @@ function _passthrough(x, name::Symbol, set::Dict{Symbol,String})
         haskey(set, k) || continue
         what = set[k]
         throw(ArgumentError(startswith(what, "nothing: ") ?
-            "$name: `$k` is set by quOC and cannot be passed ($(chopprefix(what, "nothing: ")))" :
-            "$name: `$k` is set by quOC from its option(s) $what; use solve(qu; $(first(split(what, r"[ ,]"))) = ...) instead"))
+            "$name: `$k` is set by CTQuantum and cannot be passed ($(chopprefix(what, "nothing: ")))" :
+            "$name: `$k` is set by CTQuantum from its option(s) $what; use solve(qu; $(first(split(what, r"[ ,]"))) = ...) instead"))
     end
     return d
 end

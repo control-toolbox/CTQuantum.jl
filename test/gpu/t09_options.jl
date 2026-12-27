@@ -5,18 +5,18 @@
 # gives the choices of solve on the device. Included by runtests_gpu.jl.
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, GateFunctional
+using CTQuantum: quProblem, GateFunctional
 import Main.TestModels as B
 
-const XO = Base.get_extension(quOC, :quOCCUDAExt)
+const XO = Base.get_extension(CTQuantum, :CTQuantumCUDAExt)
 
-_gate_problem(m; N = 4) = (n = quOC.dimension(m);
+_gate_problem(m; N = 4) = (n = CTQuantum.dimension(m);
     quProblem(m; N, tf = 2.0, g = GateFunctional(Matrix{ComplexF64}(I, n, n)), ulo = fill(-1.0, m.m), uup = fill(1.0, m.m)))
 
 # the gradient at the start and the GPU configuration launched, for the GPU settings `knobs` (the others left to the Refs)
 function _grad_cfg(prob; backward_kernel = :auto, layout = :auto, knobs...)
-    nlp = quOC.quNLPModel(prob; substeps = 1, device = :gpu, backward_kernel, layout, gpu_knobs = (; knobs...))
-    e = quOC._backward!(nlp, nlp.meta.x0)
+    nlp = CTQuantum.quNLPModel(prob; substeps = 1, device = :gpu, backward_kernel, layout, gpu_knobs = (; knobs...))
+    e = CTQuantum._backward!(nlp, nlp.meta.x0)
     return copy(e.g), XO.gpu_resolved(nlp.P)
 end
 
@@ -50,7 +50,7 @@ _rel(a, b) = norm(a - b) / norm(b)
     before = XO.K2A_BWD_WARP_CALLS[]
     g, c = _grad_cfg(p4; backward_kernel = :k2a, k2a_warp_kernel = false, k2a_workgroup = 32, k2a_cols_per_item = 4)
     @test XO.K2A_BWD_WARP_CALLS[] == before && _rel(g, g0) <= 1e-12
-    @test all(x -> x.workgroup == min(32, quOC._bwd_wg(x.D)), c.k2a_workgroup)
+    @test all(x -> x.workgroup == min(32, CTQuantum._bwd_wg(x.D)), c.k2a_workgroup)
     # k2a_skip_max_D: the D = 6 drift-only block of B4 skipped (default 12) or kept by the warp kernel
     # and cleared (0), or skipped at every size (typemax): the same gradient
     for d in (0, 6, typemax(Int))
@@ -86,18 +86,18 @@ end
         XO.K2B_BWD_THREADS[] = 32
         @test _grad_cfg(p4)[2].backward.threads == 32                        # the Ref decides by default
         @test _grad_cfg(p4; gpu_threads_backward = 128)[2].backward.threads == 128   # the option overrides it
-        quOC.FORWARD_2B_ON[] = false
+        CTQuantum.FORWARD_2B_ON[] = false
         @test _grad_cfg(p4)[2].forward.kernel === :k2a
         @test _grad_cfg(p4; forward_kernel = :auto)[2].forward.kernel === :k2b
         # through solve: the options given are explicit, the others follow the Refs
-        r = quOC.solve_problem(p4; device = :gpu, substeps = 1, max_iter = 2, verify = false)
+        r = CTQuantum.solve_problem(p4; device = :gpu, substeps = 1, max_iter = 2, verify = false)
         @test r.options.forward_kernel === :k2a && r.options.gpu_threads_backward == 32
         @test occursin("FORWARD_2B_ON", r.options.rules.forward_kernel)
-        r = quOC.solve_problem(p4; device = :gpu, substeps = 1, max_iter = 2, verify = false, gpu_threads_backward = 64)
+        r = CTQuantum.solve_problem(p4; device = :gpu, substeps = 1, max_iter = 2, verify = false, gpu_threads_backward = 64)
         @test r.options.forward_kernel === :k2a && r.options.gpu_threads_backward == 64
     finally
         XO.K2B_BWD_THREADS[] = 0
-        quOC.FORWARD_2B_ON[] = true
+        CTQuantum.FORWARD_2B_ON[] = true
     end
 end
 
@@ -106,8 +106,8 @@ end
         ("(2a) backward", (; backward_kernel = :k2a, k2a_skip_max_D = 0)))
     p4 = _gate_problem(B.b4(6))
     o = (; substeps = 1, max_iter = 5, verify = false, kw...)
-    a = quOC.autotune(p4; device = :gpu, o...)
-    r = quOC.solve_problem(p4; device = :gpu, o...)
+    a = CTQuantum.autotune(p4; device = :gpu, o...)
+    r = CTQuantum.solve_problem(p4; device = :gpu, o...)
     @test keys(a) == keys(r.options)
     for k in keys(a)
         k === :lbfgs_init_value && continue                       # from a gradient with atomics: to rounding
@@ -123,10 +123,10 @@ end
 # a stage that starts at g_target runs no solver: its options are still those of a solve, and the result is verified
 @testset "g_target on the device" begin
     p4 = _gate_problem(B.b4(6))
-    r0 = quOC.solve_problem(p4; device = :gpu, substeps = 1, max_iter = 20, retry = :none)
-    r = quOC.solve_problem(p4; device = :gpu, substeps = 1, u0 = r0.u, g_target = 1.0001 * r0.g)
+    r0 = CTQuantum.solve_problem(p4; device = :gpu, substeps = 1, max_iter = 20, retry = :none)
+    r = CTQuantum.solve_problem(p4; device = :gpu, substeps = 1, u0 = r0.u, g_target = 1.0001 * r0.g)
     @test r.status === :target && r.converged && r.iterations == 0 && r.verification.g_exact <= 1.0001 * r0.g
     @test r.options.backward_kernel === r0.options.backward_kernel && r.options.gpu_threads_backward == r0.options.gpu_threads_backward
-    s = quOC.solve_problem(p4; device = :gpu, substeps = 1, g_target = 1.0001 * r0.g, retry = :none)
+    s = CTQuantum.solve_problem(p4; device = :gpu, substeps = 1, g_target = 1.0001 * r0.g, retry = :none)
     @test s.status === :target && 0 < s.iterations <= 20
 end

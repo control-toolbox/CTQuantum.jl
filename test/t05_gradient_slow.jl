@@ -6,7 +6,7 @@
 # and the best layout with L ≥ 2. check_T5 is defined in t05_gradient.jl.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, Propagator, analyze_layers
+using CTQuantum: quProblem, Propagator, analyze_layers
 import Main.TestModels as B
 
 

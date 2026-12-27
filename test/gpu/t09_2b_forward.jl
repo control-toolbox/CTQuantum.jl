@@ -7,10 +7,10 @@
 # standard layouts. Included by runtests_gpu.jl after t09_ka2a_forward.jl (t9_check, best_L2_of).
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: Propagator, quProblem, PointCondition, propagate!
+using CTQuantum: Propagator, quProblem, PointCondition, propagate!
 import Main.TestModels as B
 
-const X2B = Base.get_extension(quOC, :quOCCUDAExt)
+const X2B = Base.get_extension(CTQuantum, :CTQuantumCUDAExt)
 
 """States of (2b) against the array path, and whether (2b) ran (the pass counter moved)."""
 function t9_2b_check(name, model; layout, composition = :bm4, substeps = 1)
@@ -23,7 +23,7 @@ end
         (("T1 mixed dimensions", t9_mixed_model()), ("B0", B.b0()), ("B1", B.b1()), ("B4 p=6", B.b4(6)),
          ("B4 p=9", B.b4(9)), ("B5(a) p=8", B.b5a(8)), ("B5(a) p=10", B.b5a(10)), ("B2(b) p=4", B.b2b(4)),
          ("B5(b) p=4", B.b5b(4))), comp in (:bm4, :strang)
-    big = quOC.dimension(model) >= 512
+    big = CTQuantum.dimension(model) >= 512
     for (label, layout) in (("best L ≥ 2", :L2), ("standard", :standard), ("selected", :auto))
         lay = layout === :L2 ? best_L2_of(model) : layout
         for s in (big ? (1,) : (1, 2))
@@ -40,7 +40,7 @@ end
 
 @testset "T9 (2b): merged phases across intervals (diagonal outer class), and the θ fallback" begin
     model = diag_control_chain()
-    an = quOC.analyze_layers(model)
+    an = CTQuantum.analyze_layers(model)
     ib = best_L2(an)
     cls = an.candidates[ib].classes
     d = findfirst(C -> all(b -> b.diagonal, C), cls)

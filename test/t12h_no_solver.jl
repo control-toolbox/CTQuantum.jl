@@ -1,11 +1,11 @@
-# The solvers are weak dependencies: `using quOC` loads neither; without one, `autotune` and `propagate` run, and `solve`
+# The solvers are weak dependencies: `using CTQuantum` loads neither; without one, `autotune` and `propagate` run, and `solve`
 # stops before any work, with the package to load. The same for Mooncake, which only the functions of the state written by
 # the user need. In a process of its own, since the other tests load them.
-using quOC, Test
+using CTQuantum, Test
 
 @testset "without a solver" begin
     code = """
-    using quOC
+    using CTQuantum
     loaded() = [n for n in ("MadNLP", "NLPModelsIpopt", "Ipopt", "Mooncake") if any(k -> k.name == n, keys(Base.loaded_modules))]
     qs = @def begin
         t ∈ [0, 4], time
@@ -29,7 +29,7 @@ using quOC, Test
         abs2(ψ₁(4)) → min, replace
     end
     println("own: ", message(() -> solve(own; N = 8, solver = :ipopt)))
-    println("forward: ", message(() -> solve(own; N = 8, solver = :ipopt, max_iter = 2, functional_backend = quOC.AutoForwardDiff())))
+    println("forward: ", message(() -> solve(own; N = 8, solver = :ipopt, max_iter = 2, functional_backend = CTQuantum.AutoForwardDiff())))
     println("still: ", loaded())
     println("options: ", message(() -> autotune(qs; N = 8, madnlp_options = (; bound_push = 1e-3))))
     """

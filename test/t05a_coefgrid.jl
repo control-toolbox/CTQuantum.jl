@@ -6,8 +6,8 @@
 # unmerged diagonal classes, two adjoints with an internal point constraint, s = 2.
 
 using Test, LinearAlgebra, Random
-using quOC: Term, quHamiltonian, quProblem, PointCondition, Propagator, propagate!, analyze_layers, substep, ngates
-using quOC: BackwardWork, backward!, point_indices
+using CTQuantum: Term, quHamiltonian, quProblem, PointCondition, Propagator, propagate!, analyze_layers, substep, ngates
+using CTQuantum: BackwardWork, backward!, point_indices
 import Main.TestModels as B
 
 """

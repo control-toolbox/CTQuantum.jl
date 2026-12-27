@@ -1,6 +1,6 @@
-# [With an agent](@id solve-agents)
+# [With an agent](@id quoc-solve-agents)
 
-This page is for a program, or a language model, that writes and calls quOC.jl on its own. It is a summary that can be given as it is in a prompt, with [Defining a problem](@ref problem) and [Options](@ref solve-options).
+This page is for a program, or a language model, that writes and calls CTQuantum.jl on its own. It is a summary that can be given as it is in a prompt, with [Defining a problem](@ref quoc-problem) and [Options](@ref quoc-solve-options).
 
 ## The contract
 
@@ -11,7 +11,7 @@ This page is for a program, or a language model, that writes and calls quOC.jl o
 5. `print_level = 0` by default: nothing is printed except warnings.
 
 ```@example agents
-using quOC, MadNLP
+using CTQuantum, MadNLP
 first(option_table(), 2)
 ```
 

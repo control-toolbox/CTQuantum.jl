@@ -6,15 +6,15 @@
 # interval r c, and the dense cost n + 2.5 n^2 / ncol are checked against numbers worked out by hand.
 
 using Test
-using quOC: analyze_layers
+using CTQuantum: analyze_layers
 import Main.TestModels as B
-const LL = quOC.Layers
-const RR = LL.nsubsteps(quOC.DEFAULT_COMPOSITION)       # 6 under BM4
+const LL = CTQuantum.Layers
+const RR = LL.nsubsteps(CTQuantum.DEFAULT_COMPOSITION)       # 6 under BM4
 
 # These are the references of grouping = :drift (hand-counted costs, the fixtures of an
 # independent script, the structure of its blocks): pinned to it since :support became the
 # default. An explicit `grouping` of a test still wins.
-@isdefined(al_drift) || (al_drift(m; kw...) = quOC.analyze_layers(m; merge((; grouping = :drift), (; kw...))...))
+@isdefined(al_drift) || (al_drift(m; kw...) = CTQuantum.analyze_layers(m; merge((; grouping = :drift), (; kw...))...))
 
 # A class as the sorted list of its blocks (sites, terms, D; D = 0 for a diagonal block).
 shape(C) = sort([(b.sites, b.terms, b.diagonal ? 0 : b.D) for b in C])
@@ -53,7 +53,7 @@ end
                     [:drift, :drift, :control], [4, 1, 2], 1, 8)
         # dense, with its measured host work, one block of columns on the CPU, one
         # BLAS thread: 43.5 > 36 = 6 * 6, so the split layout (measured on one thread: dense/split 1.02)
-        L = quOC.Layers
+        L = CTQuantum.Layers
         d = an.candidates[findfirst(c -> c.family.kind === :dense, an.candidates)]
         @test d.per_interval == L.dense_interval_cost(4, 4; K = 5)
         @test 43 < L.dense_interval_cost(4, 4; K = 5, blas = 1) < 44
@@ -80,7 +80,7 @@ end
         # fewer with more), selected (measured dense/split 0.77); with 16 blocks of columns
         # 293 > 90: the split layout (measured dense/split 2.41 with 16 threads)
         sel = an.candidates[an.selected]
-        @test sel.family.kind === :dense && sel.per_interval == quOC.Layers.dense_interval_cost(12, 12; K = 9)
+        @test sel.family.kind === :dense && sel.per_interval == CTQuantum.Layers.dense_interval_cost(12, 12; K = 9)
         an16 = al_drift(B.b1(); nblocks = 16)
         @test an16.candidates[an16.selected].family.kind !== :dense && an16.candidates[an16.selected].per_interval == RR * 15
         # with one column the dense host work is not shared and the split layout is selected

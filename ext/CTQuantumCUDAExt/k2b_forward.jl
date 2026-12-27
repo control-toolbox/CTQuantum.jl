@@ -10,7 +10,7 @@
 # table per phase entry of the sequence) and applied by one coalesced load per entry
 # (recomputed in every block they were 29 to 71 % of the pass).
 
-using quOC: Op, SWEEP, DeviceTables, substep
+using CTQuantum: Op, SWEEP, DeviceTables, substep
 
 # entry kinds of the flattened sequence
 const K2B_GATE = Int32(1)
@@ -356,14 +356,14 @@ _k2b_fits(lay) = 16 * lay.n <= CUDA.attribute(CUDA.device(), CUDA.DEVICE_ATTRIBU
                  all(b -> b.D <= K2B_DMAX, lay.blocks)
 
 # the (2b) forward reads the phase table whenever it runs, the (2b) backward as well
-quOC._forward_phase_table(::CUDABackend, lay, forward_kernel::Symbol) = forward_kernel !== :k2a && _k2b_fits(lay)
-quOC._backward_phase_table(::CUDABackend, P) = P.backward_kernel !== :k2a && k2b_bwd_reason(P) === nothing
+CTQuantum._forward_phase_table(::CUDABackend, lay, forward_kernel::Symbol) = forward_kernel !== :k2a && _k2b_fits(lay)
+CTQuantum._backward_phase_table(::CUDABackend, P) = P.backward_kernel !== :k2a && k2b_bwd_reason(P) === nothing
 
-quOC._out_of_device_memory(::CUDA.OutOfGPUMemoryError) = true
+CTQuantum._out_of_device_memory(::CUDA.OutOfGPUMemoryError) = true
 
 # the memory that an allocation can take: free on the device, or held by the pool of CUDA.jl and not used, within the
 # hard limit of CUDA.jl. `collect`: after a garbage collection
-function quOC._device_free_memory(::CUDABackend; collect::Bool = false)
+function CTQuantum._device_free_memory(::CUDABackend; collect::Bool = false)
     collect && (GC.gc(true); CUDA.reclaim())
     used, cached = coalesce(CUDA.used_memory(), 0), coalesce(CUDA.cached_memory(), 0)
     free = CUDA.free_memory() + max(cached - used, 0)
@@ -424,12 +424,12 @@ function forward_2b!(Q, DT::DeviceTables, ops::Vector{Op}, stored::AbstractVecto
              (:k2b_S, n, k, data.M))::CuArray{ComplexF64,3}
     shmem = 16 * n
     PH = k2b_phase_table!(DT, data)
-    tk = quOC._knob(DT, :gpu_threads_forward, K2B_FWD_THREADS[])::Int              # option gpu_threads_forward
+    tk = CTQuantum._knob(DT, :gpu_threads_forward, K2B_FWD_THREADS[])::Int              # option gpu_threads_forward
     T = tk > 0 ? tk : k2b_threads(n, k2b_maxD(DT))
     # the sizes by rows depend on the layout, T, the threshold and the study Ref only: computed once per such key
-    dmin = quOC._knob(DT, :forward_rows_min_D, K2B_FWD_DROW_REF[])::Int       # internal setting
+    dmin = CTQuantum._knob(DT, :forward_rows_min_D, K2B_FWD_DROW_REF[])::Int       # internal setting
     rows = get!(() -> Val(k2b_fwd_rows(DT.host.layout, T; dmin)), DT.cache, (:k2b_rows, T, dmin, K2B_FWD_NGRULE[]))
-    DT.cache[:launched_forward] = (; kernel = :k2b, threads = T, rows = quOC._dval(rows))
+    DT.cache[:launched_forward] = (; kernel = :k2b, threads = T, rows = CTQuantum._dval(rows))
     kern = @cuda launch = false always_inline = true k2b_forward_kernel!(Q2, S, DT.G, PH, data.seq, data.bases, data.offs,
         data.blk, data.Dk, Int32(n), data.nseq, Val(data.DS), rows)
     shmem > 48 * 1024 && (CUDA.attributes(kern.fun)[CUDA.FUNC_ATTRIBUTE_MAX_DYNAMIC_SHARED_SIZE_BYTES] = shmem)

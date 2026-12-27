@@ -1,10 +1,10 @@
-# [Solve](@id solve-overview)
+# [Solve](@id quoc-solve-overview)
 
 ```julia
 sol = solve(qu; N = 250, options...)
 ```
 
-`qu` is the [model](@ref problem) and `N` the number of intervals on which the controls are constant. The [options](@ref solve-options) are all keywords, and the defaults are meant to work.
+`qu` is the [model](@ref quoc-problem) and `N` the number of intervals on which the controls are constant. The [options](@ref quoc-solve-options) are all keywords, and the defaults are meant to work.
 
 ## What it does
 
@@ -19,7 +19,7 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 
 ## The result
 
-`sol` is a `Solution` of OptimalControlModels.jl, read with its functions, all in the terms of the model (see [The solution](@ref solve-solution) for the state, the costate and the multipliers):
+`sol` is a `Solution` of OptimalControlModels.jl, read with its functions, all in the terms of the model (see [The solution](@ref quoc-solve-solution) for the state, the costate and the multipliers):
 
 | Function | Value |
 | --- | --- |
@@ -32,7 +32,7 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 | `state(sol)`, `costate(sol)` | The state and the costate, functions of the time |
 | `multiplier(sol, label)` | The multipliers of a constraint |
 | `iterations(sol)` | The iterations of all the solves made |
-| `infos(sol)` | What is specific to quOC.jl, below |
+| `infos(sol)` | What is specific to CTQuantum.jl, below |
 
 `infos(sol)` is a dictionary. Its main entries:
 
@@ -76,7 +76,7 @@ The check counts in the time of the solve because it is a part of the stopping c
 `autotune` returns the options that `solve` would use, without solving:
 
 ```@example overview
-using quOC, MadNLP
+using CTQuantum, MadNLP
 qu = @def begin
     t ∈ [0, 20], time
     ψ ∈ C² ⊗ C², state

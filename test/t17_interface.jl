@@ -1,9 +1,9 @@
-# The public functions on the models of OptimalControlModels (src/interface.jl): `using quOC` is enough, the solve is that of
+# The public functions on the models of OptimalControlModels (src/interface.jl): `using CTQuantum` is enough, the solve is that of
 # the same problem written with the internal types, and the results are in the terms of the model.
 
 module InterfaceTests
 
-using quOC, Test, LinearAlgebra, Random
+using CTQuantum, Test, LinearAlgebra, Random
 import Main.TestModels as B
 
 const CNOT = ComplexF64[1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
@@ -44,8 +44,8 @@ flip() = @def begin
 end
 
 @testset "exported names" begin
-    @test all(n -> n in names(quOC), (:solve, :autotune, :propagate, :propagate_exact, :option_table, Symbol("@def"), :gate_infidelity))
-    @test !any(n -> n in names(quOC), (:SolveResult, :quProblem, :quHamiltonian, :Term, :solve_problem, :StateTransfer, :quNLPModel))
+    @test all(n -> n in names(CTQuantum), (:solve, :autotune, :propagate, :propagate_exact, :option_table, Symbol("@def"), :gate_infidelity))
+    @test !any(n -> n in names(CTQuantum), (:SolveResult, :quProblem, :quHamiltonian, :Term, :solve_problem, :StateTransfer, :quNLPModel))
 end
 
 @testset "the same solve as with the internal types: $name" for (name, model, def, tf) in (
@@ -54,8 +54,8 @@ end
     kw = (; threaded = false, max_iter = 900)              # B5(a) does not converge within it
     box = (; ulo = fill(-1.0, m), uup = fill(1.0, m))
     us = 0.5 .* sin.((1:m) .+ range(0, 3; length = N)')
-    V = propagate_exact(quOC.quProblem(model; N, tf, g = (v, Q) -> 0.0), us, Float64[]).qN
-    a = quOC.solve_problem(quOC.quProblem(model; N, tf, g = quOC.GateFunctional(V), box...); kw...)
+    V = propagate_exact(CTQuantum.quProblem(model; N, tf, g = (v, Q) -> 0.0), us, Float64[]).qN
+    a = CTQuantum.solve_problem(CTQuantum.quProblem(model; N, tf, g = CTQuantum.GateFunctional(V), box...); kw...)
     r = solve(def(V, tf); N, kw...)
     @info "the same solve, $name" status(r) a.status objective(r) a.g iterations(r) a.total_iterations
     @test r isa Solution && status(r) == a.status && isapprox(objective(r), a.g; atol = 1e-8)
@@ -92,7 +92,7 @@ end
     c, u = infos(r)[:constraints], values(control(r))
     @test Set(keys(c)) == labels && :box in labels && :third in labels && :detuning in labels
     @test c[:box] == u[1:2, :] && c[:third] == u[3:3, :] && c[:detuning] == [variable(r)]
-    # what quOC adds to a solution, documented in `solve`
+    # what CTQuantum adds to a solution, documented in `solve`
     @test Set(keys(infos(r))) == Set([:verification, :exact_check, :constraints, :options, :refined, :substeps, :history, :solver_status,
                                       :last_iterations, :optimality, :primal_infeasibility, :timings, :passes, :counters, :drift,
                                       :layout, :analysis, :active_path, :solver_multipliers])
@@ -102,7 +102,7 @@ end
         @test_throws ArgumentError autotune(ql; N, kw...)
         @test_throws ArgumentError solve(ql; N, max_iter = 2, retry = :none, kw...)
     end
-    @test autotune(ql; N, u0 = [zeros(2, N); fill(0.5, 1, N)], v0 = -1.0) isa quOC.ResolvedOptions
+    @test autotune(ql; N, u0 = [zeros(2, N); fill(0.5, 1, N)], v0 = -1.0) isa CTQuantum.ResolvedOptions
 end
 
 @testset "a Hamiltonian that depends on the time" begin
@@ -170,9 +170,9 @@ end
     @test_throws ArgumentError solve(free; N = 20, v0 = 0.5)           # before the initial time
     @test_throws DimensionMismatch solve(free; N = 20, v0 = [4.0, 5.0])
     # a solve that ends at a final time that is not after the initial one is an error, with the status of the solver
-    prob = quOC.convert_problem(free; N = 20)
-    s = quOC.solve_problem(prob; v0 = [5.0], max_iter = 1, substeps = 1, verify = false)
-    e = try quOC.build_solution(free, prob, quOC._with(s; v = [1 - 1e-8])) catch err; err end
+    prob = CTQuantum.convert_problem(free; N = 20)
+    s = CTQuantum.solve_problem(prob; v0 = [5.0], max_iter = 1, substeps = 1, verify = false)
+    e = try CTQuantum.build_solution(free, prob, CTQuantum._with(s; v = [1 - 1e-8])) catch err; err end
     @test e isa ErrorException && occursin("max_iter", e.msg) && occursin("not after the initial time", e.msg)
     r = solve(free; N = 20, v0 = 5.0)
     @test successful(r)

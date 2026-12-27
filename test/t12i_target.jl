@@ -1,6 +1,6 @@
 # The option g_target: the stop at the target, its verification and refinement, what `converged` says, and the retry of
 # a solve that misses it; the stop by a callback, verified; the warnings, only those about the result returned.
-using quOC, Test, LinearAlgebra
+using CTQuantum, Test, LinearAlgebra
 using Base.CoreLogging: with_logger, Warn          # no dependency on Logging
 
 # ZZ bonds, X and Y drives; the target: a CNOT for two qubits, a controlled-Z on every bond above
@@ -68,7 +68,7 @@ end
     @test isempty(w2)                                      # nothing about the solve abandoned
     @test occursin("misses g_target", autotune(prob; g_target = 1e-8).rules.retry)
     for bad in (NaN, Inf, :auto)
-        @test_throws ArgumentError quOC.solve_options(; g_target = bad)
+        @test_throws ArgumentError CTQuantum.solve_options(; g_target = bad)
     end
 end
 

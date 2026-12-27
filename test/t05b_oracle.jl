@@ -6,7 +6,7 @@
 # a control coefficient, a two-site control term, a diagonal control term. Relative error ≤ 1e-10 (T5 at 1e-8).
 
 using Test, LinearAlgebra, Random
-using quOC: quHamiltonian, Term, quProblem, Propagator, propagate!, gradients, GateFunctional, value_and_seed!, analyze_layers
+using CTQuantum: quHamiltonian, Term, quProblem, Propagator, propagate!, gradients, GateFunctional, value_and_seed!, analyze_layers
 import ForwardDiff
 
 function oracle_model()

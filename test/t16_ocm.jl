@@ -5,12 +5,12 @@ module OCMTests
 
 using Test
 import ForwardDiff
-using quOC: quOC, convert_problem, shooting_grid, gradient_check, analyze_layers, propagate_exact
+using CTQuantum: CTQuantum, convert_problem, shooting_grid, gradient_check, analyze_layers, propagate_exact
 include("ocm_benchmarks.jl")
 
 near(a, b) = isapprox(a, b; atol = 1e-12, rtol = 1e-12)
 draw(rng, lo, up) = [isfinite(l) && isfinite(r) ? l + rand(rng) * (r - l) : 2rand(rng) - 1 for (l, r) in zip(lo, up)]
-dense(M, u, v) = quOC.hamiltonian!(zeros(ComplexF64, prod(M.dims), prod(M.dims)), M, M.coef(u, v))
+dense(M, u, v) = CTQuantum.hamiltonian!(zeros(ComplexF64, prod(M.dims), prod(M.dims)), M, M.coef(u, v))
 
 """The parts in which two problems differ, by their values at random points."""
 function differences(p, r; rng = Xoshiro(2))
@@ -22,13 +22,13 @@ function differences(p, r; rng = Xoshiro(2))
     same(f, h, a...) = f === nothing || h === nothing ? f === h : near(f(a...), h(a...))
     for _ in 1:3
         u, v = draw(rng, p.ulo, p.uup), draw(rng, p.vlo, p.vup)
-        Q = orthonormal(rng, prod(P.dims), quOC.ncols(p))
+        Q = orthonormal(rng, prod(P.dims), CTQuantum.ncols(p))
         check(near(dense(P, u, v), dense(R, u, v)), "Hamiltonian")
         check(near(p.g(v, Q), r.g(v, Q)), "cost")
         check(same(p.c, r.c, u, v), "c")
         check(same(p.h, r.h, v), "h")
         for (a, b) in zip(p.points, r.points)
-            check(a.tau ≈ b.tau && a.lo == b.lo && a.up == b.up && near(quOC.point_values(a.d, v, Q), quOC.point_values(b.d, v, Q)), "points")
+            check(a.tau ≈ b.tau && a.lo == b.lo && a.up == b.up && near(CTQuantum.point_values(a.d, v, Q), CTQuantum.point_values(b.d, v, Q)), "points")
         end
     end
     for f in (:tf, :clo, :cup, :hlo, :hup, :ulo, :uup, :vlo, :vup)
@@ -49,7 +49,7 @@ supports(M, u, v) = sort(unique((t.sites, t.drift) for (t, a) in zip(M.terms, M.
         p = @test_logs convert_problem(qu; N = r.N)          # no warning
         @test isempty(differences(p, r))
         # the built-in functionals are recognised, in the cost and in the point constraints
-        kind(f) = f isa quOC.Functional ? typeof(f) : nothing
+        kind(f) = f isa CTQuantum.Functional ? typeof(f) : nothing
         @test kind(p.g) == kind(r.g) && [kind(x.d) for x in p.points] == [kind(x.d) for x in r.points]
         # derivatives of the cost and of the point constraints, with the exact flow, against differences and by hand
         rng = Xoshiro(3)
@@ -71,8 +71,8 @@ supports(M, u, v) = sort(unique((t.sites, t.drift) for (t, a) in zip(M.terms, M.
     # the comparison sees a small change
     _, _, r = pairs[1]
     @test differences(convert_problem(b0(CNOT * Diagonal([1, 1, 1, cis(1e-4)])); N), r) == ["cost"]
-    other = quOC.quHamiltonian(r.model.dims, r.model.terms, (u, v) -> r.model.coef(u, v) .+ [1e-9, 0, 0, 0, 0], 2, 0)
-    @test differences(quOC.quProblem(other; N, tf = T, g = r.g, r.c, r.clo, r.cup), r) == ["Hamiltonian"]
+    other = CTQuantum.quHamiltonian(r.model.dims, r.model.terms, (u, v) -> r.model.coef(u, v) .+ [1e-9, 0, 0, 0, 0], 2, 0)
+    @test differences(CTQuantum.quProblem(other; N, tf = T, g = r.g, r.c, r.clo, r.cup), r) == ["Hamiltonian"]
 end
 
 # one spin, a state, one control and one variable: numbers, not vectors, in the functions of OCM
@@ -102,7 +102,7 @@ end
     u, v = [0.3 -0.7 0.5 0.9], [0.4]
     q = [0.6, 0.8im]
     Q = reshape(complex(q), 2, 1)
-    @test cost(:min, Expectation(P)).g isa quOC.Population
+    @test cost(:min, Expectation(P)).g isa CTQuantum.Population
     for (g, value) in ((Expectation(P), expectation(q, P)), (TransferInfidelity([0, 1]), 1 - 0.64),
                        (GateInfidelity([0, 1]), 1 - 0.64), ((q0, qf, v) -> v * abs2(qf[2]) + real(q0[1]), 0.4 * 0.64 + 1)),
         (sense, s) in ((:min, 1), (:max, -1))
@@ -112,7 +112,7 @@ end
         r = gradient_check(p, u, v)
         @test isapprox(r.derivative, r.fd; rtol = 1e-6, atol = 1e-9) && maximum(abs, r.derivative) > 1e-3
     end
-    @test cost(:max, Expectation(P)).g isa quOC.Population          # the opposite operator, not a user function
+    @test cost(:max, Expectation(P)).g isa CTQuantum.Population          # the opposite operator, not a user function
     # a local operator, whose matrix is on some of the sites
     p = convert_problem((@def begin
         t ∈ [0, 1], time
@@ -123,7 +123,7 @@ end
         ψ̇(t) == -im * (Z₁*Z₂ + u(t)*X₂) * ψ(t)
         expectation(ψ(1), Z₂ + 2*X₁*X₂) → min
     end); N)
-    @test p.g isa quOC.Population && p.g.P ≈ kron(I(2), Z) + 2 * kron(X, X)
+    @test p.g isa CTQuantum.Population && p.g.P ≈ kron(I(2), Z) + 2 * kron(X, X)
     @test p.columns == [2]                                           # a column of the identity
 
     # several labels in one block, in order, and user functions at a point
@@ -139,14 +139,14 @@ end
     end
     @test p.c([0.5], [0.4]) ≈ [0.65, 0.2, 0.4] && p.clo == [-Inf, -3, -4] && p.cup == [2, 3, 4]
     @test p.h([0.4]) ≈ [0.16, sin(0.4)] && p.hlo == [-Inf, 0] && p.hup == [5, Inf]
-    @test [x.tau for x in p.points] == [0.5, 1.0] && quOC.point_indices(p) == [N ÷ 2, N]
-    @test p.points[1].d(v, Q) ≈ [0.4 * 0.36, 0.8] && p.points[2].d isa quOC.GateFunctional && !p.points[2].d.free
+    @test [x.tau for x in p.points] == [0.5, 1.0] && CTQuantum.point_indices(p) == [N ÷ 2, N]
+    @test p.points[1].d(v, Q) ≈ [0.4 * 0.36, 0.8] && p.points[2].d isa CTQuantum.GateFunctional && !p.points[2].d.free
     # an instant that is not on the grid
     off = @test_logs (:warn, r":late is at the time 0\.3, .* imposed at 0\.25") with() do pre
         time_point!(pre, "late"; t = 0.3)
         constraint!(pre, :point; time = "late", f = Expectation(P), ub = 0.5, label = :late)
     end
-    @test quOC.point_indices(off) == [1]
+    @test CTQuantum.point_indices(off) == [1]
     @test (p.ulo, p.uup, p.vlo, p.vup) == ([-1], [2], [-Inf], [Inf])
     r = gradient_check(p, u, v)
     @test isapprox(r.derivative, r.fd; rtol = 1e-6, atol = 1e-9) && size(r.derivative, 1) == 4
@@ -312,19 +312,19 @@ end
 
     # with a target below the bound ε = 1e-3 and above the local minimum near 1.05e-4 where most seeds end: which seeds
     # go below it depends on the version of MadNLP (2 of 24 with 0.11.0 and with 0.12.0, not the same ones)
-    start = quOC.solve_problem(convert_problem(in_time(8.5); N = n); g_target = 2e-4, seed = 2)
+    start = CTQuantum.solve_problem(convert_problem(in_time(8.5); N = n); g_target = 2e-4, seed = 2)
     @test start.converged && start.g <= 2e-4
     # a warm start from this feasible start: from the default barrier, the solve can leave it and end above it, at another
     # local minimum (10.3 on some machines). Warm, it ends at 8.427 or near 8.47, where MadNLP can stop on a feasible point
     # with infeasible_problem_detected: the test checks the decrease and the feasibility, and the active constraint when converged
     # the default options take it: barrier = :auto gives :monotone in minimum time, and mu_init = 1e-6 from a feasible u0
-    a = quOC.autotune(p; u0 = start.u, v0 = [8.5])
+    a = CTQuantum.autotune(p; u0 = start.u, v0 = [8.5])
     @test a.barrier === :monotone && a.mu_init == 1e-6 && occursin("feasible u0", a.rules.mu_init)
-    @test quOC.autotune(p).mu_init == 0.1 && quOC.autotune(p; u0 = start.u, v0 = [8.5], mu_init = 0.01).mu_init == 0.01
+    @test CTQuantum.autotune(p).mu_init == 0.1 && CTQuantum.autotune(p; u0 = start.u, v0 = [8.5], mu_init = 0.01).mu_init == 0.01
     # decided by the value: the options of the record, all given, repeat the run
-    @test quOC.autotune(p; u0 = start.u, v0 = [8.5], mu_init = 0.1).mu_init == 1e-6
-    @test quOC.autotune(p; u0 = start.u, v0 = [8.5], barrier = :monotone).mu_init == 0.1
-    r = quOC.solve_problem(p; u0 = start.u, v0 = [8.5])
+    @test CTQuantum.autotune(p; u0 = start.u, v0 = [8.5], mu_init = 0.1).mu_init == 1e-6
+    @test CTQuantum.autotune(p; u0 = start.u, v0 = [8.5], barrier = :monotone).mu_init == 0.1
+    r = CTQuantum.solve_problem(p; u0 = start.u, v0 = [8.5])
     @test r.options.barrier === :monotone && (r.options.mu_init == 1e-6 || r.options.substeps > 1)
     @test r.converged || r.status in (:infeasible_problem_detected, :max_iter)   # a second solve can end at max_iter, lower
     ts = shooting_grid(qu, r.v, n)
@@ -337,39 +337,39 @@ end
     # a false infeasibility (_second_solve): from a feasible point that MadNLP declared infeasible (here the solution
     # above, given as such), a second solve, warm-started, is run and kept; from an infeasible point (the seeded start,
     # far from the target), or with Ipopt, nothing is done
-    o = quOC.solve_options()
-    clock = quOC._new_clock(o)
-    nlp = quOC._stage_model(p, o, r.u, r.v, r.substeps, nothing, quOC._gpu_knobs(o, ()))
+    o = CTQuantum.solve_options()
+    clock = CTQuantum._new_clock(o)
+    nlp = CTQuantum._stage_model(p, o, r.u, r.v, r.substeps, nothing, CTQuantum._gpu_knobs(o, ()))
     st = (status = :infeasible_problem_detected, x = copy(nlp.meta.x0), f = r.g, iter = 0)
-    @test quOC._feasible(nlp, st.x)
+    @test CTQuantum._feasible(nlp, st.x)
     # the second solve is run; from a point that is already a minimum its outcome depends on the path (MadNLP can
     # stop there again), so only what the rule decides is checked: kept when converged or feasible and no higher
-    st2 = quOC._second_solve(nlp, o, st, clock)
+    st2 = CTQuantum._second_solve(nlp, o, st, clock)
     @test st2 !== nothing
-    @test quOC._keep_second(nlp, st, st2) == (st2.status in (:converged, :target) || (quOC._feasible(nlp, st2.x) && st2.f <= st.f))
-    @test quOC._keep_second(nlp, st, (; st..., status = :converged))
-    @test quOC._keep_second(nlp, st, (; st..., status = :max_iter))                     # feasible, the same cost
-    @test !quOC._keep_second(nlp, st, (; st..., status = :max_iter, f = st.f + 1))      # higher
-    @test !quOC._keep_second(nlp, st, nothing)
+    @test CTQuantum._keep_second(nlp, st, st2) == (st2.status in (:converged, :target) || (CTQuantum._feasible(nlp, st2.x) && st2.f <= st.f))
+    @test CTQuantum._keep_second(nlp, st, (; st..., status = :converged))
+    @test CTQuantum._keep_second(nlp, st, (; st..., status = :max_iter))                     # feasible, the same cost
+    @test !CTQuantum._keep_second(nlp, st, (; st..., status = :max_iter, f = st.f + 1))      # higher
+    @test !CTQuantum._keep_second(nlp, st, nothing)
     @test nlp.meta.x0 == st.x                                 # the start of the stage is restored
-    @test quOC._second_solve(nlp, o, (; st..., iter = o.max_iter), clock) === nothing   # no iteration left
-    @test quOC._second_solve(nlp, quOC.solve_options(solver = :ipopt), st, clock) === nothing
-    @test quOC._second_solve(nlp, o, (; st..., status = :max_iter), clock) === nothing
+    @test CTQuantum._second_solve(nlp, o, (; st..., iter = o.max_iter), clock) === nothing   # no iteration left
+    @test CTQuantum._second_solve(nlp, CTQuantum.solve_options(solver = :ipopt), st, clock) === nothing
+    @test CTQuantum._second_solve(nlp, o, (; st..., status = :max_iter), clock) === nothing
     # the second solve uses LDLSolver, also after a first solve with MUMPS, without the options of MUMPS only
-    om = quOC.solve_options(linear_solver = :mumps, madnlp_options = (; mumps_pivtol = 1e-6, bound_push = 1e-3))
-    ow = quOC._second_options(om, (; st..., iter = 10))
-    @test ow.linear_solver === :ldl && ow.barrier === :monotone && ow.mu_init == quOC._WARM_MU_INIT
+    om = CTQuantum.solve_options(linear_solver = :mumps, madnlp_options = (; mumps_pivtol = 1e-6, bound_push = 1e-3))
+    ow = CTQuantum._second_options(om, (; st..., iter = 10))
+    @test ow.linear_solver === :ldl && ow.barrier === :monotone && ow.mu_init == CTQuantum._WARM_MU_INIT
     @test ow.max_iter == om.max_iter - 10
     @test ow.madnlp_options == (; bound_push = 1e-3)
-    @test quOC._without_mumps_keys(Dict(:mumps_pivtol => 1e-6, "bound_push" => 1e-3)) == Dict("bound_push" => 1e-3)
-    @test quOC._without_mumps_keys(nothing) === nothing
-    @test occursin("LDLSolver, without the options of MUMPS", quOC._false_infeasible_rule(om))
-    @test !occursin("without", quOC._false_infeasible_rule(o))
-    st3 = quOC._second_solve(nlp, om, st, clock)     # with the options of MUMPS of the first solve: no error
+    @test CTQuantum._without_mumps_keys(Dict(:mumps_pivtol => 1e-6, "bound_push" => 1e-3)) == Dict("bound_push" => 1e-3)
+    @test CTQuantum._without_mumps_keys(nothing) === nothing
+    @test occursin("LDLSolver, without the options of MUMPS", CTQuantum._false_infeasible_rule(om))
+    @test !occursin("without", CTQuantum._false_infeasible_rule(o))
+    st3 = CTQuantum._second_solve(nlp, om, st, clock)     # with the options of MUMPS of the first solve: no error
     @test st3 !== nothing && nlp.meta.x0 == st.x
-    far = quOC._stage_model(p, o, quOC.initial_guess(p; seed = 1)..., 1, nothing, quOC._gpu_knobs(o, ()))
-    @test !quOC._feasible(far, far.meta.x0)
-    @test quOC._second_solve(far, o, (; st..., x = copy(far.meta.x0)), clock) === nothing
+    far = CTQuantum._stage_model(p, o, CTQuantum.initial_guess(p; seed = 1)..., 1, nothing, CTQuantum._gpu_knobs(o, ()))
+    @test !CTQuantum._feasible(far, far.meta.x0)
+    @test CTQuantum._second_solve(far, o, (; st..., x = copy(far.meta.x0)), clock) === nothing
     r.converged && @test isapprox(gate_infidelity(q, CNOT), ε; rtol = 1e-3)         # the constraint is active
     @test isapprox(q, propagate_exact(p, r.u, r.v).qN; atol = 1e-6)
     @info "OCM, minimum time" duration = r.v[1] - SWITCH iterations = r.total_iterations status = r.status
@@ -439,7 +439,7 @@ end
     end)
     # a coefficient that does not depend on the time is accepted, at any initial time
     @test convert_problem(model(pre -> (time!(pre; t0 = 3, tf = 5, replace = true);
-                                        hamiltonian_term!(pre, 1, Z, (t, u, v) -> 2v; uses = :variable, label = :still))); N) isa quOC.quProblem
+                                        hamiltonian_term!(pre, 1, Z, (t, u, v) -> 2v; uses = :variable, label = :still))); N) isa CTQuantum.quProblem
     # all the reasons at once
     both = @update (@update qu abs2(U[1, 1](t)) ≤ 1, along) gate_infidelity(U(T), CNOT) + ∫(u₁(t)^2) → min, replace
     refused(r"integral of the control.*\n.*:along"s, both)

@@ -1,21 +1,21 @@
-# quOC.jl
+# CTQuantum.jl
 
-The quOC.jl package is part of the [control-toolbox ecosystem](https://github.com/control-toolbox): it solves the quantum optimal control problems written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), in the family of [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl).
+The CTQuantum.jl package is part of the [control-toolbox ecosystem](https://github.com/control-toolbox): it solves the quantum optimal control problems written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), in the family of [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl).
 
 | **Category** | **Badge** |
 |:----------------------|:----------|
-| **CI / Build** | [![Build Status](https://github.com/control-toolbox/quOC.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/control-toolbox/quOC.jl/actions/workflows/CI.yml?query=branch%3Amain) [![Documentation](https://github.com/control-toolbox/quOC.jl/actions/workflows/Documentation.yml/badge.svg?branch=main)](https://github.com/control-toolbox/quOC.jl/actions/workflows/Documentation.yml?query=branch%3Amain) |
-| **License** | [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/control-toolbox/quOC.jl/blob/main/LICENSE) |
+| **CI / Build** | [![Build Status](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml?query=branch%3Amain) [![Documentation](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/Documentation.yml/badge.svg?branch=main)](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/Documentation.yml?query=branch%3Amain) |
+| **License** | [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/control-toolbox/CTQuantum.jl/blob/main/LICENSE) |
 
 ## About control-toolbox
 
-The **control-toolbox** ecosystem ([control-toolbox.org](https://control-toolbox.org)) brings together [Julia](https://julialang.org) packages for mathematical control and its applications. Its root package, [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl), models and solves optimal control problems defined by ordinary differential equations. [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl) holds the models of the ecosystem, among them the quantum models of its submodule `OptimalControlModels.Quantum`, and quOC.jl is the solver of the ecosystem for these quantum models.
+The **control-toolbox** ecosystem ([control-toolbox.org](https://control-toolbox.org)) brings together [Julia](https://julialang.org) packages for mathematical control and its applications. Its root package, [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl), models and solves optimal control problems defined by ordinary differential equations. [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl) holds the models of the ecosystem, among them the quantum models of its submodule `OptimalControlModels.Quantum`, and CTQuantum.jl is the solver of the ecosystem for these quantum models.
 
-## About quOC.jl
+## About CTQuantum.jl
 
 Quantum optimal control by direct shooting on the unitary group, on CPU and GPU, in Julia.
 
-quOC.jl computes piecewise constant controls $u$ and parameters $v$ that minimise a final cost, for instance a gate infidelity, for a closed quantum system
+CTQuantum.jl computes piecewise constant controls $u$ and parameters $v$ that minimise a final cost, for instance a gate infidelity, for a closed quantum system
 
 $$
 \dot q(t) = -i\thinspace H\big(u(t), v\big)\thinspace q(t), \qquad H(u, v) = \sum_{k=1}^{K} a_k(u, v)\thinspace P_k,
@@ -30,22 +30,22 @@ where each $P_k$ acts on one or two sites and the coefficients $a_k$ are smooth 
 
 ## Installation
 
-quOC.jl needs Julia 1.10 or later and is not registered yet. From a clone of this repository:
+CTQuantum.jl needs Julia 1.10 or later and is not registered yet. From a clone of this repository:
 
 ```sh
 julia --project=examples -e 'using Pkg; Pkg.instantiate()'
 ```
 
-This environment has quOC.jl and its two solvers, MadNLP and NLPModelsIpopt, which are packages of their own, and runs the examples below and those of `examples/` (Julia 1.11 or later). In another environment, or with Julia 1.10, add the clone with `Pkg.develop(path = "quOC.jl")` and the solver with `Pkg.add("MadNLP")`.
+This environment has CTQuantum.jl and its two solvers, MadNLP and NLPModelsIpopt, which are packages of their own, and runs the examples below and those of `examples/` (Julia 1.11 or later). In another environment, or with Julia 1.10, add the clone with `Pkg.develop(path = "CTQuantum.jl")` and the solver with `Pkg.add("MadNLP")`.
 
-quOC.jl works with MadNLP 0.11.0 or 0.12.0, so it cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
+CTQuantum.jl works with MadNLP 0.11.0 or 0.12.0, so it cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
 
 ## Example
 
 A CNOT gate on two coupled qubits, with two bounded controls on each:
 
 ```julia
-using quOC, MadNLP
+using CTQuantum, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin
@@ -63,13 +63,13 @@ status(sol), objective(sol)                            # the status and the infi
 control(sol)(1.5), state(sol)(1.5)                     # the controls and the state are functions of the time
 ```
 
-The problem is written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), whose names quOC.jl exports again, and the result is a `Solution` of that package: `costate(sol)` and `multiplier(sol, label)` are there too.
+The problem is written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), whose names CTQuantum.jl exports again, and the result is a `Solution` of that package: `costate(sol)` and `multiplier(sol, label)` are there too.
 
 With `using CUDA`, `solve(qu; device = :gpu)` runs the propagation on the GPU, which pays off from a dimension of about 50 to 100. The GPU code is tested on the A100 and the H100, with the CUDA 13.0 runtime.
 
 - `examples/cnot.jl`: the same gate with a parameter and constraints.
 - `examples/tutorial.jl`: a longer tour, with minimum time, a larger chain and the options.
-- `?quOC.SolveOptions` describes the options of `solve`, and `option_table()` gives them as data. `autotune(qu; device = :cpu)` shows those it would choose for a problem, and why.
+- `?CTQuantum.SolveOptions` describes the options of `solve`, and `option_table()` gives them as data. `autotune(qu; device = :cpu)` shows those it would choose for a problem, and why.
 
 ## Limits
 
@@ -85,7 +85,7 @@ julia --project=test/gpu test/gpu/runtests_gpu.jl                        # Julia
 
 ## Acknowledgements
 
-quOC.jl relies on the solvers [MadNLP.jl](https://github.com/madsuite-org/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt), the latter through [NLPModelsIpopt.jl](https://github.com/JuliaSmoothOptimizers/NLPModelsIpopt.jl).
+CTQuantum.jl relies on the solvers [MadNLP.jl](https://github.com/madsuite-org/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt), the latter through [NLPModelsIpopt.jl](https://github.com/JuliaSmoothOptimizers/NLPModelsIpopt.jl).
 
 This work has received financial support from:
 

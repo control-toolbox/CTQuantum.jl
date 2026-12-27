@@ -1,13 +1,13 @@
-"""MadNLP extension of quOC: the calls of `solve` to MadNLP (`solver = :madnlp`). The rules of the options are in
+"""MadNLP extension of CTQuantum: the calls of `solve` to MadNLP (`solver = :madnlp`). The rules of the options are in
 `src/solve.jl`, which does not name MadNLP."""
-module quOCMadNLPExt
+module CTQuantumMadNLPExt
 
-using quOC: quOC, SolveOptions, quNLPModel, LBFGS_RESET_AFTER, MADNLP_SET_BY_QUOC, _WARM_MU_INIT, _UserCallback, _barrier,
+using CTQuantum: CTQuantum, SolveOptions, quNLPModel, LBFGS_RESET_AFTER, MADNLP_SET_BY_QUOC, _WARM_MU_INIT, _UserCallback, _barrier,
             _check_madnlp_internals, _lbfgs_init_value, _linear_solver, _near_key, _passthrough, _user_stop!, _wall_kw
 using MadNLP: MadNLP
 
-quOC._solver_loaded(::Val{:madnlp}) = true
-quOC._solver_version(::Val{:madnlp}) = pkgversion(MadNLP)
+CTQuantum._solver_loaded(::Val{:madnlp}) = true
+CTQuantum._solver_version(::Val{:madnlp}) = pkgversion(MadNLP)
 
 # the initial scaling σ of the limited-memory matrix, as MadNLP names it
 _madnlp_init(s::Symbol) = s === :scalar1 ? MadNLP.SCALAR1 : s === :scalar2 ? MadNLP.SCALAR2 :
@@ -111,7 +111,7 @@ end
 # sets options of MUMPS.
 _madnlp_linear_solver(choice) = choice === :mumps ? MadNLP.MumpsSolver : MadNLP.LDLSolver
 # whether the key k of madnlp_options is an option of MUMPS that LDLSolver does not have
-function quOC._mumps_only(::Val{:madnlp}, k)
+function CTQuantum._mumps_only(::Val{:madnlp}, k)
     mumps = fieldnames(typeof(MadNLP.default_options(MadNLP.MumpsSolver)))
     ldl = fieldnames(typeof(MadNLP.default_options(MadNLP.LDLSolver)))
     return Symbol(k) in mumps && !(Symbol(k) in ldl)
@@ -120,8 +120,8 @@ end
 # The keys MadNLP 0.11 reads (`MadNLP.load_options`): its primary options, the fields of
 # `MadNLPOptions`, of the options of the linear solver and of the iterative refinement. MadNLP ignores any other
 # key, and names it only in its log above print_level 0, so a misspelled key would leave an agent comparing runs
-# that did not differ: quOC rejects it. `LS === nothing`: the linear solver is not known yet (`solve_options`), the
-# keys of both linear solvers that quOC uses are accepted; the precise check runs when the solver is called.
+# that did not differ: CTQuantum rejects it. `LS === nothing`: the linear solver is not known yet (`solve_options`), the
+# keys of both linear solvers that CTQuantum uses are accepted; the precise check runs when the solver is called.
 const _MADNLP_PRIMARY_KEYS = (:tol, :linear_solver, :callback, :kkt_system)
 function _madnlp_known_keys(LS = nothing, iterator = nothing)
     ks = Set{Symbol}(_MADNLP_PRIMARY_KEYS)
@@ -149,14 +149,14 @@ function _check_madnlp_keys(d::AbstractDict, LS = nothing)
                         (isempty(near) ? "" : "; did you mean $(join(near, ", "))?") *
                         (length(bad) > 1 ? " (also unknown: $(join(bad[2:end], ", ")))" : "")))
 end
-quOC._check_solver_keys(::Val{:madnlp}, d) = _check_madnlp_keys(d)
+CTQuantum._check_solver_keys(::Val{:madnlp}, d) = _check_madnlp_keys(d)
 
 # The feasibility fallback of MadNLP 0.12 (a descent on the constraint violation after a failed restoration, up to 3 times
 # 10000 iterations) is off unless madnlp_options sets it: its iterations are not counted, so max_iter would not bound a
 # solve, and the callback would be called for each of them with the same iteration. MadNLP 0.11 does not have it
 const _NO_FALLBACK = hasfield(MadNLP.MadNLPOptions, :feasibility_fallback) ? (; feasibility_fallback = false) : (;)
 
-function quOC._run_once(::Val{:madnlp}, nlp::quNLPModel, o::SolveOptions, warm, clock; z, stall::Int = 0)
+function CTQuantum._run_once(::Val{:madnlp}, nlp::quNLPModel, o::SolveOptions, warm, clock; z, stall::Int = 0)
     user = o.callback === nothing && o.g_target === nothing ? nothing : _UserCallback(o, clock.t0)
     callback = stall > 0 ? _StallStop(stall) : nothing
     reset = o.lbfgs_reset === :auto ? _LBFGSReset() : nothing

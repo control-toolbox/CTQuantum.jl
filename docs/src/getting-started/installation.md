@@ -1,22 +1,21 @@
-# [Installation](@id installation)
+# [Installation](@id quoc-installation)
 
-quOC.jl needs Julia 1.10 or later. It is not registered yet:
+CTQuantum.jl needs Julia 1.10 or later:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/control-toolbox/quOC.jl")
-Pkg.add("MadNLP")          # the default solver
-using quOC, MadNLP
+Pkg.add(["CTQuantum", "MadNLP"])          # MadNLP is the default solver
+using CTQuantum, MadNLP
 ```
 
-This is enough to write a problem and to solve it: the names of OptimalControlModels.jl are exported again by quOC.jl.
+This is enough to write a problem and to solve it: the names of OptimalControlModels.jl are exported again by CTQuantum.jl.
 
 The solvers are packages of their own, to be added and loaded: MadNLP for `solver = :madnlp`, the default, and NLPModelsIpopt for `solver = :ipopt`. If the solver is not loaded, `solve` stops with an error that names the package. `autotune` and `propagate` need no solver.
 
-The derivatives of `gate_infidelity`, `transfer_infidelity` and `expectation` are part of quOC.jl. Any other cost, the final time (`tf → min`) included, and any other constraint on the state need Mooncake.jl, also to be added and loaded: `using quOC, MadNLP, Mooncake`. `solve` asks for it when it is missing.
+The derivatives of `gate_infidelity`, `transfer_infidelity` and `expectation` are part of CTQuantum.jl. Any other cost, the final time (`tf → min`) included, and any other constraint on the state need Mooncake.jl, also to be added and loaded: `using CTQuantum, MadNLP, Mooncake`. `solve` asks for it when it is missing.
 
 !!! warning "MadNLP 0.11 or 0.12"
-    quOC.jl works with MadNLP 0.11.0 or 0.12.0. It cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
+    CTQuantum.jl works with MadNLP 0.11.0 or 0.12.0. It cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
 
 ## With a GPU
 
@@ -24,11 +23,11 @@ The propagation can run on an NVIDIA GPU. CUDA.jl is a package of its own, to be
 
 ```julia
 Pkg.add("CUDA")
-using quOC, MadNLP, CUDA
+using CTQuantum, MadNLP, CUDA
 gpu_available()             # true when `device = :gpu` can be used
 ```
 
-The code is tested on the A100 and on the H100, with the CUDA 13.0 runtime and Julia 1.13. See [GPU](@ref solve-gpu).
+The code is tested on the A100 and on the H100, with the CUDA 13.0 runtime and Julia 1.13. See [GPU](@ref quoc-solve-gpu).
 
 ## Threads
 

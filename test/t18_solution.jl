@@ -3,8 +3,8 @@
 
 module SolutionTests
 
-using quOC, Test, LinearAlgebra, Random
-import quOC, NLPModels
+using CTQuantum, Test, LinearAlgebra, Random
+import CTQuantum, NLPModels
 import OptimalControlModels as OCM
 using OptimalControlModels.TestKit: check_solution
 
@@ -84,8 +84,8 @@ free() = @def begin
     transfer_infidelity(ψ(2), [0, 1]) → min
 end
 
-solved(qu; N, vscale = 1.0, kw...) = (prob = quOC.convert_problem(qu; N);
-    (prob, quOC.solve_problem(prob; threaded = false, tol = 1e-9, vscale, kw...)))
+solved(qu; N, vscale = 1.0, kw...) = (prob = CTQuantum.convert_problem(qu; N);
+    (prob, CTQuantum.solve_problem(prob; threaded = false, tol = 1e-9, vscale, kw...)))
 
 # -∇f + the constraints weighted by the multipliers of OCM, in the units of the model: zero at a solution. The gradient is
 # that of the package (checked against finite differences elsewhere); the constraints are differentiated by differences
@@ -93,11 +93,11 @@ solved(qu; N, vscale = 1.0, kw...) = (prob = quOC.convert_problem(qu; N);
 function residual(qu, prob, r, μ)
     m, N, q = prob.model.m, prob.N, prob.model.q
     o = r.options
-    nlp = quOC.quNLPModel(prob; r.substeps, layout = o.layout.candidate, o.composition, o.grouping, o.dense_max, threaded = false)
+    nlp = CTQuantum.quNLPModel(prob; r.substeps, layout = o.layout.candidate, o.composition, o.grouping, o.dense_max, threaded = false)
     κ = vcat(repeat(nlp.κu, N), nlp.κv)
     w = vcat(vec(r.u), r.v)
     res = -NLPModels.grad(nlp, w ./ κ) ./ κ
-    t = quOC._grid(qu, r.v, N)
+    t = CTQuantum._grid(qu, r.v, N)
     h = (t[end] - t[1]) / N
     # the weight of each row: that of OCM at a lower bound alone, its opposite otherwise
     function total(kind)
@@ -124,10 +124,10 @@ function residual(qu, prob, r, μ)
         s = isempty(ys) ? 0.0 : dot(ys, prob.h(v))
         isempty(yc) || (s += h * sum(dot(yc[:, j], prob.c(U[:, j], v)) for j in 1:N))
         isempty(yp) && return s
-        e = quOC.propagate!(nlp.P, U, v)
+        e = CTQuantum.propagate!(nlp.P, U, v)
         b = OCM.constraint_block(qu, :point)
-        for (l, p, q) in zip(quOC._point_labels(qu), prob.points, e.qj)
-            s += dot(yp[OCM.rows(b, l)], quOC.point_values(p.d, v, q))
+        for (l, p, q) in zip(CTQuantum._point_labels(qu), prob.points, e.qj)
+            s += dot(yp[OCM.rows(b, l)], CTQuantum.point_values(p.d, v, q))
         end
         return s
     end
@@ -144,16 +144,16 @@ function check(name, qu; N = 10, vscale = 1.0, tol = 1e-6, kw...)
     prob, r = solved(qu; N, vscale, kw...)
     # at a minimum; not r.converged: near the rounding, the status of the solver depends on the machine
     @test r.optimality <= 1e-8
-    μ = quOC.solution_multipliers(qu, prob, r; vscale)
+    μ = CTQuantum.solution_multipliers(qu, prob, r; vscale)
     @test Set(keys(μ)) == Set(OCM.constraint_kinds(qu))
     e = residual(qu, prob, r, μ)
     @info "multipliers, $name" solver = r.options.solver r.status r.g r.optimality residual = e
     @test e <= tol
-    viol = quOC.largest_violation(qu, prob, r)
+    viol = CTQuantum.largest_violation(qu, prob, r)
     @test 0 <= viol <= 1e-6
     # OCM checks the shapes, the zeros and the signs
     number(x) = length(x) == 1 ? x[1] : x
-    t = quOC._grid(qu, r.v, N)
+    t = CTQuantum._grid(qu, r.v, N)
     sol = OCM.Solution(qu; state = t -> OCM.Quantum.initial_state(qu), control = (t[1:N], size(r.u, 1) == 1 ? vec(r.u) : r.u),
                        multipliers = μ, objective = r.g, successful = r.converged,
                        (isempty(r.v) ? (;) : (; variable = number(r.v)))...)
@@ -195,8 +195,8 @@ end
         qu = gate()
         prob, r = solved(qu; N = 6, max_iter = 1, retry = :none, solver)
         @test !r.converged
-        @test quOC.largest_violation(qu, prob, r) >= 0
-        @test quOC.solution_multipliers(qu, prob, r) isa NamedTuple
+        @test CTQuantum.largest_violation(qu, prob, r) >= 0
+        @test CTQuantum.solution_multipliers(qu, prob, r) isa NamedTuple
     end
 end
 
@@ -205,7 +205,7 @@ end
     prob, r = solved(qu; N = 6, max_iter = 1, retry = :none)
     u, v = zeros(4, 6), [0.0, -0.025]
     u[3, :] .= 0.2
-    at(u, v) = quOC.largest_violation(qu, prob, quOC._with(r; u, v, c = reduce(hcat, prob.c(u[:, j], v) for j in 1:6), h = prob.h(v)))
+    at(u, v) = CTQuantum.largest_violation(qu, prob, CTQuantum._with(r; u, v, c = reduce(hcat, prob.c(u[:, j], v) for j in 1:6), h = prob.h(v)))
     @test at(u, v) == 0
     u[1, 4] = 0.75
     u[4, 4] = 0.375
@@ -219,11 +219,11 @@ end
     qu = shortest()
     prob, r = solved(qu; N = 6, max_iter = 1, retry = :none, u0 = fill(0.8, 1, 6), v0 = 3.5)
     zL = zeros(7); zL[7] = 2.0
-    s = quOC._with(r; multipliers = (y = r.multipliers.y, zL, zU = zeros(7)))
-    @test quOC.solution_multipliers(qu, prob, s).variable == 0
+    s = CTQuantum._with(r; multipliers = (y = r.multipliers.y, zL, zU = zeros(7)))
+    @test CTQuantum.solution_multipliers(qu, prob, s).variable == 0
     # a final time that is not after the initial one
     for tf in (1.0, 1 - 1e-8, NaN)
-        @test_throws ArgumentError quOC.solution_multipliers(qu, prob, quOC._with(r; v = [tf]))
+        @test_throws ArgumentError CTQuantum.solution_multipliers(qu, prob, CTQuantum._with(r; v = [tf]))
     end
 end
 
@@ -232,7 +232,7 @@ end
 function average_error(qu, prob, r, sol)
     m, N, q = prob.model.m, prob.N, prob.model.q
     o = r.options
-    nlp = quOC.quNLPModel(prob; r.substeps, layout = o.layout.candidate, o.composition, o.grouping, o.dense_max, threaded = false)
+    nlp = CTQuantum.quNLPModel(prob; r.substeps, layout = o.layout.candidate, o.composition, o.grouping, o.dense_max, threaded = false)
     κ = vcat(repeat(nlp.κu, N), nlp.κv)
     x = vcat(vec(r.u), r.v) ./ κ
     y = zeros(nlp.meta.ncon)
@@ -240,8 +240,8 @@ function average_error(qu, prob, r, sol)
     if !isempty(i)
         # those of the solution, where a multiplier of the wrong sign is zero
         μ, b = OCM.multipliers(sol, :point), OCM.constraint_block(qu, :point)
-        z = quOC._signed_multipliers(vcat(μ), OCM.lower_bounds(b), OCM.upper_bounds(b))
-        y[i] = reduce(vcat, (z[OCM.rows(b, l)] for l in quOC._point_labels(qu)))
+        z = CTQuantum._signed_multipliers(vcat(μ), OCM.lower_bounds(b), OCM.upper_bounds(b))
+        y[i] = reduce(vcat, (z[OCM.rows(b, l)] for l in CTQuantum._point_labels(qu)))
     end
     G = NLPModels.grad(nlp, x) ./ κ
     isempty(y) || (G += NLPModels.jtprod(nlp, x, y) ./ κ)
@@ -271,7 +271,7 @@ middles(sol) = (t = OCM.time_grid(sol); (t[1:end-1] .+ t[2:end]) ./ 2)
         ("split", pair(), (; solver = :ipopt, dense_max = 0, substeps = 4)))
     N = 20
     prob, r = solved(qu; N, kw...)
-    sol = quOC.build_solution(qu, prob, r)
+    sol = CTQuantum.build_solution(qu, prob, r)
     @test sol isa OCM.Solution
     X, P = OCM.state(sol), OCM.costate(sol)
     # nothing is computed or kept before a reading
@@ -285,9 +285,9 @@ middles(sol) = (t = OCM.time_grid(sol); (t[1:end-1] .+ t[2:end]) ./ 2)
     @test 0 <= OCM.constraints_violation(sol) <= 1e-6 && OCM.computed_violation(sol) <= 1e-6
     # the costate, at its first reading at the final time, is the one that the seeds give there
     ptf = copy(P(tf))
-    @test S.p0 !== nothing && S.prob === nothing && length(S.jumps) == length(unique(j for j in quOC.point_indices(prob) if j < N))
-    Λ = quOC.CostateStart(prob, S.layout, r.u, r.v, S.y, quOC.DEFAULT_FUNCTIONAL_BACKEND, 1, nothing, S.initial, true, nothing, S.jumps)
-    @test vec(ptf) ≈ -2 .* vec(quOC._combined_seed(Λ, N, reshape(X(tf), quOC.dimension(prob.model), :))) atol = 1e-11
+    @test S.p0 !== nothing && S.prob === nothing && length(S.jumps) == length(unique(j for j in CTQuantum.point_indices(prob) if j < N))
+    Λ = CTQuantum.CostateStart(prob, S.layout, r.u, r.v, S.y, CTQuantum.DEFAULT_FUNCTIONAL_BACKEND, 1, nothing, S.initial, true, nothing, S.jumps)
+    @test vec(ptf) ≈ -2 .* vec(CTQuantum._combined_seed(Λ, N, reshape(X(tf), CTQuantum.dimension(prob.model), :))) atol = 1e-11
     for (j, J) in S.jumps
         @test vec(P(t[j+1])) - vec(P(t[j+1] - 1e-9)) ≈ vec(J) atol = 1e-6
     end
@@ -304,7 +304,7 @@ end
 @testset "the stationarity is that of the discretisation" begin
     d = map((20, 40)) do N
         prob, r = solved(gate(); N, solver = :ipopt)
-        sol = quOC.build_solution(gate(), prob, r)
+        sol = CTQuantum.build_solution(gate(), prob, r)
         tol = 1.0
         while isempty(stationarity(check_solution(sol; grid = middles(sol), tol))) && tol > 1e-9
             tol /= 1.2
@@ -321,7 +321,7 @@ end
              ((; max_time = 1e-3), :max_time)]
     for (kw, status) in cases
         prob, r = solved(qu; N = 12, retry = :none, seed = 3, kw...)
-        sol = quOC.build_solution(qu, prob, r; notes = ["a warning"])
+        sol = CTQuantum.build_solution(qu, prob, r; notes = ["a warning"])
         @test OCM.status(sol) === r.status === status
         @test OCM.successful(sol) == r.converged && occursin("a warning", OCM.message(sol))
         @test OCM.costate(sol)(0.3) isa Vector{ComplexF64}
@@ -331,27 +331,27 @@ end
     for qu in (flip(), points())
         prob, r = solved(qu; N = 24, max_iter = 2, retry = :none)
         for σ in (-1, 1)
-            x = quOC._with(r; multipliers = merge(r.multipliers, (; y = σ .* (1 .+ abs.(r.multipliers.y)))))
-            sol = quOC.build_solution(qu, prob, x)
+            x = CTQuantum._with(r; multipliers = merge(r.multipliers, (; y = σ .* (1 .+ abs.(r.multipliers.y)))))
+            sol = CTQuantum.build_solution(qu, prob, x)
             # the multipliers of an early iterate can be large, and the error of the quadrature follows the costate
             @test average_error(qu, prob, x, sol) <= 1e-10 * max(1, norm(OCM.costate(sol)(OCM.initial_time(sol))))
         end
     end
     # an instant that is not on the grid is said in the message
     notes = String[]
-    @test_logs quOC.convert_problem(flip(); N = 11, warn = false, notes)
+    @test_logs CTQuantum.convert_problem(flip(); N = 11, warn = false, notes)
     prob, r = solved(flip(); N = 11, max_iter = 1, retry = :none)
-    @test occursin("not on the grid of 11 intervals", OCM.message(quOC.build_solution(flip(), prob, r; notes)))
+    @test occursin("not on the grid of 11 intervals", OCM.message(CTQuantum.build_solution(flip(), prob, r; notes)))
     qu = shortest()
     prob, r = solved(qu; N = 6, max_iter = 1, retry = :none, u0 = fill(0.8, 1, 6), v0 = 3.5)
-    @test_throws "not after the initial time" quOC.build_solution(qu, prob, quOC._with(r; v = [1 - 1e-8]))
-    @test_throws "not after the initial time" quOC.build_solution(qu, prob, quOC._with(r; v = [NaN]))
+    @test_throws "not after the initial time" CTQuantum.build_solution(qu, prob, CTQuantum._with(r; v = [1 - 1e-8]))
+    @test_throws "not after the initial time" CTQuantum.build_solution(qu, prob, CTQuantum._with(r; v = [NaN]))
 end
 
 @testset "infos" begin
     qu = flip()
     prob, r = solved(qu; N = 10, exact_check = true)
-    i = OCM.infos(quOC.build_solution(qu, prob, r))
+    i = OCM.infos(CTQuantum.build_solution(qu, prob, r))
     @test Set(keys(i)) == Set([:verification, :exact_check, :substeps, :refined, :history, :solver_status, :last_iterations, :optimality,
                                :primal_infeasibility, :options, :timings, :passes, :counters, :drift, :layout, :analysis, :active_path,
                                :constraints, :solver_multipliers])

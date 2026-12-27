@@ -6,7 +6,7 @@
 #
 # In minimum time, start from controls that reach the target. A first model, with a fixed and long time, gives them.
 
-using quOC, MadNLP, Mooncake, NLPModelsIpopt
+using CTQuantum, MadNLP, Mooncake, NLPModelsIpopt
 
 p = 3
 d = fill(2, p)

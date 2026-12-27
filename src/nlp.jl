@@ -138,7 +138,7 @@ function quNLPModel(prob::quProblem; substeps = 1, vscale = 1.0, x0 = nothing, y
     nnzj = length(rows)
     ys0 = y0 === nothing ? zeros(ncon) : collect(Float64, y0)
     length(ys0) == ncon || throw(DimensionMismatch("y0 has length $(length(ys0)), expected ncon = $ncon"))
-    meta = NLPModelMeta(nvar; x0 = xs0, lvar, uvar, ncon, y0 = ys0, lcon, ucon, nnzj, nnzh = 0, minimize = true, name = "quOC")
+    meta = NLPModelMeta(nvar; x0 = xs0, lvar, uvar, ncon, y0 = ys0, lcon, ucon, nnzj, nnzh = 0, minimize = true, name = "CTQuantum")
     n, k = size(P.E)
     function entry()
         qN = zeros(ComplexF64, n, k)

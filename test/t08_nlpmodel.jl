@@ -6,7 +6,7 @@
 
 using Test, LinearAlgebra, Random
 using NLPModels
-using quOC: quHamiltonian, quProblem, PointCondition, quNLPModel, GateFunctional, StateTransfer, analyze_layers, uv_jacobians!,
+using CTQuantum: quHamiltonian, quProblem, PointCondition, quNLPModel, GateFunctional, StateTransfer, analyze_layers, uv_jacobians!,
            v_jacobian!, control_scales
 import Main.TestModels as B
 
@@ -142,10 +142,10 @@ end
 # that must not refresh the previous iterate in the cache, or with two slots the current
 # iterate is evicted by the next trial point and recomputed (two passes per iteration).
 @testset "T8, the cache under a logged MadNLP run (2 and 3 slots)" begin
-    o = quOC.solve_options(; max_iter = 60, print_level = 0)
+    o = CTQuantum.solve_options(; max_iter = 60, print_level = 0)
     counts = map((2, 3)) do k
         nlp = quNLPModel(t8_problem(; user = false); threaded = false, cache_size = k)
-        st = quOC._run_solver(nlp, o, nothing)
+        st = CTQuantum._run_solver(nlp, o, nothing)
         (it = st.iter, fwd = nlp.passes[:forward], bwd = nlp.passes[:backward])
     end
     @info "T8 cache under MadNLP" two_slots = counts[1] three_slots = counts[2]
@@ -184,7 +184,7 @@ end
     cons(nlp, x); jac_coord(nlp, x); jprod(nlp, x, ones(nlp.meta.nvar)); jtprod(nlp, x, ones(nlp.meta.ncon))
     @test neval_cons_nln(nlp) >= 1 && neval_jac_nln(nlp) >= 1 && neval_jprod_nln(nlp) >= 1 && neval_jtprod_nln(nlp) >= 1
     # the default start is the guess, not the reference point of the bounds
-    g0 = quOC.initial_guess(t8_problem())
+    g0 = CTQuantum.initial_guess(t8_problem())
     @test nlp.meta.x0 ≈ vcat(vec(g0[1]) ./ repeat(nlp.κu, size(g0[1], 2)), g0[2] ./ nlp.κv)
 end
 
@@ -203,9 +203,9 @@ end
 # evaluating the Jacobians allocates (measured on the same calls)
 function t8_noalloc_problem(; N = 4)
     Pb = B.PARAMETERS.b0
-    X, Y, Z = quOC.spin_ops(2)
-    terms = [quOC.Term([2], Z, true), quOC.Term([1, 2], kron(Z, Z), true), quOC.Term([1, 2], kron(Z, X), true),
-             quOC.Term([1], X, false), quOC.Term([1], Y, false)]
+    X, Y, Z = CTQuantum.spin_ops(2)
+    terms = [CTQuantum.Term([2], Z, true), CTQuantum.Term([1, 2], kron(Z, Z), true), CTQuantum.Term([1, 2], kron(Z, X), true),
+             CTQuantum.Term([1], X, false), CTQuantum.Term([1], Y, false)]
     abuf, cbuf, hbuf = zeros(5), zeros(1), zeros(1)
     function coef(u, v)
         T = promote_type(eltype(u), eltype(v), Float64)

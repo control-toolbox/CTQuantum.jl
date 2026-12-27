@@ -5,7 +5,7 @@
 # (2b) backward), one atomic per value per block, in place of the tree in local memory with log2(WG) synchronised rounds
 # over 2 D^2 values (87 percent of the B4 p = 6 backward: 26 µs per launch, H100).
 
-using quOC: _load_group, _store_group!
+using CTQuantum: _load_group, _store_group!
 
 function k2a_bwd_warp_kernel!(Q, Λ, Tacc, G, g, bases, offs, ngroups, ncol, cpw, na, aslot, total, ::Val{D},
                               ::Val{NW}) where {D,NW}
@@ -80,11 +80,11 @@ function bwd_gate_warp!(dw, DT, g::Int, i::Int, b, na::Int, sums::Bool = true)
     (DT.backend isa CUDABackend && sums) || return false
     k = size(dw.Q, 2)
     ngroups = length(b.bases)
-    cw = quOC._knob(DT, :k2a_warp_cols, K2A_BWD_WARP_CPW[])::Int
+    cw = CTQuantum._knob(DT, :k2a_warp_cols, K2A_BWD_WARP_CPW[])::Int
     cpw = cw > 0 ? cw : k2a_bwd_warp_cpw(ngroups, k)
     total = ngroups * cld(k, cpw)
     total < typemax(Int32) || throw(ArgumentError("(2a) backward: too many work items for 32-bit indices"))
-    tw = quOC._knob(DT, :k2a_warp_threads, K2A_BWD_WARP_THREADS[])::Int
+    tw = CTQuantum._knob(DT, :k2a_warp_threads, K2A_BWD_WARP_THREADS[])::Int
     threads = tw > 0 ? tw : 128
     NW = threads ÷ 32
     D = b.D

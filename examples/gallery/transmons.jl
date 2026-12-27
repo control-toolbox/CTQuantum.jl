@@ -4,7 +4,7 @@
 # state is a vector, from the ground state to $(|00\rangle + |11\rangle)/\sqrt 2$, and only this vector is propagated. The
 # population of the third levels is limited at half time, which is a constraint on the state inside the interval.
 
-using quOC, MadNLP, LinearAlgebra
+using CTQuantum, MadNLP, LinearAlgebra
 
 Δ, η, J = 0.1, -3.0, 0.2                    # detuning, anharmonicity, exchange
 

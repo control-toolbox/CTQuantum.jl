@@ -4,7 +4,7 @@
 # 1e-6 of the stall rule removed.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, Propagator, GateFunctional, analyze_layers, propagate_exact
+using CTQuantum: quProblem, Propagator, GateFunctional, analyze_layers, propagate_exact
 import Main.TestModels as B
 
 # δ = min_φ ‖q_split - e^{iφ} q_exact‖_F / sqrt(n_col). A propagator whose initial
@@ -20,14 +20,14 @@ import Main.TestModels as B
     P0 = Propagator(prob; substeps = 1, layout = :dense)
     P = Propagator(prob; substeps = 1, layout = :dense)                # its own buffers
     P.E .= cis(θ) .* P.E
-    qs = quOC.propagate!(P, U, Float64[]).qN
+    qs = CTQuantum.propagate!(P, U, Float64[]).qN
     qe = propagate_exact(prob, U, Float64[]).qN
     @test qs ≈ cis(θ) * qe rtol = 1e-13                                # the split state carries the phase
     @test norm(qs - qe) / sqrt(size(qs, 2)) > 0.5
-    r = quOC.verification(P, U, Float64[]; exact = true)
+    r = CTQuantum.verification(P, U, Float64[]; exact = true)
     @test r.reference === :dense
     @test r.δ <= 1e-13
-    @test r.δ ≈ quOC.verification(P0, U, Float64[]; exact = true).δ atol = 1e-14
+    @test r.δ ≈ CTQuantum.verification(P0, U, Float64[]; exact = true).δ atol = 1e-14
 end
 
 # Refinement: the reference value is that of the states extrapolated from s and 2s substeps at the order p of
@@ -44,12 +44,12 @@ end
     prob = quProblem(m; N, tf, g = GateFunctional(V))
     U = randn(rng, m.m, N)
     lay = best_L2(analyze_layers(m))
-    rd = quOC.verification(prob, U, Float64[]; substeps = 1, layout = lay, exact = true)
-    rr = quOC.verification(prob, U, Float64[]; substeps = 1, layout = lay)
+    rd = CTQuantum.verification(prob, U, Float64[]; substeps = 1, layout = lay, exact = true)
+    rr = CTQuantum.verification(prob, U, Float64[]; substeps = 1, layout = lay)
     @test rd.reference === :dense && rr.reference === :refinement && rr.reference_substeps == 2
     @test rr.g_model == rd.g_model
     P2 = Propagator(prob; substeps = 2, layout = lay)
-    g2 = prob.g(Float64[], quOC.propagate!(P2, U, Float64[]).qN)
+    g2 = prob.g(Float64[], CTQuantum.propagate!(P2, U, Float64[]).qN)
     e2 = abs(g2 - rd.g_exact)                                          # error of the unextrapolated value
     @test e2 > 1e-10                                                   # the splitting error is resolved (measured 2.7e-9)
     @test abs(rr.g_exact - rd.g_exact) <= 0.05 * e2                    # measured 0.005 e2; without extrapolation e2
@@ -66,10 +66,10 @@ end
     U = rand_controls(Xoshiro(153), m.m, N)
     lay = best_L2(analyze_layers(m))
     P = Propagator(quProblem(m; N, tf, g = (v, Q) -> 0.0); substeps = 1, layout = lay, composition = comp)
-    V = quOC.propagate!(P, U, Float64[]).qN
+    V = CTQuantum.propagate!(P, U, Float64[]).qN
     population(v, Q) = [abs2(Q[1, 1]), abs2(Q[2, 1])]
-    prob = quProblem(m; N, tf, g = GateFunctional(V), points = [quOC.PointCondition(tf / 2, population, [0.0, 0.0], [0.1, 0.1])])
-    rd, rr = (quOC.verification(prob, U, Float64[]; substeps = 1, layout = lay, composition = comp, exact) for exact in (true, false))
+    prob = quProblem(m; N, tf, g = GateFunctional(V), points = [CTQuantum.PointCondition(tf / 2, population, [0.0, 0.0], [0.1, 0.1])])
+    rd, rr = (CTQuantum.verification(prob, U, Float64[]; substeps = 1, layout = lay, composition = comp, exact) for exact in (true, false))
     @info "check at a solution, $comp" rd.Δ rr.Δ rd.g_exact rr.g_exact
     @test rd.g_model <= 1e-13 && rd.g_exact > 1e-11
     @test isapprox(rr.g_exact, rd.g_exact; rtol = comp === :strang ? 0.1 : 0.03)
@@ -82,7 +82,7 @@ end
     Q = Matrix(qr(randn(Xoshiro(154), ComplexF64, 6, 6)).Q)
     R = Matrix(qr(randn(Xoshiro(155), ComplexF64, 6, 6)).Q)
     for k in (4.0, 16.0), (q1, q2) in ((-Q, Q), (R, Q), (-Q[:, 1:2], Q[:, 1:2]), (Q * cis(1e-5), Q), (Q, Q))
-        q = quOC._extrapolated(q1, q2, k)
+        q = CTQuantum._extrapolated(q1, q2, k)
         @test size(q) == size(q2) && norm(q' * q - I) <= 1e-13
     end
 end

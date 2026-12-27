@@ -5,7 +5,7 @@
 # is a smooth function of the time, so that it can be reached exactly. `propagate` computes it. The constraint on the
 # amplitude is then active at the solution. The solver is Ipopt here, chosen with `solver = :ipopt`.
 
-using quOC, NLPModelsIpopt, LinearAlgebra
+using CTQuantum, NLPModelsIpopt, LinearAlgebra
 
 D, ωS, Qquad, ωI = 1.0, 0.5, 0.1, 0.05
 Apar, Aperp, A1 = 1.0, 1.0, 1.0

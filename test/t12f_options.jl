@@ -1,8 +1,8 @@
 # The options for a user agent: option_table complete and consistent with SolveOptions
 # and its docstring, the checks of the new options, the passthrough options and their collisions, the resolved
 # options of SolveResult and autotune (the same choices), max_time, the user callback, and the record.
-using quOC, Test, Random, LinearAlgebra
-using quOC: solve_options, SolveOptions, quProblem, GateFunctional, StateTransfer, PointCondition, propagate_exact, solve_problem
+using CTQuantum, Test, Random, LinearAlgebra
+using CTQuantum: solve_options, SolveOptions, quProblem, GateFunctional, StateTransfer, PointCondition, propagate_exact, solve_problem
 import Main.TestModels as B
 
 function _opt_problem(; N = 20, tf = 2.0, seed = 121)
@@ -15,9 +15,9 @@ end
 @testset "every exported name has a docstring that displays" begin
     # a comment or a blank line between a docstring and its function detaches it, silently
     # (Base.Docs.hasdoc needs Julia 1.11); an exported name may be documented in a submodule (analyze_layers)
-    documented(s) = any(m -> haskey(Base.Docs.meta(m), Base.Docs.Binding(m, s)), (quOC, quOC.Layers))
+    documented(s) = any(m -> haskey(Base.Docs.meta(m), Base.Docs.Binding(m, s)), (CTQuantum, CTQuantum.Layers))
     # the names of the modeller are documented there
-    own = setdiff(names(quOC), names(quOC.OCM), names(quOC.OCMQuantum))
+    own = setdiff(names(CTQuantum), names(CTQuantum.OCM), names(CTQuantum.OCMQuantum))
     @test filter(s -> !documented(s), own) == Symbol[]
 end
 
@@ -27,7 +27,7 @@ end
     d = SolveOptions()
     for s in t
         @test isequal(s.default, getfield(d, s.name))                          # the same defaults
-        @test s.group in quOC.OPTION_GROUPS
+        @test s.group in CTQuantum.OPTION_GROUPS
         @test s.allowed isa Tuple && !isempty(s.allowed) && !isempty(s.doc)
     end
     doc = string(@doc SolveOptions)
@@ -72,7 +72,7 @@ end
     # the values allowed, booleans where they are allowed
     @test solve_options(; class_order = (2, 1)) isa SolveOptions                 # a tuple, as the layers take it
     @test solve_options(; seed = 0, class_order = [2, 1], verify = true, checks = true, threaded = false, record = false,
-                        functional_backend = quOC.AutoForwardDiff(), vscale = [1.0, 2.0], v0 = 1.0, u0 = zeros(2, 3)) isa SolveOptions
+                        functional_backend = CTQuantum.AutoForwardDiff(), vscale = [1.0, 2.0], v0 = 1.0, u0 = zeros(2, 3)) isa SolveOptions
     # against the problem: the start inside the bounds of the controls ([-1, 1] here), a target that an infidelity can reach
     prob = _opt_problem()
     for kw in ((; u0 = fill(5.0, 2, 20)), (; u0 = fill(NaN, 2, 20)), (; g_target = -1.0), (; device = "x"), (; seed = -1),
@@ -83,18 +83,18 @@ end
     e = try autotune(prob; u0 = [fill(0.5, 1, 20); fill(-2.0, 1, 20)]) catch err; err end
     @test e isa ArgumentError && occursin("u0[2, 1] = -2.0", e.msg) && occursin("[-1.0, 1.0]", e.msg)
     @test_throws DimensionMismatch autotune(prob; u0 = zeros(2, 7))         # a wrong size stays a DimensionMismatch
-    @test autotune(prob; u0 = fill(1 + 1e-9, 2, 20)) isa quOC.ResolvedOptions    # on a bound, as the solvers relax it
-    @test autotune(prob; g_target = 0.0) isa quOC.ResolvedOptions
+    @test autotune(prob; u0 = fill(1 + 1e-9, 2, 20)) isa CTQuantum.ResolvedOptions    # on a bound, as the solvers relax it
+    @test autotune(prob; g_target = 0.0) isa CTQuantum.ResolvedOptions
     # with large bounds, a result fed back as a start, outside by 1e-8 of the scale as the solvers allow
     wide = quProblem(B.b0(); N = 20, tf = 2.0, g = prob.g, ulo = [0.0, -1.0], uup = [1000.0, 1.0])
-    @test autotune(wide; u0 = [fill(-5e-6, 1, 20); zeros(1, 20)]) isa quOC.ResolvedOptions
+    @test autotune(wide; u0 = [fill(-5e-6, 1, 20); zeros(1, 20)]) isa CTQuantum.ResolvedOptions
     # a negative target for a cost that is not an infidelity
     own = quProblem(B.b0(); N = 20, tf = 2.0, g = (v, Q) -> -abs2(Q[1, 1]), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
-    @test autotune(own; g_target = -1.0) isa quOC.ResolvedOptions
+    @test autotune(own; g_target = -1.0) isa CTQuantum.ResolvedOptions
 end
 
 @testset "solver options passed through, and the collisions" begin
-    # a key that quOC sets is an error naming the quOC option
+    # a key that CTQuantum sets is an error naming the CTQuantum option
     e = try solve_options(; madnlp_options = (; tol = 1e-9)) catch err; err end
     @test e isa ArgumentError && occursin("tol", e.msg) && occursin("solve(qu; tol", e.msg)
     e = try solve_options(; madnlp_options = Dict("quasi_newton_options" => nothing)) catch err; err end
@@ -103,16 +103,16 @@ end
     @test e isa ArgumentError && occursin("lbfgs_history", e.msg)
     e = try solve_options(; madnlp_options = (; hessian_approximation = 1)) catch err; err end
     @test e isa ArgumentError && occursin("cannot be passed", e.msg)
-    # options that quOC's rules assume at MadNLP's defaults, and the warm start: refused
+    # options that CTQuantum's rules assume at MadNLP's defaults, and the warm start: refused
     for k in (:nlp_scaling_max_gradient, :barrier_tol_factor, :dual_initialized, :preset)
         e = try solve_options(; madnlp_options = NamedTuple{(k,)}((1,))) catch err; err end
         @test e isa ArgumentError && occursin("cannot be passed", e.msg)
     end
     @test_throws ArgumentError solve_options(; callback = () -> false)       # one argument, the NamedTuple
-    for k in keys(quOC.MADNLP_SET_BY_QUOC)
+    for k in keys(CTQuantum.MADNLP_SET_BY_QUOC)
         @test_throws ArgumentError solve_options(; madnlp_options = NamedTuple{(k,)}((1,)))
     end
-    for k in keys(quOC.IPOPT_SET_BY_QUOC)
+    for k in keys(CTQuantum.IPOPT_SET_BY_QUOC)
         @test_throws ArgumentError solve_options(; solver = :ipopt, ipopt_options = NamedTuple{(k,)}((1,)))
     end
     # each for its own solver
@@ -131,7 +131,7 @@ end
     @test e isa ArgumentError && occursin("other linear solver", e.msg) && occursin("LDLSolver", e.msg)
     e = try solve_options(; solver = :ipopt, ipopt_options = (; mu_strategy = :adaptive)) catch err; err end
     @test e isa ArgumentError && occursin("must be an integer, a real or a string", e.msg)
-    @test quOC._check_ipopt_values(Dict{Symbol,Any}(:a => 1f-3, :b => split("x y")[1], :c => 3)) ==
+    @test CTQuantum._check_ipopt_values(Dict{Symbol,Any}(:a => 1f-3, :b => split("x y")[1], :c => 3)) ==
           Dict{Symbol,Any}(:a => Float64(1f-3), :b => "x", :c => 3)
     e = try solve_options(; solver = :ipopt, madnlp_options = (; mu_strategy = "adaptive")) catch err; err end
     @test e isa ArgumentError && occursin("use ipopt_options", e.msg)               # the solver check first
@@ -144,8 +144,8 @@ end
     @test_throws ArgumentError autotune(_opt_problem(); solver = :ipopt, ipopt_options = (; mu_strateg = "adaptive"))
     @test solve_options(; solver = :ipopt, ipopt_options = (; sb = "no", mu_oracle = "probing", bound_push = 1e-3)) isa SolveOptions
     # no banner of Ipopt: sb = "yes" unless given
-    @test quOC._ipopt_passthrough(solve_options(; solver = :ipopt))[:sb] == "yes"
-    @test quOC._ipopt_passthrough(solve_options(; solver = :ipopt, ipopt_options = (; sb = "no", bound_push = 1e-3))) ==
+    @test CTQuantum._ipopt_passthrough(solve_options(; solver = :ipopt))[:sb] == "yes"
+    @test CTQuantum._ipopt_passthrough(solve_options(; solver = :ipopt, ipopt_options = (; sb = "no", bound_push = 1e-3))) ==
           Dict{Symbol,Any}(:sb => "no", :bound_push => 1e-3)
     # the options reach the solver: MadNLP stops at once on a tiny divergence threshold, Ipopt runs its adaptive mu
     prob = _opt_problem()
@@ -199,7 +199,7 @@ end
     s = sprint(show, MIME"text/plain"(), autotune(prob; max_iter = 700))
     @test occursin(r"\n  linear_solver +:ldl +LDLSolver *\n", s) && occursin(r"\n  max_iter +700 +given", s)
     @test !occursin("k2a", s) && !occursin("functional_backend", s)
-    s = sprint(show, MIME"text/plain"(), autotune(prob; functional_backend = quOC.AutoForwardDiff()))
+    s = sprint(show, MIME"text/plain"(), autotune(prob; functional_backend = CTQuantum.AutoForwardDiff()))
     @test occursin(r"\n  functional_backend +.*AutoForwardDiff.* given", s)
     @test a isa ResolvedOptions && NamedTuple(a).barrier === a.barrier === a[:barrier] && haskey(a, :n)
     @test merge(a, (; n = 0)).n == 0 && (; a...) == NamedTuple(a) && collect(a) == collect(NamedTuple(a))
@@ -222,32 +222,32 @@ end
     @test ac.linear_solver === :ldl && ac.retry === :none && occursin("not a built-in infidelity", ac.rules.retry)
     # the barrier: monotone for a gate without constraints and for a constraint at the final time, the quality function
     # for the rest, the given one
-    @test a.barrier === :monotone && occursin("n = $(quOC.MONOTONE_MAX_N)", a.rules.barrier)
+    @test a.barrier === :monotone && occursin("n = $(CTQuantum.MONOTONE_MAX_N)", a.rules.barrier)
     @test ac.barrier === :quality_function                                     # a transfer
     gc = quProblem(m; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0],
                    c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [1.0])
-    @test quOC._auto_barrier(gc) === :quality_function                          # a gate with constraints
+    @test CTQuantum._auto_barrier(gc) === :quality_function                          # a gate with constraints
     # a state written with GateFunctional is a state (the rule looks at the problem, not at the type of the cost)
     sg = quProblem(m; N, tf, g = GateFunctional(V[:, [1]]), columns = [1], ulo = [-1.0, -1.0], uup = [1.0, 1.0])
-    @test quOC._auto_barrier(sg) === :quality_function
+    @test CTQuantum._auto_barrier(sg) === :quality_function
     # a cost of one's own on every column is no gate
-    @test quOC._auto_barrier(quProblem(m; N, tf, g = (v, Q) -> abs2(Q[1, 1]), ulo = [-1.0, -1.0], uup = [1.0, 1.0])) === :quality_function
+    @test CTQuantum._auto_barrier(quProblem(m; N, tf, g = (v, Q) -> abs2(Q[1, 1]), ulo = [-1.0, -1.0], uup = [1.0, 1.0])) === :quality_function
     # with constraints, options of MUMPS in madnlp_options take MUMPS under :auto
     am = autotune(pc; substeps = 1, madnlp_options = (; mumps_pivtol = 1e-6))
     @test am.linear_solver === :mumps && occursin("options of MUMPS", am.rules.linear_solver)
     # a constraint at the final time: monotone, with or without a gate
     fin = [PointCondition(tf, (v, Q) -> [abs2(Q[1, 1])], [-Inf], [1.0])]
     pf = quProblem(m; N, tf, g = StateTransfer(V[:, [1]]), columns = [1], ulo = [-1.0, -1.0], uup = [1.0, 1.0], points = fin)
-    @test quOC._auto_barrier(pf) === :monotone && occursin("final time", autotune(pf; substeps = 1).rules.barrier)
+    @test CTQuantum._auto_barrier(pf) === :monotone && occursin("final time", autotune(pf; substeps = 1).rules.barrier)
     m8 = B.b4(8)
-    @test quOC.dimension(m8) > quOC.MONOTONE_MAX_N
-    g8 = quProblem(m8; N, tf, g = GateFunctional(Matrix{ComplexF64}(I, quOC.dimension(m8), quOC.dimension(m8))),
+    @test CTQuantum.dimension(m8) > CTQuantum.MONOTONE_MAX_N
+    g8 = quProblem(m8; N, tf, g = GateFunctional(Matrix{ComplexF64}(I, CTQuantum.dimension(m8), CTQuantum.dimension(m8))),
                    ulo = fill(-1.0, m8.m), uup = fill(1.0, m8.m))
-    @test quOC._auto_barrier(g8) === :quality_function                          # a large gate
+    @test CTQuantum._auto_barrier(g8) === :quality_function                          # a large gate
     @test autotune(prob; barrier = :loqo).barrier === :loqo && autotune(prob; barrier = :loqo).rules.barrier == "given"
     rc = solve_problem(pc; substeps = 1)
     @test rc.options == ac
-    @test ac.ncol == 1 && ac.n == quOC.dimension(m)
+    @test ac.ncol == 1 && ac.n == CTQuantum.dimension(m)
     # multistart: the options name the probes, the barrier of the continuation
     rm = solve_problem(prob; multistart = 2, multistart_iter = 5, substeps = 1)
     @test rm.options.multistart == 2 && rm.options.barrier === :monotone && occursin("probes", rm.options.rules.multistart)

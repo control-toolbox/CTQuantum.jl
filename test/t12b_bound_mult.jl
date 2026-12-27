@@ -1,7 +1,7 @@
 # The bound-multiplier start: the option, the default path unchanged, the start used by MadNLP (without the option in
 # MadNLP 0.11: set after its initialisation) and by Ipopt; and the rank of an attempt.
-using quOC, Test, Random
-using quOC: solve_options, quProblem, GateFunctional, propagate_exact, solve_problem
+using CTQuantum, Test, Random
+using CTQuantum: solve_options, quProblem, GateFunctional, propagate_exact, solve_problem
 import Main.TestModels as B
 
 @testset "bound-multiplier start" begin
@@ -25,7 +25,7 @@ end
 # the retry keeps the attempt of the lower rank, the first on a tie: feasible (converged or not) by the objective, then
 # infeasible by the violation
 @testset "the rank of an attempt" begin
-    pick(r1, r2) = quOC._attempt_rank(r2, 1e-8) < quOC._attempt_rank(r1, 1e-8) ? 2 : 1
+    pick(r1, r2) = CTQuantum._attempt_rank(r2, 1e-8) < CTQuantum._attempt_rank(r1, 1e-8) ? 2 : 1
     st(status, f, primal = 0.0) = (; status, f, primal)
     @test pick(st(:stalled, 1e-3), st(:converged, 2e-3)) == 1                       # a lower f beats converged
     @test pick(st(:max_iter, 1e-3, 1e-8), st(:max_iter, 1e-4, 1e-1)) == 1           # feasible beats a lower f

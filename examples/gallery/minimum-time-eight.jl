@@ -1,4 +1,4 @@
-using quOC, MadNLP, Mooncake
+using CTQuantum, MadNLP, Mooncake
 
 p = 8
 d = fill(2, p)

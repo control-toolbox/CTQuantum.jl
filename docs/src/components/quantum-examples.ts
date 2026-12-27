@@ -1,4 +1,4 @@
-// The cards of the example gallery, in reading order: by increasing dimension. The pages are made from examples/gallery by make.jl.
+// The cards of the example gallery, in reading order: by increasing dimension. The pages are made from examples/gallery by docs/pages.jl.
 export interface Example {
   id: string
   title: string

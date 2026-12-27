@@ -6,7 +6,7 @@
 # central differences; the B0-paper cost as a state transfer on the basis columns.
 
 using Test, LinearAlgebra, Random
-using quOC: GateFunctional, StateTransfer, Population, value_and_seed!, seed!, FunctionalDiff, functional_seeds!,
+using CTQuantum: GateFunctional, StateTransfer, Population, value_and_seed!, seed!, FunctionalDiff, functional_seeds!,
            quProblem, PointCondition
 using DifferentiationInterface: AutoForwardDiff, AutoMooncake
 import Main.TestModels as B

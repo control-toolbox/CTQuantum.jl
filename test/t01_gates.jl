@@ -4,10 +4,10 @@
 # class sum), diagonal phases, and no allocation in the gate loop.
 
 using Test, LinearAlgebra, Random
-using quOC: Term, quHamiltonian, analyze_layers, dimension
-using quOC: GateLayout, GateTables, ApplyWork, update_tables!, apply_gate!, apply_phase!, class_sweep!, ngates,
+using CTQuantum: Term, quHamiltonian, analyze_layers, dimension
+using CTQuantum: GateLayout, GateTables, ApplyWork, update_tables!, apply_gate!, apply_phase!, class_sweep!, ngates,
            class_weights, composition_coefficients, substep, site_offsets
-using quOC.Layers: make_block
+using CTQuantum.Layers: make_block
 import Main.TestModels as B
 
 state(E::AbstractMatrix) = reshape(Matrix{ComplexF64}(E), size(E, 1), size(E, 2), 1)
@@ -91,18 +91,18 @@ end
         @test class_weights(1, c, 4, true) == [[1.0]]
         # pairs of sweeps: a Strang substep c is the pair (c/2, c/2); Blanes-Moan
         # has unequal weights; Σ (α + β) = 1; the default is BM6
-        @test quOC.composition_pairs(:yoshida) == (c ./ 2, c ./ 2)
+        @test CTQuantum.composition_pairs(:yoshida) == (c ./ 2, c ./ 2)
         for (comp, q) in ((:bm6, 10), (:bm4, 6))
-            α, β = quOC.composition_pairs(comp)
-            @test length(α) == length(β) == q == quOC.Layers.nsubsteps(comp)
+            α, β = CTQuantum.composition_pairs(comp)
+            @test length(α) == length(β) == q == CTQuantum.Layers.nsubsteps(comp)
             @test sum(α) + sum(β) ≈ 1 atol = 1e-14
             @test α ≈ reverse(β) atol = 1e-14                     # symmetric scheme
             @test any(abs.(α .- β) .> 1e-3)                       # not a composition of Strang substeps
             w = class_weights(3, α, β, 1, false)
             @test w[3] == unique(α .+ β) && w[2] == unique(vcat(α, β))
         end
-        @test quOC.DEFAULT_COMPOSITION === :bm4 && quOC.composition_order(:bm6) == 6 && quOC.composition_order(:bm4) == 4
-        @test_throws ArgumentError quOC.composition_pairs(:euler)
+        @test CTQuantum.DEFAULT_COMPOSITION === :bm4 && CTQuantum.composition_order(:bm6) == 6 && CTQuantum.composition_order(:bm4) == 4
+        @test_throws ArgumentError CTQuantum.composition_pairs(:euler)
         @test_throws ArgumentError composition_coefficients(:bm6)
         lay = GateLayout(B.b0(), [[make_block(B.b0(), [1, 2], 1:5)]], false; s = 4)
         @test lay.s == 1 && substep(lay, 0.5) == 0.5

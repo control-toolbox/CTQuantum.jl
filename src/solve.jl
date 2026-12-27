@@ -39,7 +39,7 @@ function initial_guess(prob::quProblem; u0 = nothing, v0 = nothing, seed::Intege
     return U, v
 end
 
-# The solvers are weak dependencies: their calls are in the extensions quOCMadNLPExt and quOCIpoptExt, which add the
+# The solvers are weak dependencies: their calls are in the extensions CTQuantumMadNLPExt and CTQuantumIpoptExt, which add the
 # methods below for Val(:madnlp) and Val(:ipopt). The rules of the options stay here.
 _solver_loaded(::Val) = false
 _solver_version(::Val) = nothing
@@ -72,7 +72,7 @@ _check_madnlp_internals(what::AbstractString, remedy::AbstractString) =
 function _check_madnlp_internals(what::AbstractString, remedy::AbstractString, loaded::Union{Nothing,VersionNumber})
     loaded in _MADNLP_CHECKED && return nothing
     loaded = something(loaded, "(no version)")
-    throw(ErrorException("quOC: $what mirrors the internals of MadNLP $(join(_MADNLP_CHECKED, " and ")), and MadNLP $loaded is loaded. " *
+    throw(ErrorException("CTQuantum: $what mirrors the internals of MadNLP $(join(_MADNLP_CHECKED, " and ")), and MadNLP $loaded is loaded. " *
                          "$remedy, or re-check that code against MadNLP $loaded and update _MADNLP_CHECKED."))
 end
 
@@ -227,8 +227,8 @@ function _near_key(a::String, b::String)
     return prev[end] <= 2
 end
 # Ipopt (NLPModelsIpopt) takes an `Integer`, a `Float64` (`AddIpoptNumOption`) or a `String`; it warns and drops any
-# other value (a Symbol, a SubString), so quOC converts the other strings and reals and rejects the rest. The keys and
-# the values are then checked by Ipopt itself (`_check_ipopt_keys`, in quOCIpoptExt).
+# other value (a Symbol, a SubString), so CTQuantum converts the other strings and reals and rejects the rest. The keys and
+# the values are then checked by Ipopt itself (`_check_ipopt_keys`, in CTQuantumIpoptExt).
 function _check_ipopt_values(d::AbstractDict)
     out = Dict{Symbol,Any}()
     for (k, v) in d

@@ -1,7 +1,7 @@
 # MadNLP's linear solver: LDLSolver by default, with or without constraints, MUMPS (MadNLP's default) on request;
 # both solve B0 to convergence.
-using quOC, Test, Random
-using quOC: quProblem, GateFunctional, PointCondition, quNLPModel, propagate_exact, solve_problem
+using CTQuantum, Test, Random
+using CTQuantum: quProblem, GateFunctional, PointCondition, quNLPModel, propagate_exact, solve_problem
 import Main.TestModels as B
 import MadNLP
 import Main: MadNLPExt
@@ -15,11 +15,11 @@ import Main: MadNLPExt
     pts = [PointCondition(0.5 * tf, (v, Q) -> [real(Q[1, 1])], [-2.0], [2.0])]   # inactive: the same optimum
     con = quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0], points = pts)
     nb, nc = quNLPModel(box), quNLPModel(con)
-    @test nb.meta.ncon == 0 && MadNLPExt._madnlp_linear_solver(quOC._linear_solver(quOC.solve_options())) === MadNLP.LDLSolver
+    @test nb.meta.ncon == 0 && MadNLPExt._madnlp_linear_solver(CTQuantum._linear_solver(CTQuantum.solve_options())) === MadNLP.LDLSolver
     @test nc.meta.ncon > 0
     @test MadNLPExt._madnlp_linear_solver(:mumps) === MadNLP.MumpsSolver && MadNLPExt._madnlp_linear_solver(:ldl) === MadNLP.LDLSolver
-    @test quOC.solve_options().linear_solver === :auto
-    @test_throws ArgumentError quOC.solve_options(; linear_solver = :cholmod)
+    @test CTQuantum.solve_options().linear_solver === :auto
+    @test_throws ArgumentError CTQuantum.solve_options(; linear_solver = :cholmod)
     for p in (box, con)
         r = solve_problem(p; threaded = false)
         @test r.converged && r.g <= 1e-8

@@ -1,4 +1,4 @@
-name = "quOC"
+name = "CTQuantum"
 uuid = "c102b6d6-c28e-4a60-9c08-64ea04b25675"
 version = "0.1.0"
 authors = ["jbc <jean-baptiste.caillau@univ-cotedazur.fr>"]
@@ -22,9 +22,9 @@ Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 NLPModelsIpopt = "f4238b75-b362-5c4c-b852-0801c9a21d71"
 
 [extensions]
-quOCCUDAExt = "CUDA"
-quOCIpoptExt = "NLPModelsIpopt"
-quOCMadNLPExt = "MadNLP"
+CTQuantumCUDAExt = "CUDA"
+CTQuantumIpoptExt = "NLPModelsIpopt"
+CTQuantumMadNLPExt = "MadNLP"
 
 [compat]
 ADTypes = "1.24"

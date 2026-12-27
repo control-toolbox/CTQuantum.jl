@@ -6,7 +6,7 @@
 # are recorded (@info).
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, propagate, propagate_exact, analyze_layers
+using CTQuantum: quProblem, propagate, propagate_exact, analyze_layers
 import Main.TestModels as B
 
 @testset "T3 order ($name, $lname, $comp)" for (name, model) in (("B1", B.b1()), ("B5(a) p=4", B.b5a(4))),
@@ -18,7 +18,7 @@ import Main.TestModels as B
     if comp !== :strang
         keep = errs .> 1e-11
         @test count(keep) >= 2
-        @test abs(fitted_order(s[keep], errs[keep]) - quOC.composition_order(comp)) <= 0.3
+        @test abs(fitted_order(s[keep], errs[keep]) - CTQuantum.composition_order(comp)) <= 0.3
     else
         @test abs(fitted_order(s, errs) - 2) <= 0.1
     end
