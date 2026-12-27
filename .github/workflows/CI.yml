@@ -5,9 +5,6 @@ run-name: "CI ${{ inputs.target }}${{ inputs.pr && format(' #{0}', inputs.pr) ||
 # (CTActions docs/workflows/label-dispatch.md).
 
 on:
-# the tests run on the cluster before each merge, and this workflow on demand (and on a tag).
-
-on:
   push:
     branches:
       - main
