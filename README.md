@@ -85,7 +85,7 @@ QUOC_TEST_GROUP=all julia --project -e 'using Pkg; Pkg.test()'           # with 
 julia --project=test/gpu test/gpu/runtests_gpu.jl                        # Julia 1.13, on an A100 or later
 ```
 
-The code, the tests and the documentation are written with substantial AI assistance (Claude Code). The gradients are tested against finite differences and automatic differentiation, the propagation against a dense exact one, and the GPU kernels against the CPU.
+The code, the tests and the documentation are written with substantial AI assistance (Claude Code), and are reviewed and tested by the maintainer. The gradients are tested against finite differences and automatic differentiation, the propagation against a dense exact one, and the GPU kernels against the CPU.
 
 ## Acknowledgements
 
