@@ -172,7 +172,7 @@ function write_pages(src; folder = "", load = "CTQuantum")
     dest, public, base = joinpath(src, folder), joinpath(src, "public", folder, "gallery"), isempty(folder) ? "" : "/$folder"
     foreach(mkpath, (joinpath(dest, "examples"), joinpath(dest, "solve"), public))
     adapt(text) = load == "CTQuantum" ? text :
-        replace(text, r"^(\s*)using CTQuantum\b(?!\.)"m => SubstitutionString("\\1using $load"), r"\bCTQuantum\.(?!jl\b)" => "quOC.",
+        replace(text, r"\busing CTQuantum\b(?!\.)" => "using $load", r"\bCTQuantum\.(?!jl\b)" => "quOC.",
                 "<QuantumGallery />" => "<QuantumGallery base=\"$base\" />")
     if !isempty(folder)
         for page in last.(MENU)

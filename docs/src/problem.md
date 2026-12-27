@@ -113,7 +113,7 @@ sol = solve(split; N = 60)
 (successful(sol), objective(sol), abs2.(propagate_exact(sol).q[end]))
 ```
 
-Its gradient comes from [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl), to be loaded with `using Mooncake`: it is the default of the option `functional_backend`, which takes any backend of [ADTypes.jl](https://github.com/SciML/ADTypes.jl): `functional_backend = AutoForwardDiff()`, after `using ADTypes, ForwardDiff`, compiles much faster on a small cost (seconds instead of minutes for the first solve above). The cost must be written with functions that the backend can differentiate.
+Its gradient comes from [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl), to be loaded with `using Mooncake`. It is the default of the option `functional_backend`, which takes any backend of [ADTypes.jl](https://github.com/SciML/ADTypes.jl): `functional_backend = AutoForwardDiff()`, after `using ADTypes, ForwardDiff`, compiles much faster on a small cost (seconds instead of minutes for the first solve above). The cost must be written with functions that the backend can differentiate.
 
 The columns of a target must have norm 1 up to rounding. After a long computation, divide them by their norm: `V = V ./ norm.(eachcol(V))'` (this also works for a matrix of integers, where `./=` does not).
 
