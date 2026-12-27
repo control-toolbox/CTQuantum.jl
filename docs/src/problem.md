@@ -20,7 +20,7 @@ where the controls ``u(t) \in \mathbf{R}^m`` are constant on each of ``N`` equal
 ## A complete model
 
 ```@example problem
-using quOC, MadNLP
+using quOC, MadNLP, Mooncake
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J, Ω = 1.0, 1.0
@@ -113,7 +113,7 @@ sol = solve(split; N = 60)
 (successful(sol), objective(sol), abs2.(propagate_exact(sol).q[end]))
 ```
 
-Its gradient comes from [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl), the default of the option `functional_backend`, which takes any backend of [ADTypes.jl](https://github.com/SciML/ADTypes.jl): `functional_backend = AutoForwardDiff()`, after `using ADTypes, ForwardDiff`, compiles much faster on a small cost (seconds instead of minutes for the first solve above). The cost must be written with functions that the backend can differentiate.
+Its gradient comes from [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl), to be loaded with `using Mooncake`: it is the default of the option `functional_backend`, which takes any backend of [ADTypes.jl](https://github.com/SciML/ADTypes.jl): `functional_backend = AutoForwardDiff()`, after `using ADTypes, ForwardDiff`, compiles much faster on a small cost (seconds instead of minutes for the first solve above). The cost must be written with functions that the backend can differentiate.
 
 The columns of a target must have norm 1 up to rounding. After a long computation, divide them by their norm: `V = V ./ norm.(eachcol(V))'` (this also works for a matrix of integers, where `./=` does not).
 
@@ -148,7 +148,7 @@ t ∈ [0, tf], time
 tf → min
 ```
 
-The grid follows it, with the same number of intervals. Its lower bound should be strictly after the initial time: a solve that ends with no time left is an error. `solve` starts from `v0`, or else from the middle of the bounds; with a lower bound only, from that bound; with an upper bound only, from the middle of the initial time and that bound; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
+This cost needs `using Mooncake`, as a cost of one's own does. The grid follows the final time, with the same number of intervals. Its lower bound should be strictly after the initial time: a solve that ends with no time left is an error. `solve` starts from `v0`, or else from the middle of the bounds; with a lower bound only, from that bound; with an upper bound only, from the middle of the initial time and that bound; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
 
 ## Changing and inspecting a model
 

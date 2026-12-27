@@ -2,6 +2,7 @@
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 MadNLP = "2621e9c9-9eb4-46b1-8089-e8c72242dfb6"
+Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 NLPModelsIpopt = "f4238b75-b362-5c4c-b852-0801c9a21d71"
 Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
@@ -13,4 +14,5 @@ quOC = {path = ".."}
 
 [compat]
 MadNLP = "=0.11.0, =0.12.0"
+Mooncake = "0.5.70"
 NLPModelsIpopt = "0.11.3"

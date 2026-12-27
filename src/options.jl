@@ -320,7 +320,8 @@ const OPTION_SPECS = [
           "cheapest test of whether the start matters (see `multistart`)."),
     _spec(:functional_backend, DEFAULT_FUNCTIONAL_BACKEND, ("an ADTypes backend",), "NLP solver",
           "The AD backend of the costs and constraints on the state that are written by the user. `gate_infidelity`, " *
-          "`transfer_infidelity` and `expectation` have derivatives written by hand, and do not use it."),
+          "`transfer_infidelity` and `expectation` have derivatives written by hand, and do not use it. The default needs " *
+          "`using Mooncake`; the final time as a cost (`tf → min`) and an infidelity to maximise need it too."),
     _spec(:layout, :auto, (:auto, :standard, :dense, "a candidate index"), "discretisation",
           "The layer layout: `:auto`, the cheapest candidate by the cost model, with the " *
           "measured-error tie-break between near-minimum candidates; `:standard`; `:dense`; a candidate index " *
