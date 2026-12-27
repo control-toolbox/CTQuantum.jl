@@ -172,9 +172,9 @@ those made from the options and from the examples are written. `load` is what th
 function write_pages(src; folder = "", load = "CTQuantum")
     dest, public, base = joinpath(src, folder), joinpath(src, "public", folder, "gallery"), isempty(folder) ? "" : "/$folder"
     foreach(mkpath, (joinpath(dest, "examples"), joinpath(dest, "solve"), public))
-    adapt(text) = load == "CTQuantum" ? text :
-        replace(text, r"\busing CTQuantum\b(?!\.)" => "using $load", r"\bCTQuantum\.(?!jl\b)" => "quOC.",
-                "<QuantumGallery />" => "<QuantumGallery base=\"$base\" />")
+    rename(text) = load == "CTQuantum" ? text :
+        replace(text, r"\busing CTQuantum\b(?!\.)" => "using $load", r"\bCTQuantum\.(?!jl\b)" => "quOC.")
+    adapt(text) = replace(rename(text), "<QuantumGallery />" => "<QuantumGallery base=\"$base\" />")
     if !isempty(folder)
         for page in last.(MENU)
             page == "solve/options.md" && continue
