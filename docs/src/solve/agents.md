@@ -11,7 +11,7 @@ This page is for a program, or a language model, that writes and calls quOC.jl o
 5. `print_level = 0` by default: nothing is printed except warnings.
 
 ```@example agents
-using quOC
+using quOC, MadNLP
 first(option_table(), 2)
 ```
 

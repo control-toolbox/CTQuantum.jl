@@ -38,13 +38,13 @@ import Main.TestModels as B
     # :monotone, MadNLP's own default, is built as MadNLP builds it; the other updates run on the same case
     @test solve_options().barrier === :auto && solve_options().mu_init == 0.1
     @test quOC._barrier(prob, solve_options()) === :quality_function
-    @test quOC._madnlp_barrier(solve_options(), :quality_function) isa quOC.MadNLP.QualityFunctionUpdate
-    @test_throws ArgumentError quOC._madnlp_barrier(solve_options(), :auto)
+    @test MadNLPExt._madnlp_barrier(solve_options(), :quality_function) isa MadNLP.QualityFunctionUpdate
+    @test_throws ArgumentError MadNLPExt._madnlp_barrier(solve_options(), :auto)
     @test_throws ArgumentError solve_options(barrier = :adaptive)
     @test_throws ArgumentError solve_options(mu_init = 0.0)
-    bd, bm = quOC._madnlp_barrier(solve_options(), :monotone), quOC.MadNLP.MonotoneUpdate(1e-8, 10.0)
+    bd, bm = MadNLPExt._madnlp_barrier(solve_options(), :monotone), MadNLP.MonotoneUpdate(1e-8, 10.0)
     @test all(getfield(bd, k) == getfield(bm, k) for k in fieldnames(typeof(bm)))
-    @test quOC._madnlp_barrier(solve_options(mu_init = 1e-5), :loqo).mu_init == 1e-5
+    @test MadNLPExt._madnlp_barrier(solve_options(mu_init = 1e-5), :loqo).mu_init == 1e-5
     rq = solve_problem(prob; kw..., barrier = :monotone)
     @info "T12: barrier = :monotone" rq.g
     @test isfinite(rq.g)

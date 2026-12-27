@@ -55,7 +55,7 @@ Solves the quantum optimal control problem `qu`, a model of OptimalControlModels
 functional interface), for controls that are constant on each of the `N` intervals of a uniform grid.
 
 ```julia
-using quOC
+using quOC, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin

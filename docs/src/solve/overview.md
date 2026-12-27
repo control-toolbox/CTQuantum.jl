@@ -76,7 +76,7 @@ The check counts in the time of the solve because it is a part of the stopping c
 `autotune` returns the options that `solve` would use, without solving:
 
 ```@example overview
-using quOC
+using quOC, MadNLP
 qu = @def begin
     t ∈ [0, 20], time
     ψ ∈ C² ⊗ C², state

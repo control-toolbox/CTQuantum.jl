@@ -1,7 +1,7 @@
 # A tour of the package: a first gate, checking a result, constraints, minimum time, a larger chain, the options.
 # Run from the repository root; the figures go to the directory given, a temporary one by default:
 #
-#     julia --startup-file=no --project -t 16 examples/tutorial.jl [figures]
+#     julia --startup-file=no --project=examples -t 16 examples/tutorial.jl [figures]
 #
 # The GPU part of section 4 runs only in an environment with CUDA and on a machine with an NVIDIA GPU, for example
 # with --project=test/gpu; it is skipped otherwise.
@@ -15,7 +15,7 @@ println("Julia $VERSION, $(Sys.cpu_info()[1].model), $(Threads.nthreads()) threa
 
 section("1. A first gate")
 
-using quOC, LinearAlgebra
+using quOC, MadNLP, NLPModelsIpopt, LinearAlgebra
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J, Ω = 1.0, 1.0                             # coupling, bound on the controls

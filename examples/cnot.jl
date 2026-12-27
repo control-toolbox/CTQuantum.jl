@@ -1,9 +1,10 @@
 # CNOT on two coupled qubits: bounded controls, one bounded variable (a detuning) and a limit
-# on the amplitude of each drive. Run from the repository root:
+# on the amplitude of each drive. Run from the repository root, once the environment is installed
+# (julia --project=examples -e 'using Pkg; Pkg.instantiate()'):
 #
-#     julia --startup-file=no --project examples/cnot.jl
+#     julia --startup-file=no --project=examples examples/cnot.jl
 
-using quOC
+using quOC, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J, Ω = 1.0, 1.0                                      # coupling, bound on the drives

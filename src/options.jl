@@ -591,8 +591,8 @@ function solve_options(; kwargs...)
         throw(ArgumentError("madnlp_options is for solver = :madnlp (got solver = :$(o.solver); use ipopt_options)"))
     o.ipopt_options === nothing || o.solver === :ipopt ||
         throw(ArgumentError("ipopt_options is for solver = :ipopt (got solver = :$(o.solver); use madnlp_options)"))
-    _check_madnlp_keys(_passthrough(o.madnlp_options, :madnlp_options, MADNLP_SET_BY_QUOC))   # solve.jl
-    _check_ipopt_keys(_check_ipopt_values(_passthrough(o.ipopt_options, :ipopt_options, IPOPT_SET_BY_QUOC)))   # solve.jl
+    _check_solver_keys(Val(:madnlp), _passthrough(o.madnlp_options, :madnlp_options, MADNLP_SET_BY_QUOC))   # solve.jl
+    _check_solver_keys(Val(:ipopt), _check_ipopt_values(_passthrough(o.ipopt_options, :ipopt_options, IPOPT_SET_BY_QUOC)))   # solve.jl
     o.callback === nothing || hasmethod(o.callback, Tuple{NamedTuple}) ||
         throw(ArgumentError("callback must be nothing or a function of one argument (a NamedTuple), got $(typeof(o.callback))"))
     o.multistart >= 1 && o.multistart_iter >= 1 || throw(ArgumentError("multistart and multistart_iter must be positive"))

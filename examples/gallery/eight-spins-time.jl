@@ -1,4 +1,4 @@
-using quOC, LinearAlgebra
+using quOC, MadNLP, LinearAlgebra
 include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p = 8

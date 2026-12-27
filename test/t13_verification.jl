@@ -95,18 +95,18 @@ end
 struct StallMock
     f::Float64
 end
-quOC.MadNLP.get_obj_val(s::StallMock) = s.f
+MadNLP.get_obj_val(s::StallMock) = s.f
 @testset "stall rule: the floor 1e-6" begin
-    st = quOC.MadNLP.UserCallbackRegular()
+    st = MadNLP.UserCallbackRegular()
     run(cb, fs) = [cb(StallMock(f), st) for f in fs]
     w = 5
-    cb = quOC._StallStop(w)                                             # above the floor: stops
+    cb = MadNLPExt._StallStop(w)                                             # above the floor: stops
     go = run(cb, fill(1e-3, w + 2))
     @test all(go[1:w]) && !go[w+1] && cb.stalled[]
-    cb = quOC._StallStop(w)                                             # falling by half per window: goes on
+    cb = MadNLPExt._StallStop(w)                                             # falling by half per window: goes on
     @test all(run(cb, [1e-3 * 0.8^k for k in 0:4w])) && !cb.stalled[]
-    cb = quOC._StallStop(w)                                             # stalled below the floor: goes on
+    cb = MadNLPExt._StallStop(w)                                             # stalled below the floor: goes on
     @test all(run(cb, fill(5e-7, 4w))) && !cb.stalled[]
-    cb = quOC._StallStop(w)                                             # a descent from above the floor, then flat below it
+    cb = MadNLPExt._StallStop(w)                                             # a descent from above the floor, then flat below it
     @test all(run(cb, [max(4e-6 * 0.8^k, 5e-7) for k in 0:4w])) && !cb.stalled[]
 end

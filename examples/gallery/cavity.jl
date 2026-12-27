@@ -6,7 +6,7 @@
 # The operators are not spins: `a` is the ladder operator, and `n` an operator of our own, the number of excitations,
 # given by a function of the dimension of the site. The same names then serve on both sites, with their own dimensions.
 
-using quOC, LinearAlgebra
+using quOC, MadNLP, LinearAlgebra
 include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 Δ, η, χ = 0.1, -3.0, -0.5                   # detuning and anharmonicity of the transmon, coupling to the cavity

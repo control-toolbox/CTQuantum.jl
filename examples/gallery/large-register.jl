@@ -6,7 +6,7 @@
 #
 # The controls that define the target are sums of a few sines.
 
-using quOC, LinearAlgebra
+using quOC, MadNLP, LinearAlgebra
 include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p = 9                                       # sites: the electron and eight nuclei

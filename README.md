@@ -26,24 +26,26 @@ where each $P_k$ acts on one or two sites and the coefficients $a_k$ are smooth 
 - **Direct shooting:** the unknowns of the optimisation problem are $u$ and $v$ only, not the state.
 - **Splitting:** the state is propagated by products of small gates (by default the composition of order 4 of [Blanes and Moan](https://doi.org/10.1016/S0377-0427(01)00492-7)), so it stays unitary and the full Hamiltonian is never formed. Each result is checked against a more accurate propagation, and the time step is refined if needed.
 - **Exact gradients** of the discretised problem, by a hand-written adjoint.
-- **Solvers:** MadNLP or Ipopt, on the CPU. The propagation runs on the CPU or on an NVIDIA GPU.
+- **Solvers:** MadNLP or Ipopt, on the CPU, loaded with `using MadNLP` or `using NLPModelsIpopt`. The propagation runs on the CPU or on an NVIDIA GPU.
 
 ## Installation
 
 quOC.jl needs Julia 1.10 or later and is not registered yet. From a clone of this repository:
 
 ```sh
-julia --project -e 'using Pkg; Pkg.instantiate()'
+julia --project=examples -e 'using Pkg; Pkg.instantiate()'
 ```
 
-quOC.jl requires MadNLP 0.11.0 or 0.12.0, so it cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
+This environment has quOC.jl and its two solvers, MadNLP and NLPModelsIpopt, which are packages of their own, and runs the examples below and those of `examples/` (Julia 1.11 or later). In another environment, or with Julia 1.10, add the clone with `Pkg.develop(path = "quOC.jl")` and the solver with `Pkg.add("MadNLP")`.
+
+quOC.jl works with MadNLP 0.11.0 or 0.12.0, so it cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
 
 ## Example
 
 A CNOT gate on two coupled qubits, with two bounded controls on each:
 
 ```julia
-using quOC
+using quOC, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin

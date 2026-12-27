@@ -3,7 +3,8 @@
 using quOC, Test, Random
 using quOC: quProblem, GateFunctional, PointCondition, quNLPModel, propagate_exact, solve_problem
 import Main.TestModels as B
-const MadNLP = quOC.MadNLP
+import MadNLP
+import Main: MadNLPExt
 
 @testset "MadNLP linear solver by problem kind" begin
     model = B.b0()
@@ -14,9 +15,9 @@ const MadNLP = quOC.MadNLP
     pts = [PointCondition(0.5 * tf, (v, Q) -> [real(Q[1, 1])], [-2.0], [2.0])]   # inactive: the same optimum
     con = quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0], points = pts)
     nb, nc = quNLPModel(box), quNLPModel(con)
-    @test nb.meta.ncon == 0 && quOC._madnlp_linear_solver(nb) === MadNLP.LDLSolver
-    @test nc.meta.ncon > 0 && quOC._madnlp_linear_solver(nc) === MadNLP.LDLSolver
-    @test quOC._madnlp_linear_solver(nb, :mumps) === MadNLP.MumpsSolver && quOC._madnlp_linear_solver(nc, :ldl) === MadNLP.LDLSolver
+    @test nb.meta.ncon == 0 && MadNLPExt._madnlp_linear_solver(quOC._linear_solver(quOC.solve_options())) === MadNLP.LDLSolver
+    @test nc.meta.ncon > 0
+    @test MadNLPExt._madnlp_linear_solver(:mumps) === MadNLP.MumpsSolver && MadNLPExt._madnlp_linear_solver(:ldl) === MadNLP.LDLSolver
     @test quOC.solve_options().linear_solver === :auto
     @test_throws ArgumentError quOC.solve_options(; linear_solver = :cholmod)
     for p in (box, con)

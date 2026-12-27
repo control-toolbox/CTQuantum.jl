@@ -5,7 +5,7 @@
 #
 # The target gate is the one given by known controls, so that it can be reached exactly. `propagate` computes it.
 
-using quOC, LinearAlgebra
+using quOC, MadNLP, LinearAlgebra
 include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 γ, ω, α, β = 1.0, 0.1, [0.4, 0.3], [0.2, 0.15]

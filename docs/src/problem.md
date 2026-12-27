@@ -20,7 +20,7 @@ where the controls ``u(t) \in \mathbf{R}^m`` are constant on each of ``N`` equal
 ## A complete model
 
 ```@example problem
-using quOC
+using quOC, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J, Ω = 1.0, 1.0
