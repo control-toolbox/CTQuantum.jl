@@ -1,12 +1,16 @@
 name: Documentation
 run-name: "Documentation${{ inputs.pr && format(' #{0}', inputs.pr) || '' }}"
 
-# Builds the site and keeps it as an artifact of the run. It is not deployed while the repository is private: the workflow of
-# CTActions, which deploys, will replace this one.
+# Builds and deploys the site: `dev` from main, `stable` from a tag. On a pull request, a label starts its own run through
+# Labels.yml (CTActions docs/workflows/label-dispatch.md).
 
-# A push to main starts no run, to spare the minutes of the organisation: the site is built on the cluster, and here on
-# demand.
 on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v[0-9]+\.[0-9]+\.[0-9]+'
+  # run on a tag by ReleaseTag.yml: a tag it creates triggers no push event
   workflow_dispatch:
     inputs:
       pr:
@@ -14,36 +18,14 @@ on:
         required: false
         default: ''
       preview:
-        description: 'Sent by label-dispatch.yml, not used while the site is not deployed'
+        description: 'Deploy the preview of the pull request (label documentation push preview)'
         required: false
         default: 'false'
 
-permissions:
-  contents: read
-  actions: write  # julia-actions/cache deletes the caches it replaces
+concurrency:
+  group: documentation-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.pr != '' }}
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-      - uses: julia-actions/setup-julia@latest
-        with:
-          version: '1.13'
-      # the depot (packages, artifacts, compiled caches) from the last run: Pkg.instantiate still resolves and installs what
-      # changed, and Julia recompiles any stale cache
-      - uses: julia-actions/cache@v2
-        with:
-          cache-name: documentation
-      - name: Install dependencies
-        run: julia --startup-file=no --project=docs -e 'using Pkg; Pkg.instantiate()'
-      - name: Build
-        env:
-          GKSwstype: 100
-        run: julia --startup-file=no --project=docs -t auto docs/make.jl
-      - uses: actions/upload-artifact@v4
-        with:
-          name: documentation
-          path: docs/build/1
-          retention-days: 30
+  call:
+    uses: control-toolbox/CTActions/.github/workflows/documentation.yml@main

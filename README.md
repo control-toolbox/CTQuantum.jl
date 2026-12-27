@@ -4,7 +4,8 @@ The CTQuantum.jl package is part of the [control-toolbox ecosystem](https://gith
 
 | **Category** | **Badge** |
 |:----------------------|:----------|
-| **CI / Build** | [![Build Status](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml?query=branch%3Amain) [![Documentation](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/Documentation.yml/badge.svg?branch=main)](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/Documentation.yml?query=branch%3Amain) |
+| **Documentation** | [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://control-toolbox.org/CTQuantum.jl/stable/) [![Dev](https://img.shields.io/badge/docs-dev-8A2BE2.svg)](https://control-toolbox.org/CTQuantum.jl/dev/) |
+| **CI / Build** | [![Build Status](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml?query=branch%3Amain) |
 | **License** | [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/control-toolbox/CTQuantum.jl/blob/main/LICENSE) |
 
 ## About control-toolbox
@@ -30,13 +31,14 @@ where each $P_k$ acts on one or two sites and the coefficients $a_k$ are smooth 
 
 ## Installation
 
-CTQuantum.jl needs Julia 1.10 or later and is not registered yet. From a clone of this repository:
+CTQuantum.jl needs Julia 1.10 or later:
 
-```sh
-julia --project=examples -e 'using Pkg; Pkg.instantiate()'
+```julia
+using Pkg
+Pkg.add(["CTQuantum", "MadNLP"])
 ```
 
-This environment has CTQuantum.jl and its two solvers, MadNLP and NLPModelsIpopt, which are packages of their own, and runs the examples below and those of `examples/` (Julia 1.11 or later). In another environment, or with Julia 1.10, add the clone with `Pkg.develop(path = "CTQuantum.jl")` and the solver with `Pkg.add("MadNLP")`.
+MadNLP is the default solver; Ipopt comes with NLPModelsIpopt. They are packages of their own, to be loaded with CTQuantum.jl.
 
 CTQuantum.jl works with MadNLP 0.11.0 or 0.12.0, so it cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
 
@@ -67,7 +69,7 @@ The problem is written with [OptimalControlModels.jl](https://github.com/control
 
 With `using CUDA`, `solve(qu; device = :gpu)` runs the propagation on the GPU, which pays off from a dimension of about 50 to 100. The GPU code is tested on the A100 and the H100, with the CUDA 13.0 runtime.
 
-- `examples/cnot.jl`: the same gate with a parameter and constraints.
+- `examples/cnot.jl`: the same gate with a parameter and constraints. The scripts of `examples/` run in their own environment: `julia --project=examples -e 'using Pkg; Pkg.instantiate()'`, then `julia --project=examples examples/cnot.jl` (Julia 1.11 or later).
 - `examples/tutorial.jl`: a longer tour, with minimum time, a larger chain and the options.
 - `?CTQuantum.SolveOptions` describes the options of `solve`, and `option_table()` gives them as data. `autotune(qu; device = :cpu)` shows those it would choose for a problem, and why.
 
@@ -82,6 +84,8 @@ julia --project -e 'using Pkg; Pkg.test()'                               # about
 QUOC_TEST_GROUP=all julia --project -e 'using Pkg; Pkg.test()'           # with the slow tests
 julia --project=test/gpu test/gpu/runtests_gpu.jl                        # Julia 1.13, on an A100 or later
 ```
+
+The code, the tests and the documentation are written with substantial AI assistance (Claude Code). The gradients are tested against finite differences and automatic differentiation, the propagation against a dense exact one, and the GPU kernels against the CPU.
 
 ## Acknowledgements
 

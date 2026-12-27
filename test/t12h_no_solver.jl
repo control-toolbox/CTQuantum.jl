@@ -29,6 +29,10 @@ using CTQuantum, Test
         abs2(ψ₁(4)) → min, replace
     end
     println("own: ", message(() -> solve(own; N = 8, solver = :ipopt)))
+    largest = @update qs begin
+        transfer_infidelity(ψ(4), [0, 1]) → max, replace
+    end
+    println("largest: ", message(() -> solve(largest; N = 8, solver = :ipopt)))
     println("forward: ", message(() -> solve(own; N = 8, solver = :ipopt, max_iter = 2, functional_backend = CTQuantum.AutoForwardDiff())))
     println("still: ", loaded())
     println("options: ", message(() -> autotune(qs; N = 8, madnlp_options = (; bound_push = 1e-3))))
@@ -41,6 +45,7 @@ using CTQuantum, Test
     @test occursin("ipopt: solver = :ipopt needs the package NLPModelsIpopt, which is not loaded: add `using NLPModelsIpopt`", out)
     @test occursin("builtin: none", out) && occursin("forward: none", out)
     @test occursin(r"own: .*needs the package Mooncake for its derivatives, which is not loaded: add `using Mooncake`", out)
+    @test occursin(r"largest: .*an infidelity to maximise.*add `using Mooncake`", out)
     @test !occursin(r"still:.*Mooncake", out)
     @test occursin("options: madnlp_options needs the package MadNLP", out)
 end

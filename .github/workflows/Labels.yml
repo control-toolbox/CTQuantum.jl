@@ -1,7 +1,7 @@
 name: Labels
 
 # A label added to a pull request starts the workflow of that label, and only that one
-# (CTActions docs/workflows/label-dispatch.md): here the CI only.
+# (CTActions docs/workflows/label-dispatch.md): the CI and the documentation.
 
 on:
   pull_request:

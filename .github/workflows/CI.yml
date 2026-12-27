@@ -1,12 +1,16 @@
 name: CI
 run-name: "CI ${{ inputs.target }}${{ inputs.pr && format(' #{0}', inputs.pr) || '' }}"
 
-# On a pull request, a label starts its own run through Labels.yml
-# (CTActions docs/workflows/label-dispatch.md). A push to main starts no run, to spare the minutes of the organisation:
+# On main and on a tag; on a pull request, a label starts its own run through Labels.yml
+# (CTActions docs/workflows/label-dispatch.md).
+
+on:
 # the tests run on the cluster before each merge, and this workflow on demand (and on a tag).
 
 on:
   push:
+    branches:
+      - main
     tags: '*'
   workflow_dispatch:
     inputs:

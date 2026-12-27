@@ -190,11 +190,11 @@ end
 
 const DEFAULT_FUNCTIONAL_BACKEND = AutoMooncake(; config = nothing)
 
-# Mooncake is a weak dependency: only the functions of the state written by the user need it
+# Mooncake is a weak dependency: only the functions that are not a built-in `Functional` need it
 function _check_functional_backend(backend)
     check_available(backend) && return nothing
-    what = "a cost or a constraint on the state other than gate_infidelity, transfer_infidelity or expectation (`tf → min` " *
-           "included) needs"
+    what = "a cost or a constraint on the state without a derivative written by hand (`tf → min`, an infidelity to maximise, a " *
+           "function of your own) needs"
     throw(ArgumentError(backend isa AutoMooncake ?
         "$what the package Mooncake for its derivatives, which is not loaded: add `using Mooncake`" :
         "$what the package of functional_backend = $backend for its derivatives, which is not loaded"))
