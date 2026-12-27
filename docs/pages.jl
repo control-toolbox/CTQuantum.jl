@@ -2,6 +2,7 @@
 # OptimalControl.jl: a package is installed with its folder docs, so that site takes the pages of the version it uses,
 # without a copy to maintain. In its make.jl:
 #
+#     import CTQuantum                     # not `using`: its names can be those of the other package
 #     include(joinpath(pkgdir(CTQuantum), "docs", "pages.jl"))
 #     quantum = QuantumPages.write_pages(joinpath(@__DIR__, "src"); folder = "quantum", load = "OptimalControl.quOC")
 #     makedocs(; pages = [..., "Quantum" => quantum], ...)
