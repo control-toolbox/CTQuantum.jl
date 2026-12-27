@@ -13,7 +13,7 @@
 # gate is checked against ForwardDiff in t05_gradient.jl.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, GateFunctional, StateTransfer, Population, Propagator, OutputDerivatives,
+using CTQuantum: quProblem, PointCondition, GateFunctional, StateTransfer, Population, Propagator, OutputDerivatives,
            output_derivatives!, GateTables, run_ops!, ApplyWork, timestep, substep, point_values, analyze_layers
 using DifferentiationInterface: jacobian, AutoMooncake
 import Main.TestModels as B

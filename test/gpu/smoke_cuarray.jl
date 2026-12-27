@@ -5,9 +5,9 @@
 # with it (slowly, every access a transfer). The built-in functionals use dot,
 # broadcasting and mul! only and should run as they are.
 
-using Test, CUDA, LinearAlgebra, Random, quOC
+using Test, CUDA, LinearAlgebra, Random, CTQuantum
 include("../internals.jl")
-using quOC: quProblem, Propagator, run_ops!, analyze_layers, GateFunctional, StateTransfer, Population, value_and_seed!
+using CTQuantum: quProblem, Propagator, run_ops!, analyze_layers, GateFunctional, StateTransfer, Population, value_and_seed!
 import Main.TestModels as B
 
 function _best_L2(an)
@@ -22,7 +22,7 @@ end
         lay = layout === :L2 ? _best_L2(analyze_layers(model)) : layout
         P = Propagator(prob; substeps = 1, layout = lay, threaded = false)
         U = 2 .* rand(Xoshiro(201), model.m, N) .- 1
-        quOC.update_tables!(P.tables, model, U, Float64[])
+        CTQuantum.update_tables!(P.tables, model, U, Float64[])
         n, k = size(P.E)
         Qc = reshape(Matrix{ComplexF64}(P.E), n, k, 1)
         run_ops!(Qc, P.tables, P.ops, P.work)

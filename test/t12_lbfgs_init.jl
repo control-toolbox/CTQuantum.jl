@@ -5,8 +5,8 @@
 # (MadNLP 0.9648 with its own B0, Ipopt 8e-6).
 
 using Test
-using quOC: quProblem, StateTransfer, solve_problem, solve_options, initial_guess, propagate
-import quOC
+using CTQuantum: quProblem, StateTransfer, solve_problem, solve_options, initial_guess, propagate
+import CTQuantum
 import Main.TestModels as B
 
 @testset "T12 lbfgs_init_value" begin
@@ -37,7 +37,7 @@ import Main.TestModels as B
     # the barrier options: the default :auto is resolved by the problem (here a transfer: the quality function);
     # :monotone, MadNLP's own default, is built as MadNLP builds it; the other updates run on the same case
     @test solve_options().barrier === :auto && solve_options().mu_init == 0.1
-    @test quOC._barrier(prob, solve_options()) === :quality_function
+    @test CTQuantum._barrier(prob, solve_options()) === :quality_function
     @test MadNLPExt._madnlp_barrier(solve_options(), :quality_function) isa MadNLP.QualityFunctionUpdate
     @test_throws ArgumentError MadNLPExt._madnlp_barrier(solve_options(), :auto)
     @test_throws ArgumentError solve_options(barrier = :adaptive)

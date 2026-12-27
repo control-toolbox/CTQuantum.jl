@@ -10,13 +10,13 @@
 # term of a mixed block of grouping = :support credited for interval 1 only.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, Propagator, analyze_layers, gradients, contraction_F!, gate_sensitivity
-using quOC: PathJacobians, VJacobian, uv_jacobians!, v_jacobian!
+using CTQuantum: quProblem, Propagator, analyze_layers, gradients, contraction_F!, gate_sensitivity
+using CTQuantum: PathJacobians, VJacobian, uv_jacobians!, v_jacobian!
 import Main.TestModels as B
 import ForwardDiff
 
 @testset "contraction against ForwardDiff through exp ($case)" for case in (:equal, :close, :distinct)
-    X, Y, Z = quOC.spin_ops(3)
+    X, Y, Z = CTQuantum.spin_ops(3)
     b = case === :equal ? 1.3 * Z^2 :                                 # eigenvalues 1.3, 0, 1.3
         case === :close ? 1.3 * Z^2 + 1e-9 * Z : 1.3 * Z^2 + 0.4 * Z + 0.2 * X
     rng = Xoshiro(31)
@@ -40,7 +40,7 @@ end
 
 @testset "contraction at b = 0 (u = 0 on an interval: all eigenvalues equal)" begin
     # every pair is equal, so only the diagonal of F would survive a zeroed F
-    X, Y, Z = quOC.spin_ops(2)
+    X, Y, Z = CTQuantum.spin_ops(2)
     rng = Xoshiro(32)
     Tb = randn(rng, ComplexF64, 2, 2)
     ω = 0.37
@@ -89,7 +89,7 @@ end
 @testset "T5, B1 time-scaled, a mixed block of grouping = :support" begin
     model = B.time_scaled(B.b1())
     an = analyze_layers(model; grouping = :support)
-    n = quOC.dimension(model)
+    n = CTQuantum.dimension(model)
     ismixed(b) = any(model.terms[k].drift for k in b.terms) && !all(model.terms[k].drift for k in b.terms) && b.D < n
     ix = [i for (i, c) in enumerate(an.candidates) if c.L >= 2 && any(ismixed(b) for cl in c.classes for b in cl)]
     @test !isempty(ix)

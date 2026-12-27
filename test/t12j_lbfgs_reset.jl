@@ -7,8 +7,8 @@
 
 module LBFGSResetTests
 
-using quOC, Test
-import quOC
+using CTQuantum, Test
+import CTQuantum
 
 # a gate, a variable with bounds and constraints of its own, a control with equal bounds and one without
 gate() = @def begin
@@ -27,24 +27,24 @@ gate() = @def begin
 end
 
 @testset "T12j lbfgs_reset" begin
-    @test quOC.solve_options().lbfgs_reset === :auto
-    @test quOC.solve_options(lbfgs_reset = :none).lbfgs_reset === :none
-    @test_throws ArgumentError quOC.solve_options(lbfgs_reset = :always)
+    @test CTQuantum.solve_options().lbfgs_reset === :auto
+    @test CTQuantum.solve_options(lbfgs_reset = :none).lbfgs_reset === :none
+    @test_throws ArgumentError CTQuantum.solve_options(lbfgs_reset = :always)
 
-    prob = quOC.convert_problem(gate(); N = 20)
+    prob = CTQuantum.convert_problem(gate(); N = 20)
     kw = (; threaded = false, tol = 1e-9)
-    r = quOC.solve_problem(prob; kw...)
+    r = CTQuantum.solve_problem(prob; kw...)
     @info "T12j: constrained gate, N = 20, lbfgs_reset = :auto" r.status r.iterations r.g
     @test r.converged
     @test r.g ≈ 0.42289 atol = 1e-4
     @test r.options.lbfgs_reset === :auto && last(r.history).lbfgs_resets > 0
     # sentinel: without the reset MadNLP still freezes; when this fails, MadNLP has fixed madsuite-org/MadNLP.jl#751
     # (the diagonal kept by its reset) and the default :auto can be revisited
-    r0 = quOC.solve_problem(prob; kw..., lbfgs_reset = :none)
+    r0 = CTQuantum.solve_problem(prob; kw..., lbfgs_reset = :none)
     @info "T12j: the same with lbfgs_reset = :none (MadNLP's own reset)" r0.status r0.g
     @test !r0.converged && r0.g > 0.5
     @test r0.options.rules.lbfgs_reset == "given" && last(r0.history).lbfgs_resets === nothing
-    ri = quOC.solve_problem(prob; kw..., solver = :ipopt, max_iter = 5)
+    ri = CTQuantum.solve_problem(prob; kw..., solver = :ipopt, max_iter = 5)
     @test ri.options.lbfgs_reset === nothing && ri.options.rules.lbfgs_reset == "Ipopt: not used"
 end
 

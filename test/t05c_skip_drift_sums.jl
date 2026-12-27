@@ -9,7 +9,7 @@
 
 using Test, LinearAlgebra, Random
 using KernelAbstractions: KernelAbstractions
-using quOC: Term, quHamiltonian, quProblem, PointCondition, Propagator, gradients, gate_sums_needed, diag_sums_needed,
+using CTQuantum: Term, quHamiltonian, quProblem, PointCondition, Propagator, gradients, gate_sums_needed, diag_sums_needed,
             SKIP_DRIFT_SUMS
 import Main.TestModels as B
 
@@ -30,7 +30,7 @@ function skip_check(model; N = 4, v = Float64[], kernels = false)
     U = 2 .* rand(rng, model.m, N) .- 1
     n, k = size(P.E)
     seeds = [randn(rng, ComplexF64, n, k) for _ in 1:2]
-    inst = [N, quOC.point_indices(prob)[1]]
+    inst = [N, CTQuantum.point_indices(prob)[1]]
     need, need_diag = gate_sums_needed(P), diag_sums_needed(P)
     gs, vs, Ws = gradients(P, U, v, seeds, inst)
     SKIP_DRIFT_SUMS[] = false
@@ -43,8 +43,8 @@ function skip_check(model; N = 4, v = Float64[], kernels = false)
     ev = isempty(v) ? 0.0 : maximum(norm(vs[l] - vf[l]) / max(norm(vf[l]), eps()) for l in eachindex(seeds))
     # the accumulators of the skipped blocks are zero, the others unchanged
     T = P.tables
-    zero_skipped = all(g -> need[T.index[1, g]] || all(iszero, view(Ws.gate, :, :, g, :)), 1:quOC.ngates(T))
-    same_kept = all(g -> !need[T.index[1, g]] || view(Ws.gate, :, :, g, :) == view(Wf.gate, :, :, g, :), 1:quOC.ngates(T))
+    zero_skipped = all(g -> need[T.index[1, g]] || all(iszero, view(Ws.gate, :, :, g, :)), 1:CTQuantum.ngates(T))
+    same_kept = all(g -> !need[T.index[1, g]] || view(Ws.gate, :, :, g, :) == view(Wf.gate, :, :, g, :), 1:CTQuantum.ngates(T))
     zero_skipped &= all(iszero, Ws.diag[:, .!need_diag, :])
     same_kept &= Ws.diag[:, need_diag, :] == Wf.diag[:, need_diag, :]
     # without the skip, every diagonal term has its sums

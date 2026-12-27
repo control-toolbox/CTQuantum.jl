@@ -4,7 +4,7 @@
 # The reverse-mode check through the array path is in t06_adcheck_slow.jl.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, GateFunctional, StateTransfer, Population, gradient_check, analyze_layers
+using CTQuantum: quProblem, PointCondition, GateFunctional, StateTransfer, Population, gradient_check, analyze_layers
 import Main.TestModels as B
 
 const CNOT = ComplexF64[1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]

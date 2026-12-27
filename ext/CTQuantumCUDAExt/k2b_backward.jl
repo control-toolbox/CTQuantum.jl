@@ -10,7 +10,7 @@
 # owner variant (the D × D sums split over the threads); both columns and the accumulators fit, n_col is
 # at least the crossover, and k2b_bwd_select.
 
-using quOC: _adj_rows, _outer_acc, _zero_acc, DeviceBackwardWork
+using CTQuantum: _adj_rows, _outer_acc, _zero_acc, DeviceBackwardWork
 
 const FULLMASK = 0xffffffff
 
@@ -277,8 +277,8 @@ The (2b) backward pass of the adjoint in slot `a` of `Λ` (output `ℓ`): the se
 forward kernel in reverse from `Qin = q_N`; the adjoint is active for the entries `e < eact`.
 With `record = true`, the state at the points goes to `S` and the recovered `q_0` to `Qout`.
 `sumk[bi] = 0` skips the sums for the gates of block `bi` (a drift-only block without
-variables; `quOC.gate_sums_needed`); Q and the adjoint are updated as for any block. `skipd = true`
-skips those of the drift diagonal terms (`quOC.diag_sums_needed`); the phases are undone as before. The
+variables; `CTQuantum.gate_sums_needed`); Q and the adjoint are updated as for any block. `skipd = true`
+skips those of the drift diagonal terms (`CTQuantum.diag_sums_needed`); the phases are undone as before. The
 blocks with D ≥ `DMIN` accumulate in the shared slab of `VS` columns (`k2b_bwd_config`);
 `VMAX` is the size of the warp slices of the register path (the blocks with D < `DMIN`).
 """
@@ -477,9 +477,9 @@ end
 _layout_DS(lay) = Tuple(sort!(unique(b.D for b in lay.blocks)))
 
 # the knobs of k2b_bwd_config for the propagator's device tables: the options of the solve, else the Refs
-_bwd_knobs(DT) = (; threads = quOC._knob(DT, :gpu_threads_backward, K2B_BWD_THREADS[]),
-                  dshared = quOC._knob(DT, :backward_shared_min_D, K2B_BWD_SHARED_ON[] ? K2B_BWD_DSHARED[] : typemax(Int)),
-                  downer = quOC._knob(DT, :backward_owner_min_D, K2B_BWD_DOWNER[]))
+_bwd_knobs(DT) = (; threads = CTQuantum._knob(DT, :gpu_threads_backward, K2B_BWD_THREADS[]),
+                  dshared = CTQuantum._knob(DT, :backward_shared_min_D, K2B_BWD_SHARED_ON[] ? K2B_BWD_DSHARED[] : typemax(Int)),
+                  downer = CTQuantum._knob(DT, :backward_owner_min_D, K2B_BWD_DOWNER[]))
 
 """
     k2b_bwd_select(n, k, cfg; dev = CUDA.device()) -> Bool
@@ -538,13 +538,13 @@ k2b_bwd_args(Q2, O2, S, dw, DT, PH, data, n, cfg, a, eact, ℓ, record; sumk = k
      Val(cfg.VMAX), Val(cfg.VS), Val(cfg.DMIN), Val(cfg.DOWN), Val(K2B_BWD_ATOMICS[]))
 
 """`k2b_sums_flags(DT, data, P = nothing)`: the per-block `Int32` flags of the sums on the device:
-`quOC.gate_sums_needed(P)`, or all ones without `P`. Cached in `DT.cache` (the layout of `DT` is
+`CTQuantum.gate_sums_needed(P)`, or all ones without `P`. Cached in `DT.cache` (the layout of `DT` is
 fixed) by the switch `SKIP_DRIFT_SUMS[]` and the number of variables, so a pass builds no device array (the lookup itself allocates a few bytes: the Tuple key and the closure of `get!`)."""
 function k2b_sums_flags(DT, data, P = nothing)
-    key = P === nothing ? (:k2b_sums_all,) : (:k2b_sums, quOC.SKIP_DRIFT_SUMS[], P.prob.model.q)
+    key = P === nothing ? (:k2b_sums_all,) : (:k2b_sums, CTQuantum.SKIP_DRIFT_SUMS[], P.prob.model.q)
     return get!(DT.cache, key) do
         nb = length(data.Dk)
-        need = P === nothing ? fill(true, nb) : quOC.gate_sums_needed(P)
+        need = P === nothing ? fill(true, nb) : CTQuantum.gate_sums_needed(P)
         length(need) == nb || throw(DimensionMismatch("$(length(need)) flags for $nb blocks"))
         CuArray(Int32.(need))
     end::CuVector{Int32}
@@ -576,7 +576,7 @@ function backward_2b!(W, P, qN, qj, seeds, instants, choice::Symbol)
     sortperm!(W.perm, instants; rev = true)
     for (a, ℓ) in enumerate(W.perm)
         copyto!(view(dw.Λ, :, :, a), seeds[ℓ])
-        seeds[ℓ] isa Array && quOC._count!(:seeds_up, sizeof(seeds[ℓ]))
+        seeds[ℓ] isa Array && CTQuantum._count!(:seeds_up, sizeof(seeds[ℓ]))
     end
     fill!(dw.Tacc, 0)
     fill!(dw.Dacc, 0)
@@ -591,7 +591,7 @@ function backward_2b!(W, P, qN, qj, seeds, instants, choice::Symbol)
     O2 = reshape(dw.tmp, n, k)
     PH = k2b_phase_table!(DT, data)
     sumk = k2b_sums_flags(DT, data, P)
-    skipd = !quOC._needs_sums(true, P.prob.model.q)
+    skipd = !CTQuantum._needs_sums(true, P.prob.model.q)
     kern = @cuda launch = false always_inline = true k2b_backward_kernel!(
         k2b_bwd_args(Q2, O2, S, dw, DT, PH, data, n, cfg, Int32(1), data.nseq + 1, Int32(1), true; sumk, skipd)...)
     shmem > 48 * 1024 && (CUDA.attributes(kern.fun)[CUDA.FUNC_ATTRIBUTE_MAX_DYNAMIC_SHARED_SIZE_BYTES] = shmem)
@@ -618,10 +618,10 @@ function backward_2b!(W, P, qN, qj, seeds, instants, choice::Symbol)
     end
     DT.cache[:launched_backward] = (; kernel = :k2b, threads = 32NW, DMIN, DOWN, VS)    # SolveResult.options
     for (m, _) in enumerate(P.points)
-        W.dp2[m] = quOC._dev_dist2(view(S, :, :, m), qj[m] isa Array ? CuArray(qj[m]) : qj[m])
+        W.dp2[m] = CTQuantum._dev_dist2(view(S, :, :, m), qj[m] isa Array ? CuArray(qj[m]) : qj[m])
     end
-    W.drift2 = quOC._dev_dist2(Qout, view(dw.Ed, :, :, 1))
+    W.drift2 = CTQuantum._dev_dist2(Qout, view(dw.Ed, :, :, 1))
     CUDA.synchronize()
-    quOC._copy_accumulators!(W, dw, !isempty(T.layout.dterms))
+    CTQuantum._copy_accumulators!(W, dw, !isempty(T.layout.dterms))
     return true
 end

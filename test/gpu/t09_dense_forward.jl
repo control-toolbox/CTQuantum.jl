@@ -4,7 +4,7 @@
 # Included by runtests_gpu.jl.
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, Propagator, propagate!, gradients
+using CTQuantum: quProblem, PointCondition, Propagator, propagate!, gradients
 import Main.TestModels as B
 
 @testset "dense forward on CUDA by matrix products (B5(a) p = 6, n = 64)" begin

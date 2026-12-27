@@ -1,9 +1,13 @@
-# [API](@id api)
+```@meta
+CurrentModule = CTQuantum
+```
 
-The names below are those of quOC.jl. `using quOC` also exports the names of OptimalControlModels.jl, documented there.
+# [API](@id quoc-api)
+
+The names below are those of CTQuantum.jl. `using CTQuantum` also exports the names of OptimalControlModels.jl, documented there.
 
 ```@docs
-quOC
+CTQuantum
 solve
 autotune
 propagate

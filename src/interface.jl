@@ -55,7 +55,7 @@ Solves the quantum optimal control problem `qu`, a model of OptimalControlModels
 functional interface), for controls that are constant on each of the `N` intervals of a uniform grid.
 
 ```julia
-using quOC, MadNLP
+using CTQuantum, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin
@@ -71,7 +71,7 @@ sol = solve(qu)
 successful(sol), objective(sol)      # control(sol) and state(sol) are functions of the time
 ```
 
-The main options; `option_table()` lists them all, as data, and `?quOC.SolveOptions` as a page:
+The main options; `option_table()` lists them all, as data, and `?CTQuantum.SolveOptions` as a page:
 
 - `N`: the number of intervals. A long or fast-varying problem may need more than the default;
 - `device = :gpu`: the propagation on an NVIDIA GPU, after `using CUDA`;
@@ -88,7 +88,7 @@ read, with the propagation of the solve.
 
 The controls are checked by a more accurate propagation, and the substeps of the integration are doubled when needed.
 `successful(sol)` says that the solver met its tolerance, or that the target is reached when there is one: a local minimum
-converges too, so look at the cost as well. `infos(sol)` is a dictionary of what is specific to quOC.jl:
+converges too, so look at the cost as well. `infos(sol)` is a dictionary of what is specific to CTQuantum.jl:
 
 - `:verification`: the check, where `g_exact` is the cost by the more accurate propagation, the value to report;
 - `:timings`: in seconds, `:layers` (the analysis of the layers), `:optimisation` (the solver), `:check` (the verification)

@@ -1,8 +1,8 @@
 # The run record of solve: the option and its checks, one JSON file per solve in the
 # directory asked for, its sections and the caller's tag, and the arrays of the side file, read back to the bit.
-using quOC, Test, Random
+using CTQuantum, Test, Random
 import JSON
-using quOC: solve_options, quProblem, GateFunctional, propagate_exact, solve_problem
+using CTQuantum: solve_options, quProblem, GateFunctional, propagate_exact, solve_problem
 import Main.TestModels as B
 
 @testset "run record" begin

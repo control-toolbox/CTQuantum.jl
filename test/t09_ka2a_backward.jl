@@ -9,7 +9,7 @@
 
 using Test, LinearAlgebra, Random
 using KernelAbstractions
-using quOC: quHamiltonian, Term, quProblem, PointCondition, Propagator, gradients, analyze_layers
+using CTQuantum: quHamiltonian, Term, quProblem, PointCondition, Propagator, gradients, analyze_layers
 import Main.TestModels as B
 
 const T9B_KA = @isdefined(T9_BACKEND) ? T9_BACKEND : KernelAbstractions.CPU()
@@ -38,7 +38,7 @@ function t9b_check(name, model; layout, composition = :bm4, substeps = 1, class_
     rng = Xoshiro(93)
     U = 2 .* rand(rng, model.m, N) .- 1
     n, k = size(Pc.E)
-    jp = quOC.point_indices(prob)[1]
+    jp = CTQuantum.point_indices(prob)[1]
     seeds = [randn(rng, ComplexF64, n, k) for _ in 1:3]
     inst = [N, jp, N]                                   # two adjoints at t_N, one at the internal point
     gc, vc, Wc = gradients(Pc, U, Float64[], seeds, inst)
@@ -54,14 +54,14 @@ function t9b_check(name, model; layout, composition = :bm4, substeps = 1, class_
     return eg, ea, ed, Pc.layout.L
 end
 
-t9b_best_L2(model; ncol = quOC.dimension(model)) = best_L2(analyze_layers(model; ncol))
+t9b_best_L2(model; ncol = CTQuantum.dimension(model)) = best_L2(analyze_layers(model; ncol))
 
 @testset "T9 backward, (2a) on $T9B_LABEL ($name, $comp)" for (name, model) in
         (("T1 mixed dimensions", t9_mixed_model()), ("B0", B.b0()), ("B1", B.b1()), ("B4 p=6", B.b4(6)),
          ("B5(a) p=4", B.b5a(4)), ("B5(a) p=8", B.b5a(8))), comp in (:bm4, :strang)
-    big = quOC.dimension(model) >= 96
+    big = CTQuantum.dimension(model) >= 96
     cols = big && T9B_KA isa KernelAbstractions.CPU ? collect(1:8) : :all
-    ncol = cols === :all ? quOC.dimension(model) : length(cols)
+    ncol = cols === :all ? CTQuantum.dimension(model) : length(cols)
     for (label, layout) in (("best L ≥ 2", :L2), ("standard", :standard), ("selected", :auto))
         lay = layout === :L2 ? t9b_best_L2(model; ncol) : layout
         for s in (1, 2)
@@ -108,14 +108,14 @@ function t9b_check_vars(model, v, vlo, vup; layout = :standard, composition = :b
     U = 0.8 .* (2 .* rand(rng, model.m, N) .- 1)
     n, k = size(Pc.E)
     seeds = [randn(rng, ComplexF64, n, k) for _ in 1:2]
-    inst = [N, quOC.point_indices(prob)[1]]
+    inst = [N, CTQuantum.point_indices(prob)[1]]
     gc, vc, Wc = gradients(Pc, U, v, seeds, inst)
     gk, vk, Wk = gradients(Pk, U, v, seeds, inst)
     eg = maximum(norm(gk[l] - gc[l]) / norm(gc[l]) for l in eachindex(seeds))
     ev = maximum(norm(vk[l] - vc[l]) / norm(vc[l]) for l in eachindex(seeds))
     ea = norm(Wk.gate - Wc.gate) / norm(Wc.gate)
     ed = norm(Wc.diag) == 0 ? norm(Wk.diag) : norm(Wk.diag - Wc.diag) / norm(Wc.diag)
-    @test all(quOC.gate_sums_needed(Pk)) && all(quOC.diag_sums_needed(Pk))                   # q > 0: no sum skipped
+    @test all(CTQuantum.gate_sums_needed(Pk)) && all(CTQuantum.diag_sums_needed(Pk))                   # q > 0: no sum skipped
     @test all(x -> norm(x) > 0, vc)
     @test eg <= T9B_TOL
     @test ea <= T9B_TOL
@@ -131,13 +131,13 @@ end
          ("B4 p=6, two variables", t9_two_variables(B.b4(6)), [0.3, -0.2], [-0.5, -0.5], [0.5, 0.5]),
          ("B3(c), v_1 in the drift", B.b3(:c), [0.2, 0.4], [-1.0, -1.0], [1.0, 1.0])),
         comp in (:bm4, :strang)
-    cols = quOC.dimension(model) >= 96 && T9B_KA isa KernelAbstractions.CPU ? collect(1:8) : :all
+    cols = CTQuantum.dimension(model) >= 96 && T9B_KA isa KernelAbstractions.CPU ? collect(1:8) : :all
     r = t9b_check_vars(model, v, vlo, vup; composition = comp, columns = cols)
     @info "T9 backward with variables $name, $comp" r.L gradients_u = r.eg gradients_v = r.ev accumulators = r.ea diagonal = r.ed
 end
 
 # The transfers of one NLP iterate on the device (an objective, the constraints and their
-# derivatives at a new point), measured by the ledger `quOC.transfers()`. With built-in
+# derivatives at a new point), measured by the ledger `CTQuantum.transfers()`. With built-in
 # functionals no state and no seed crosses the link: the packed tables go up once, the
 # accumulators come down once. A user function brings its state down (for its value and for
 # its seed) and sends its seed up.
@@ -145,17 +145,17 @@ end
 # tell a copy from a reference: this test runs on a GPU only.)
 T9B_KA isa KernelAbstractions.CPU || @testset "transfers per iterate on $T9B_LABEL" begin
     m = B.b1()
-    n = quOC.dimension(m)
+    n = CTQuantum.dimension(m)
     V = Matrix(qr(randn(Xoshiro(94), ComplexF64, n, n)).Q)[:, 1:3]
-    pts = [PointCondition(1.5, quOC.StateTransfer(V), [0.0], [1.0])]
-    for (label, g) in (("built-in", quOC.GateFunctional(V)), ("user", (v, Q) -> 1 - abs2(dot(V, Q)) / 9))
+    pts = [PointCondition(1.5, CTQuantum.StateTransfer(V), [0.0], [1.0])]
+    for (label, g) in (("built-in", CTQuantum.GateFunctional(V)), ("user", (v, Q) -> 1 - abs2(dot(V, Q)) / 9))
         prob = quProblem(m; N = 6, tf = 3.0, g, points = pts, columns = [1, 2, 3])
-        nk = quOC.quNLPModel(prob; layout = :standard, device = :gpu, backend = T9B_KA)
+        nk = CTQuantum.quNLPModel(prob; layout = :standard, device = :gpu, backend = T9B_KA)
         x = 0.3 .* (2 .* rand(Xoshiro(95), nk.meta.nvar) .- 1)
-        quOC.reset_transfers!()
-        NLPM = quOC.NLPModels
+        CTQuantum.reset_transfers!()
+        NLPM = CTQuantum.NLPModels
         NLPM.obj(nk, x); NLPM.cons(nk, x); NLPM.grad(nk, x); NLPM.jac_coord(nk, x)
-        t = quOC.transfers()
+        t = CTQuantum.transfers()
         T = nk.P.tables
         dw = nk.OD.BW.dev
         @test t[:tables_up] == sizeof(T.G) + sizeof(T.dcoef)                     # one upload per iterate

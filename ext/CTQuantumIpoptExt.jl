@@ -1,18 +1,18 @@
-"""Ipopt extension of quOC: the calls of `solve` to Ipopt (`solver = :ipopt`), through NLPModelsIpopt. The rules of the
+"""Ipopt extension of CTQuantum: the calls of `solve` to Ipopt (`solver = :ipopt`), through NLPModelsIpopt. The rules of the
 options are in `src/solve.jl`."""
-module quOCIpoptExt
+module CTQuantumIpoptExt
 
-using quOC: quOC, SolveOptions, quNLPModel, _UserCallback, _ipopt_passthrough, _wall_kw
+using CTQuantum: CTQuantum, SolveOptions, quNLPModel, _UserCallback, _ipopt_passthrough, _wall_kw
 using NLPModelsIpopt: NLPModelsIpopt
 
-quOC._solver_loaded(::Val{:ipopt}) = true
-quOC._solver_version(::Val{:ipopt}) = pkgversion(NLPModelsIpopt)
+CTQuantum._solver_loaded(::Val{:ipopt}) = true
+CTQuantum._solver_version(::Val{:ipopt}) = pkgversion(NLPModelsIpopt)
 
 const _Ipopt = NLPModelsIpopt.Ipopt
 # Each key and value of `ipopt_options` set on a small problem of Ipopt, as NLPModelsIpopt sets them (by the type of the
 # value): a key or a value that Ipopt refuses is an ArgumentError with Ipopt's own message, before any solve. Ipopt
 # prints that message on the standard output of C; it is captured.
-_ipopt_unused(args...) = error("quOC: not called")
+_ipopt_unused(args...) = error("CTQuantum: not called")
 function _check_ipopt_keys(d::AbstractDict)
     isempty(d) && return d
     p = _Ipopt.CreateIpoptProblem(1, [0.0], [1.0], 0, Float64[], Float64[], 0, 0, _ipopt_unused, _ipopt_unused,
@@ -42,10 +42,10 @@ function _check_ipopt_keys(d::AbstractDict)
     end
     return d
 end
-quOC._check_solver_keys(::Val{:ipopt}, d) = _check_ipopt_keys(d)
+CTQuantum._check_solver_keys(::Val{:ipopt}, d) = _check_ipopt_keys(d)
 
 # `stall` is for MadNLP (solve_options refuses stall_window > 0 with Ipopt)
-function quOC._run_once(::Val{:ipopt}, nlp::quNLPModel, o::SolveOptions, warm, clock; z, stall::Int = 0)
+function CTQuantum._run_once(::Val{:ipopt}, nlp::quNLPModel, o::SolveOptions, warm, clock; z, stall::Int = 0)
     user = o.callback === nothing && o.g_target === nothing ? nothing : _UserCallback(o, clock.t0)
     kw = warm === nothing ? (;) : (; x0 = warm.x, y0 = warm.y, zL0 = warm.zL, zU0 = warm.zU)
     ckw = user === nothing ? (;) : (; callback = user)

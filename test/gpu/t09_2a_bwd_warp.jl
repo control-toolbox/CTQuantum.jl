@@ -8,26 +8,26 @@
 using Test, CUDA, LinearAlgebra, Random
 import Main.TestModels as B
 
-const X2AW = Base.get_extension(quOC, :quOCCUDAExt)
+const X2AW = Base.get_extension(CTQuantum, :CTQuantumCUDAExt)
 
 @testset "T9 (2a) backward, warp reduction against the KernelAbstractions kernel on CUDA ($name)" for (name, model) in
         (("B4 p=6", B.b4(6)), ("B5(a) p=8", B.b5a(8)), ("T1 mixed", t9_mixed_model()))
     # skip = false: the sums of the drift-only blocks formed too (the skip off), so that the warp kernel's D = 4, 6
     # reductions are still compared (with the skip those blocks run the apply-only kernel on both sides)
     for on in (true, false), skip in (true, false)
-        quOC.BWD_GATE_GPU_ON[] = on
-        quOC.SKIP_DRIFT_SUMS[] = skip
+        CTQuantum.BWD_GATE_GPU_ON[] = on
+        CTQuantum.SKIP_DRIFT_SUMS[] = skip
         before = X2AW.K2A_BWD_WARP_CALLS[]
         r = try
             t9b2_check(model; layout = :auto, backward_kernel = :k2a)
         finally
-            quOC.SKIP_DRIFT_SUMS[] = true
+            CTQuantum.SKIP_DRIFT_SUMS[] = true
         end
         @test !r.ran                                                    # not the (2b) backward
         @test (X2AW.K2A_BWD_WARP_CALLS[] > before) == on                # the warp kernel ran iff on
         @info "T9 (2a) backward $name, warp = $on, skip = $skip" errors = (r.eg, r.ea, r.ed)
     end
-    quOC.BWD_GATE_GPU_ON[] = true
+    CTQuantum.BWD_GATE_GPU_ON[] = true
 end
 
 @testset "T9 (2a) backward, warp reduction: compile-time checks (D = $D)" for D in (2, 3, 4, 6)

@@ -3,7 +3,7 @@
 # recomputed q_{j_i} against the stored ones; no allocation in a backward pass.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, Propagator, propagate!, analyze_layers, BackwardWork, backward!
+using CTQuantum: quProblem, PointCondition, Propagator, propagate!, analyze_layers, BackwardWork, backward!
 import Main.TestModels as B
 
 allocs_backward(W, P, qN, qj, seeds, instants) = @allocated backward!(W, P, qN, qj, seeds, instants)
@@ -39,7 +39,7 @@ end
     N = 8
     pts = [PointCondition(t, (v, Q) -> [0.0], [0.0], [0.0]) for t in (1.0, 2.5)]
     prob = quProblem(model; N, tf = 4.0, g = (v, Q) -> 0.0, points = pts, columns = cols)
-    lay = best_L2(analyze_layers(model; ncol = size(quOC.initial_states(prob), 2)))
+    lay = best_L2(analyze_layers(model; ncol = size(CTQuantum.initial_states(prob), 2)))
     Ps = Propagator(prob; substeps = 1, layout = lay, threaded = false)
     Pb = Propagator(prob; substeps = 1, layout = lay, nblocks = nb)
     k = size(Ps.E, 2)
@@ -47,7 +47,7 @@ end
     U = rand_controls(Xoshiro(15), model.m, N)
     rs, rb = propagate!(Ps, U, Float64[]), propagate!(Pb, U, Float64[])
     @test rb.qN == rs.qN && all(rb.qj .== rs.qj)
-    n = quOC.dimension(model)
+    n = CTQuantum.dimension(model)
     rng = Xoshiro(16)
     instants = [N, Ps.points[1], Ps.points[2]]
     seeds = [randn(rng, ComplexF64, n, k) for _ in instants]
@@ -58,19 +58,19 @@ end
     @test isapprox(Wb.diag, Ws.diag; rtol = 1e-13, atol = 1e-15)
     @test abs(Wb.drift - Ws.drift) <= 1e-14 && abs(Wb.drift_points - Ws.drift_points) <= 1e-14
     # the gradients through the contraction and the chain rule
-    gs = quOC.gradients(Ps, U, Float64[], seeds, instants)
-    gb = quOC.gradients(Pb, U, Float64[], seeds, instants)
+    gs = CTQuantum.gradients(Ps, U, Float64[], seeds, instants)
+    gb = CTQuantum.gradients(Pb, U, Float64[], seeds, instants)
     @test all(isapprox(gb[1][l], gs[1][l]; rtol = 1e-13) for l in eachindex(seeds))
 end
 
 @testset "threaded = :auto and the block count" begin
-    @test quOC.column_blocks(10, 3) == [1:4, 5:7, 8:10] && quOC.column_blocks(2, 5) == [1:1, 2:2] && quOC.column_blocks(7, 1) == [1:7]
-    @test quOC.pass_blocks(false, 1024, 1024) == 1
+    @test CTQuantum.column_blocks(10, 3) == [1:4, 5:7, 8:10] && CTQuantum.column_blocks(2, 5) == [1:1, 2:2] && CTQuantum.column_blocks(7, 1) == [1:7]
+    @test CTQuantum.pass_blocks(false, 1024, 1024) == 1
     nt = Threads.nthreads()
-    @test quOC.pass_blocks(true, 1024, 1024) == min(nt, 1024)
-    @test quOC.pass_blocks(:auto, 4, 4) == 1                                     # too small to pay
-    @test quOC.pass_blocks(:auto, 1024, 1024) == (nt > 1 ? min(nt, 512) : 1)
-    @test quOC.pass_blocks(:auto, 12, 12) == (nt > 1 ? min(nt, 6) : 1)            # B1: 144 >= 128
-    @test quOC.pass_blocks(:auto, 1024, 2) == 1                                  # fewer than 4 columns
-    @test_throws ArgumentError quOC.pass_blocks(:yes, 4, 4)
+    @test CTQuantum.pass_blocks(true, 1024, 1024) == min(nt, 1024)
+    @test CTQuantum.pass_blocks(:auto, 4, 4) == 1                                     # too small to pay
+    @test CTQuantum.pass_blocks(:auto, 1024, 1024) == (nt > 1 ? min(nt, 512) : 1)
+    @test CTQuantum.pass_blocks(:auto, 12, 12) == (nt > 1 ? min(nt, 6) : 1)            # B1: 144 >= 128
+    @test CTQuantum.pass_blocks(:auto, 1024, 2) == 1                                  # fewer than 4 columns
+    @test_throws ArgumentError CTQuantum.pass_blocks(:yes, 4, 4)
 end

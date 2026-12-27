@@ -2,8 +2,8 @@
 # grid indices j_i, columns, and propagate_exact against the test oracle dense_flow.
 
 using Test, LinearAlgebra, Random
-using quOC: Term, quHamiltonian, PointCondition, quProblem, propagate_exact
-using quOC: initial_states, point_index, point_indices, timestep, ncols
+using CTQuantum: Term, quHamiltonian, PointCondition, quProblem, propagate_exact
+using CTQuantum: initial_states, point_index, point_indices, timestep, ncols
 import Main.TestModels as B
 
 # Mixed dimensions (3, 2, 2, 3, 2), n = 72: one- and two-site terms, adjacent and

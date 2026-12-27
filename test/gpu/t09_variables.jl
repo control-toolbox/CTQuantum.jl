@@ -9,10 +9,10 @@
 # Included by runtests_gpu.jl after t09_skip_drift_sums.jl (t9_two_variables from t09_ka2a_backward.jl).
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, Propagator, propagate!, gradients, gate_sums_needed, diag_sums_needed, GateFunctional, quNLPModel
+using CTQuantum: quProblem, PointCondition, Propagator, propagate!, gradients, gate_sums_needed, diag_sums_needed, GateFunctional, quNLPModel
 import Main.TestModels as B
 
-const XVA = Base.get_extension(quOC, :quOCCUDAExt)
+const XVA = Base.get_extension(CTQuantum, :CTQuantumCUDAExt)
 t9v_rel(a, b) = (nb = norm(b); nb == 0 ? norm(a) : norm(a - b) / nb)
 
 function t9v_check(model, v, vlo, vup; layout = :standard, composition = :bm4, bk, warp = true, N = 6)
@@ -25,16 +25,16 @@ function t9v_check(model, v, vlo, vup; layout = :standard, composition = :bm4, b
     n, k = size(Pc.E)
     eq = t9v_rel(Array(propagate!(Pk, U, v).qN), propagate!(Pc, U, v).qN)
     seeds = [randn(rng, ComplexF64, n, k) for _ in 1:2]
-    inst = [N, quOC.point_indices(prob)[1]]
+    inst = [N, CTQuantum.point_indices(prob)[1]]
     gc, vc, Wc = gradients(Pc, U, v, seeds, inst)
-    old = quOC.BWD_GATE_GPU_ON[]
-    quOC.BWD_GATE_GPU_ON[] = warp
+    old = CTQuantum.BWD_GATE_GPU_ON[]
+    CTQuantum.BWD_GATE_GPU_ON[] = warp
     p2b = XVA.K2B_BWD_PASSES[]
     pw = XVA.K2A_BWD_WARP_CALLS[]
     gk, vk, Wk = try
         gradients(Pk, U, v, seeds, inst)
     finally
-        quOC.BWD_GATE_GPU_ON[] = old
+        CTQuantum.BWD_GATE_GPU_ON[] = old
     end
     ran2b = XVA.K2B_BWD_PASSES[] > p2b
     ranwarp = XVA.K2A_BWD_WARP_CALLS[] > pw
@@ -74,17 +74,17 @@ end
         (("B4 p=6 time-scaled", B.time_scaled(B.b4(6)), [0.5], [2.0]),
          ("B2(b) p=3 time-scaled", B.time_scaled(B.b2b(3)), [0.5], [2.0]),
          ("B4 p=6, two variables", t9_two_variables(B.b4(6)), [-0.5, -0.5], [0.5, 0.5]))
-    n = quOC.dimension(model)
+    n = CTQuantum.dimension(model)
     cols = [1, 2, 3]
     V = Matrix(qr(randn(Xoshiro(5), ComplexF64, n, n)).Q)[:, cols]
     Pr = zeros(n, n); Pr[1, 1] = 1.0
-    pts = [PointCondition(2.0, quOC.Population(Pr), [0.0], [1.0])]
+    pts = [PointCondition(2.0, CTQuantum.Population(Pr), [0.0], [1.0])]
     m = model.m
     prob = quProblem(model; N = 8, tf = 4.0, g = GateFunctional(V), points = pts, columns = cols, vlo, vup,
                     ulo = fill(-1.0, m), uup = fill(1.0, m), c = (u, v) -> [sum(abs2, u)], clo = [-Inf], cup = [4.0])
     nc = quNLPModel(prob; layout = :standard, threaded = false)
     nk = quNLPModel(prob; layout = :standard, device = :gpu)
-    NLPM = quOC.NLPModels
+    NLPM = CTQuantum.NLPModels
     lo, up = nc.meta.lvar, nc.meta.uvar
     x = lo .+ (up .- lo) .* (0.25 .+ 0.5 .* rand(Xoshiro(6), nc.meta.nvar))
     eo = abs(NLPM.obj(nk, x) - NLPM.obj(nc, x)) / max(abs(NLPM.obj(nc, x)), 1e-300)

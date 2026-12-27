@@ -6,7 +6,7 @@ they must not change. Loaded by internals.jl.
 module TestModels
 
 using LinearAlgebra, Random
-using quOC: Term, quHamiltonian, spin_ops, quProblem, propagate, initial_guess
+using CTQuantum: Term, quHamiltonian, spin_ops, quProblem, propagate, initial_guess
 
 """The coefficients of the models (dimensionless angular frequencies, in units where the drive bound is Ω = 1: the RWA-frame form
 of B1)."""

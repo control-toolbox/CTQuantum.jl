@@ -6,13 +6,13 @@
 # `:auto` loop doubles s until Δ ≤ refine_tol.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, GateFunctional, verification, analyze_layers, solve_problem, solve_options, initial_guess
+using CTQuantum: quProblem, GateFunctional, verification, analyze_layers, solve_problem, solve_options, initial_guess
 import Main.TestModels as B
 
 @testset "T11 (a): doubling s divides Δ by 2^p (BM4, best L ≥ 2, $name)" for (name, model) in
         (("B1", B.b1()), ("B5(a) p=4", B.b5a(4)))
     N, tf = 10, 5.0
-    n = quOC.dimension(model)
+    n = CTQuantum.dimension(model)
     V = Matrix{ComplexF64}(I, n, n)
     prob = quProblem(model; N, tf, g = GateFunctional(V))
     U = rand_controls(Xoshiro(111), model.m, N)
@@ -21,7 +21,7 @@ import Main.TestModels as B
     δ = [r.δ for r in reps]
     Δ = [r.Δ for r in reps]
     @info "T11 (a) $name" δ Δ
-    f = 2.0^quOC.composition_order(quOC.DEFAULT_COMPOSITION)
+    f = 2.0^CTQuantum.composition_order(CTQuantum.DEFAULT_COMPOSITION)
     for i in 1:3
         δ[i+1] > 1e-11 || continue
         @test f / 1.3 <= δ[i] / δ[i+1] <= f * 1.3
@@ -37,7 +37,7 @@ end
 @testset "refinement check ($name)" for (name, model) in
         (("B1", B.b1()), ("B5(a) p=4", B.b5a(4)))
     N, tf = 10, 5.0
-    n = quOC.dimension(model)
+    n = CTQuantum.dimension(model)
     prob = quProblem(model; N, tf, g = GateFunctional(Matrix{ComplexF64}(I, n, n)))
     U = rand_controls(Xoshiro(112), model.m, N)
     lay = best_L2(analyze_layers(model))
@@ -66,20 +66,20 @@ end
     @test_throws ArgumentError solve_options(; device = :tpu)
     @test solve_options(; device = :gpu, backward_kernel = :k2b).backward_kernel === :k2b   # (2b) backward on the GPU
     # (2b) where it cannot run is an error, not ignored
-    pk = quOC.quProblem(B.b0(); N = 2, tf = 1.0, g = (v, Q) -> 0.0)
-    @test_throws ArgumentError quOC.Propagator(pk; substeps = 1, backward_kernel = :k2b)
+    pk = CTQuantum.quProblem(B.b0(); N = 2, tf = 1.0, g = (v, Q) -> 0.0)
+    @test_throws ArgumentError CTQuantum.Propagator(pk; substeps = 1, backward_kernel = :k2b)
     # the same for the internal setting of the forward kernel
-    @test_throws ArgumentError quOC.Propagator(pk; substeps = 1, gpu_knobs = (; forward_kernel = :k2b))
+    @test_throws ArgumentError CTQuantum.Propagator(pk; substeps = 1, gpu_knobs = (; forward_kernel = :k2b))
     # the GPU settings are checked where they are given: an unknown name, a bad value
-    @test_throws r"unknown setting" quOC.Propagator(pk; substeps = 1, gpu_knobs = (; foward_kernel = :k2a))
+    @test_throws r"unknown setting" CTQuantum.Propagator(pk; substeps = 1, gpu_knobs = (; foward_kernel = :k2a))
     for (k, bad) in ((:forward_kernel, :k2c), (:gpu_threads_forward, 48), (:gpu_threads_backward, 2048), (:k2a_warp_threads, 48),
                      (:forward_rows_min_D, -1), (:backward_shared_min_D, 4), (:backward_owner_min_D, 3), (:k2a_workgroup, 96),
                      (:k2a_workgroup, 512), (:k2a_cols_per_item, 0), (:k2a_warp_kernel, 1), (:k2a_warp_cols, -1), (:k2a_skip_max_D, -1))
-        @test_throws ArgumentError quOC.Propagator(pk; substeps = 1, gpu_knobs = (; k => bad))
+        @test_throws ArgumentError CTQuantum.Propagator(pk; substeps = 1, gpu_knobs = (; k => bad))
     end
-    @test quOC._check_gpu_knobs((; forward_kernel = nothing, k2a_warp_threads = 64, backward_owner_min_D = typemax(Int))) === nothing
+    @test CTQuantum._check_gpu_knobs((; forward_kernel = nothing, k2a_warp_threads = 64, backward_owner_min_D = typemax(Int))) === nothing
     @test_throws ArgumentError solve_options(; backward_kernel = :k3)
-    @test_throws ArgumentError quOC.Propagator(quOC.quProblem(B.b0(); N = 2, tf = 1.0, g = (v, Q) -> 0.0); substeps = 1,
+    @test_throws ArgumentError CTQuantum.Propagator(CTQuantum.quProblem(B.b0(); N = 2, tf = 1.0, g = (v, Q) -> 0.0); substeps = 1,
                                               backward_kernel = :k3)
     @test_throws ArgumentError solve_options(; frobnicate = 1)            # unknown option
     @test_throws ArgumentError solve_options(; lbfgs_init = :constant)    # madsuite-org/MadNLP.jl#740
@@ -109,7 +109,7 @@ end
     @test r.history[end].substeps == r.substeps && r.passes[:backward] <= r.passes[:forward]
     @info "small B0 solve" status = r.status iterations = r.iterations g = r.g passes = r.passes
     # the analysis, the layout and the drift are in the result
-    @test r.analysis isa quOC.LayerAnalysis && r.analysis.selected >= 1 && !isempty(r.layout)
+    @test r.analysis isa CTQuantum.LayerAnalysis && r.analysis.selected >= 1 && !isempty(r.layout)
     @test r.refined === true && 0 <= r.drift <= 1e-10
     @test r.verification.reference === :refinement && r.exact_check === nothing && !haskey(r.timings, :exact_check)
     # the time of the solve: the layers, the optimisation and the check; the passes are a part of the optimisation
@@ -126,21 +126,21 @@ end
     # a split layout (B0's dense layout is exact, and Δ can round to 0: Julia 1.10, quality function)
     rm = @test_logs (:warn, r"not refined") match_mode = :any solve_problem(prob; threaded = false, refine_tol = 1e-30, max_doublings = 0, dense_max = 0)
     @test rm.refined === false && !rm.converged && rm.status === :converged
-    @test_throws ArgumentError quOC.solve_options(; substeps = :auto, verify = false)
+    @test_throws ArgumentError CTQuantum.solve_options(; substeps = :auto, verify = false)
     # an error in the exact check, or an interrupt, loses the report, not the result
     for e in (OutOfMemoryError(), InterruptException())
         notes = String[]
-        @test quOC._exact_check(prob, solve_options(; exact_check = true), r, notes; report = (p, r) -> throw(e)) === r
+        @test CTQuantum._exact_check(prob, solve_options(; exact_check = true), r, notes; report = (p, r) -> throw(e)) === r
         @test occursin("not done", only(notes))
     end
     # what the exact check contradicts is no success: a result said to be refined, a target said to be reached
-    good = quOC._with(r; g = r.g + 1e-3)
+    good = CTQuantum._with(r; g = r.g + 1e-3)
     notes = String[]
-    bad = quOC._exact_check(prob, solve_options(; exact_check = true), good, notes)
+    bad = CTQuantum._exact_check(prob, solve_options(; exact_check = true), good, notes)
     @test !bad.converged && bad.status === :converged && occursin("above refine_tol", only(notes))
-    @test quOC._exact_check(prob, solve_options(; exact_check = true, substeps = 1), good, String[]).converged
+    @test CTQuantum._exact_check(prob, solve_options(; exact_check = true, substeps = 1), good, String[]).converged
     notes = String[]
-    bad = quOC._exact_check(prob, solve_options(; exact_check = true, g_target = 0.0), quOC._with(r; status = :target), notes)
+    bad = CTQuantum._exact_check(prob, solve_options(; exact_check = true, g_target = 0.0), CTQuantum._with(r; status = :target), notes)
     @test !bad.converged && bad.status === :target_missed && occursin("misses g_target", only(notes))
     r1 = solve_problem(prob; threaded = false, substeps = 1, verify = false)
     @test r1.refined === nothing && r1.verification === nothing && r1.converged
@@ -151,34 +151,34 @@ end
 @testset "refinement stages: no refinement after an unconverged stage, warm start, failure" begin
     m = B.b1(); N, tf, Ω = 20, 10.0, 1.0
     Us = 0.5 .* (2 .* rand(Xoshiro(3), m.m, N) .- 1)
-    pr0 = quOC.quProblem(m; N, tf, g = (v, Q) -> 0.0)
-    T = quOC.propagate_exact(pr0, Us, Float64[]).qN
+    pr0 = CTQuantum.quProblem(m; N, tf, g = (v, Q) -> 0.0)
+    T = CTQuantum.propagate_exact(pr0, Us, Float64[]).qN
     box = (; ulo = fill(-Ω, m.m), uup = fill(Ω, m.m), c = (u, v) -> [sum(abs2, u)], clo = [-Inf], cup = [Ω^2])
     # a B1 transfer, 5 iterations: the first stage stops at max_iter with Δ > refine_tol
     # and is not refined
-    prob = quOC.quProblem(m; N, tf, g = quOC.StateTransfer(T[:, [1]]), columns = [1], box...)
-    r = @test_logs (:warn, r"not refined") match_mode = :any quOC.solve_problem(prob; max_iter = 5, retry = :none)
+    prob = CTQuantum.quProblem(m; N, tf, g = CTQuantum.StateTransfer(T[:, [1]]), columns = [1], box...)
+    r = @test_logs (:warn, r"not refined") match_mode = :any CTQuantum.solve_problem(prob; max_iter = 5, retry = :none)
     @test r.status === :max_iter && length(r.history) == 1 && r.refined === false && !r.converged
     # the B1 gate under Strang: the first stage converges with Δ > refine_tol; the
     # warm-started second stage converges without the retry from the primal values
-    gate = quOC.quProblem(m; N, tf, g = quOC.GateFunctional(T), box...)
+    gate = CTQuantum.quProblem(m; N, tf, g = CTQuantum.GateFunctional(T), box...)
     opts = (; composition = :strang, layout = :standard, threaded = false, retry = :none, max_doublings = 1)
-    r2 = quOC.solve_problem(gate; opts...)
+    r2 = CTQuantum.solve_problem(gate; opts...)
     @test length(r2.history) == 2 && r2.history[1].status === :converged && r2.history[1].Δ > r2.verification.Δ
     @test r2.history[2].status === :converged && !r2.history[2].retried && r2.substeps == 2
     # barrier = :loqo keeps its own update for the warm stage: LOQOUpdate does not throw on a warm start
     # (madsuite-org/MadNLP.jl#764), so the stage converges without the retry from the primal values
-    rl = quOC.solve_problem(gate; opts..., barrier = :loqo)
+    rl = CTQuantum.solve_problem(gate; opts..., barrier = :loqo)
     @test length(rl.history) == 2 && rl.history[1].status === :converged
     @test rl.history[2].status === :converged && !rl.history[2].retried
     # a refinement stage that throws: the user objective throws from its first call after the first stage (the
     # calls of the same solve without doubling bound those of its first stage)
     calls = Ref(0); limit = Ref(typemax(Int))
     gfun = (v, Q) -> ((calls[] += 1) > limit[] && error("planted failure"); 1 - abs2(sum(conj.(T) .* Q)) / size(T, 1)^2)
-    pg = quOC.quProblem(m; N, tf, g = gfun, box...)
-    r1 = @test_logs (:warn, r"not refined") match_mode = :any quOC.solve_problem(pg; opts..., max_doublings = 0)
+    pg = CTQuantum.quProblem(m; N, tf, g = gfun, box...)
+    r1 = @test_logs (:warn, r"not refined") match_mode = :any CTQuantum.solve_problem(pg; opts..., max_doublings = 0)
     limit[] = calls[]; calls[] = 0
-    rf = @test_logs (:warn, r"failed") match_mode = :any quOC.solve_problem(pg; opts...)
+    rf = @test_logs (:warn, r"failed") match_mode = :any CTQuantum.solve_problem(pg; opts...)
     @test rf.substeps == 1 && rf.refined === false && !rf.converged && rf.status === :converged
     @test length(rf.history) == 2 && rf.history[2].status === :failed && rf.u ≈ r1.u
 end
@@ -195,14 +195,14 @@ Base.getproperty(c::_StubClock, f::Symbol) = f === :deadline ? (getfield(c, :spe
 @testset "refinement stages: the start of a warm stage, max_time between two stages" begin
     m = B.b1(); N, tf, Ω = 20, 10.0, 1.0
     Us = 0.5 .* (2 .* rand(Xoshiro(3), m.m, N) .- 1)
-    T = quOC.propagate_exact(quOC.quProblem(m; N, tf, g = (v, Q) -> 0.0), Us, Float64[]).qN
-    gate = quOC.quProblem(m; N, tf, g = quOC.GateFunctional(T), ulo = fill(-Ω, m.m), uup = fill(Ω, m.m),
+    T = CTQuantum.propagate_exact(CTQuantum.quProblem(m; N, tf, g = (v, Q) -> 0.0), Us, Float64[]).qN
+    gate = CTQuantum.quProblem(m; N, tf, g = CTQuantum.GateFunctional(T), ulo = fill(-Ω, m.m), uup = fill(Ω, m.m),
                         c = (u, v) -> [sum(abs2, u)], clo = [-Inf], cup = [Ω^2])
     opts = (; composition = :strang, layout = :standard, threaded = false, retry = :none, max_doublings = 1)
     # the barrier parameter at iteration 0, 0.1 in the first stage and 1e-6 in the warm one
     for barrier in (:quality_function, :monotone, :loqo)
         mu0 = Float64[]
-        r = quOC.solve_problem(gate; opts..., barrier, callback = info -> (info.iteration == 0 && push!(mu0, info.mu); false))
+        r = CTQuantum.solve_problem(gate; opts..., barrier, callback = info -> (info.iteration == 0 && push!(mu0, info.mu); false))
         @test length(r.history) == 2 && !r.history[2].retried && mu0 ≈ [0.1, 1e-6]
     end
     # a warm stage stopped at iteration 0 still has the multipliers of the rows it was given; a cold one has its own
@@ -210,31 +210,31 @@ Base.getproperty(c::_StubClock, f::Symbol) = f === :deadline ? (getfield(c, :spe
     o = solve_options(; opts..., callback = info -> true)
     U, v = initial_guess(gate)
     y = [1e-2 * (1 + sin(j)) for j in 1:N]
-    nlp = quOC._stage_model(gate, o, U, v, 2, y, quOC._gpu_knobs(o, keys(opts)))
+    nlp = CTQuantum._stage_model(gate, o, U, v, 2, y, CTQuantum._gpu_knobs(o, keys(opts)))
     @test nlp.meta.ncon == N
     x = copy(nlp.meta.x0)
-    w = quOC._run_solver(nlp, o, (; x, y, zL = zeros(length(x)), zU = zeros(length(x))))
-    c = quOC._run_solver(nlp, o, nothing)
+    w = CTQuantum._run_solver(nlp, o, (; x, y, zL = zeros(length(x)), zU = zeros(length(x))))
+    c = CTQuantum._run_solver(nlp, o, nothing)
     @test w.status === :user_stop && w.iter == 0 && w.y ≈ y
     @test c.status === :user_stop && c.iter == 0 && !isapprox(c.y, y; rtol = 1e-2)
     # the time is spent during the first stage, whose solver was started without a limit and converges (the clock is
     # read before a solver starts and between two stages): no second stage
     clock = _StubClock(time(), Ref(false))
-    r = @test_logs (:warn, r"s = 2 is not started") match_mode = :any quOC.solve_problem(gate; opts..., _clock = clock,
+    r = @test_logs (:warn, r"s = 2 is not started") match_mode = :any CTQuantum.solve_problem(gate; opts..., _clock = clock,
             callback = info -> (clock.spent[] = true; false))
     @test clock.spent[] && length(r.history) == 1 && r.history[1].status === :converged && r.substeps == 1
     @test r.status === :max_time && r.refined === false && !r.converged
 end
 
 @testset "MadNLP internals: checked version only" begin
-    @test quOC._solver_version(Val(:madnlp)) in quOC._MADNLP_CHECKED             # the versions that Project.toml accepts
-    @test quOC._check_madnlp_internals("x", "y") === nothing
-    @test_throws r"mirrors the internals of MadNLP 0.11.0 and 0.12.0, and MadNLP 0.12.1 is loaded" quOC._check_madnlp_internals("x", "y", v"0.12.1")
+    @test CTQuantum._solver_version(Val(:madnlp)) in CTQuantum._MADNLP_CHECKED             # the versions that Project.toml accepts
+    @test CTQuantum._check_madnlp_internals("x", "y") === nothing
+    @test_throws r"mirrors the internals of MadNLP 0.11.0 and 0.12.0, and MadNLP 0.12.1 is loaded" CTQuantum._check_madnlp_internals("x", "y", v"0.12.1")
     @test MadNLPExt._madnlp_warm_barrier(solve_options(; barrier = :loqo)) isa MadNLP.LOQOUpdate
-    @test MadNLPExt._madnlp_warm_barrier(solve_options(; barrier = :loqo)).mu_init == quOC._WARM_MU_INIT
-    @test_throws r"and MadNLP \(no version\) is loaded" quOC._check_madnlp_internals("x", "y", nothing)
+    @test MadNLPExt._madnlp_warm_barrier(solve_options(; barrier = :loqo)).mu_init == CTQuantum._WARM_MU_INIT
+    @test_throws r"and MadNLP \(no version\) is loaded" CTQuantum._check_madnlp_internals("x", "y", nothing)
     @test MadNLPExt._madnlp_warm_barrier(solve_options()) isa MadNLP.MonotoneUpdate
-    @test MadNLPExt._madnlp_warm_barrier(solve_options(; barrier = :monotone)).mu_init == quOC._WARM_MU_INIT
+    @test MadNLPExt._madnlp_warm_barrier(solve_options(; barrier = :monotone)).mu_init == CTQuantum._WARM_MU_INIT
 end
 
 # the user chooses the device (default :cpu); :gpu needs a usable GPU (CUDA loaded and functional)
@@ -242,13 +242,13 @@ end
     @test solve_options().device === :cpu
     @test_throws ArgumentError solve_options(; device = :auto)
     prob = quProblem(B.b1(); N = 4, tf = 2.0, g = (v, Q) -> 0.0)
-    saved = quOC._GPU_AVAILABLE[]
+    saved = CTQuantum._GPU_AVAILABLE[]
     try
-        quOC._GPU_AVAILABLE[] = () -> false                                                          # no usable GPU
-        @test !quOC.gpu_available()
+        CTQuantum._GPU_AVAILABLE[] = () -> false                                                          # no usable GPU
+        @test !CTQuantum.gpu_available()
         @test_throws ArgumentError solve_problem(prob; device = :gpu, max_iter = 1)
     finally
-        quOC._GPU_AVAILABLE[] = saved
+        CTQuantum._GPU_AVAILABLE[] = saved
     end
-    @test quOC.gpu_available() === (saved() === true)
+    @test CTQuantum.gpu_available() === (saved() === true)
 end

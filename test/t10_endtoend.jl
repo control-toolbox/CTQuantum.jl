@@ -9,7 +9,7 @@
 # and are reported, not asserted.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, GateFunctional, StateTransfer, solve_problem, analyze_layers
+using CTQuantum: quProblem, PointCondition, GateFunctional, StateTransfer, solve_problem, analyze_layers
 import Main.TestModels as B
 
 const Ω_T10 = 1.0
@@ -43,7 +43,7 @@ end
 @testset "T10 ($name, $label)" for name in ("B0 gate", "B1 transfer", "B1 gate", "B0 minimum time"),
         (label, layout) in (("default layout", :auto), ("best L ≥ 2", :L2))
     prob = t10_problem(name)
-    lay = layout === :L2 ? best_L2(analyze_layers(prob.model; ncol = size(quOC.initial_states(prob), 2))) : :auto
+    lay = layout === :L2 ? best_L2(analyze_layers(prob.model; ncol = size(CTQuantum.initial_states(prob), 2))) : :auto
     rs = Dict(solver => solve_problem(prob; solver, layout = lay, threaded = false) for solver in (:madnlp, :ipopt))
     for (solver, r) in rs
         # every case converges, Ipopt on minimum time with L >= 2 included

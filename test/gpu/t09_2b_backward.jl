@@ -10,10 +10,10 @@
 # by runtests_gpu.jl after t09_ka2a_backward.jl (t9_mixed_model, t9b_best_L2, diag_control_chain).
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, Propagator, gradients, SKIP_DRIFT_SUMS
+using CTQuantum: quProblem, PointCondition, Propagator, gradients, SKIP_DRIFT_SUMS
 import Main.TestModels as B
 
-const X2BB = Base.get_extension(quOC, :quOCCUDAExt)
+const X2BB = Base.get_extension(CTQuantum, :CTQuantumCUDAExt)
 
 function t9b2_check(model; layout, composition = :bm4, substeps = 1, class_order = nothing, columns = :all, N = 6,
                     backward_kernel = :k2b, sums = false)
@@ -26,7 +26,7 @@ function t9b2_check(model; layout, composition = :bm4, substeps = 1, class_order
     rng = Xoshiro(93)
     U = 2 .* rand(rng, model.m, N) .- 1
     n, k = size(Pc.E)
-    jp = quOC.point_indices(prob)[1]
+    jp = CTQuantum.point_indices(prob)[1]
     seeds = [randn(rng, ComplexF64, n, k) for _ in 1:3]
     inst = [N, jp, N]                                   # two adjoints at t_N, one at the internal point
     # sums = true: the sums of every block, drift-only ones included (SKIP_DRIFT_SUMS[] = false on both sides),
@@ -56,7 +56,7 @@ end
 @testset "T9 backward, (2b) on CUDA ($name, $comp)" for (name, model) in
         (("B0", B.b0()), ("B5(a) p=4", B.b5a(4)), ("B5(a) p=8", B.b5a(8)), ("B5(a) p=10", B.b5a(10))),
         comp in (:bm4, :strang)
-    big = quOC.dimension(model) >= 512
+    big = CTQuantum.dimension(model) >= 512
     for (label, layout) in (("best L ≥ 2", :L2), ("standard", :standard), ("selected", :auto))
         lay = layout === :L2 ? t9b_best_L2(model) : layout
         P0 = Propagator(quProblem(model; N = 2, tf = 1.0, g = (v, Q) -> 0.0); layout = lay, substeps = 1)
@@ -71,7 +71,7 @@ end
 
 @testset "T9 (2b) backward: merged phases across intervals (diagonal outer class)" begin
     model = diag_control_chain()
-    an = quOC.analyze_layers(model)
+    an = CTQuantum.analyze_layers(model)
     ib = best_L2(an)
     cls = an.candidates[ib].classes
     d = findfirst(C -> all(b -> b.diagonal, C), cls)
@@ -113,7 +113,7 @@ end
     # B5(a) p = 8 (n = 256, D ≤ 4): all columns ≥ the crossover → (2b); 8 columns → (2a); :k2a → (2a)
     m = B.b5a(8)
     r = t9b2_check(m; layout = :auto, backward_kernel = :auto)
-    @test r.ran == (quOC.dimension(m) >= X2BB.K2B_BWD_NCOL_MIN[])
+    @test r.ran == (CTQuantum.dimension(m) >= X2BB.K2B_BWD_NCOL_MIN[])
     r = t9b2_check(m; layout = :auto, backward_kernel = :auto, columns = collect(1:8))
     @test r.ran                                              # no column threshold since the crossover from 1 column
     r = t9b2_check(m; layout = :auto, backward_kernel = :k2a)
@@ -121,7 +121,7 @@ end
     # B4 p = 6 (D = 3, 6): :auto runs (2b) with the shared accumulators (k2b_bwd_select), and (2a) with
     # K2B_BWD_SHARED_ON[] = false (the shared path off), where :k2b is an error
     m4 = B.b4(6)
-    n4 = quOC.dimension(m4)
+    n4 = CTQuantum.dimension(m4)
     r = t9b2_check(m4; layout = :auto, backward_kernel = :auto)
     @test r.ran == X2BB.k2b_bwd_select(n4, n4, X2BB.k2b_bwd_config(n4, (3, 6)))
     X2BB.K2B_BWD_SHARED_ON[] = false
@@ -256,7 +256,7 @@ end
          ("B2(b) p=3", B.b2b(3)), ("B5(b) p=3", B.b5b(3)), ("B5(b) p=4", B.b5b(4)))     # the owner variant
     prob = quProblem(model; N = 2, tf = 1.0, g = (v, Q) -> 0.0, points = [PointCondition(0.5, (v, Q) -> [0.0], [0.0], [0.0])])
     P = Propagator(prob; substeps = 1, device = :gpu)
-    quOC.propagate!(P, zeros(model.m, 2), Float64[])
+    CTQuantum.propagate!(P, zeros(model.m, 2), Float64[])
     DT = P.dtables
     data = DT.cache[:k2b][3]
     n, k = size(P.E)
@@ -275,7 +275,7 @@ end
         @test X2BB.k2b_bwd_threads(n) == (n < 256 ? 32 : 64)              # the size rule
         @test cfg.VS == 0 && cfg.NW == X2BB.k2b_bwd_threads(n) ÷ 32
     end
-    dw = quOC.DeviceBackwardWork(P, 1)
+    dw = CTQuantum.DeviceBackwardWork(P, 1)
     PH = X2BB.k2b_phase_table!(DT, data)
     @test eltype(PH) == ComplexF64
     S = CUDA.zeros(ComplexF64, n, data.M == 0 ? 1 : k, max(data.M, 1))   # as backward_2b! allocates it

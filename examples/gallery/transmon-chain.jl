@@ -7,8 +7,8 @@
 # As for the other large examples, the target is the gate made by known controls, sums of a few sines, so that it can be
 # reached.
 
-using quOC, MadNLP, LinearAlgebra
-include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
+using CTQuantum, MadNLP, LinearAlgebra
+include(joinpath(pkgdir(CTQuantum), "examples", "target_controls.jl"))
 
 p = 5
 Δ, η, J = 0.1, -3.0, 0.2                    # detuning, anharmonicity, exchange

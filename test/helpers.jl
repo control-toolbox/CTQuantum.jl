@@ -73,7 +73,7 @@ function check_selection(name, model; columns = :all, N = 10, tf = 5.0, substeps
     @info "T2 selection $name" selected = an.selected family = Layers_familyname(sel) L = sel.L per_interval = sel.per_interval error = esel standard_error = est near = length(an.near_minimum) tiebreak = an.tiebreak time = t
     return an
 end
-Layers_familyname(c) = quOC.Layers.familyname(c.family)
+Layers_familyname(c) = CTQuantum.Layers.familyname(c.family)
 
 # A chain of three spins 1/2 with drift XX + YY bonds and diagonal controls Z_a: its
 # diagonal control class, put outermost with class_order, merges across intervals
@@ -94,7 +94,7 @@ end
 function fd_outputs(P, U, v, seeds, instants; δ = 1e-5)
     pts = P.points
     function J(U, v)
-        r = quOC.propagate!(P, U, v)
+        r = CTQuantum.propagate!(P, U, v)
         q(j) = j == P.prob.N ? r.qN : j == 0 ? P.E : r.qj[findfirst(==(j), pts)]   # t_0: the initial states
         return [2 * real(dot(seeds[ℓ], q(instants[ℓ]))) for ℓ in eachindex(seeds)]
     end
@@ -134,16 +134,16 @@ The derivatives from `gradients` (backward pass) of the outputs
 central differences in `(u, v)`: relative error ≤ 1e-6, all of `(u, v)` together,
 one per output. The controls are random, set to zero on the intervals `zero_intervals`.
 """
-function check_T5(name, model; v = zeros(model.q), N = 4, tf = 2.0, points = quOC.PointCondition[], instants = [N],
+function check_T5(name, model; v = zeros(model.q), N = 4, tf = 2.0, points = CTQuantum.PointCondition[], instants = [N],
                   layout = :auto, grouping = :drift, substeps = 1, seed = 21, zero_intervals = Int[])
-    prob = quOC.quProblem(model; N, tf, g = (v, Q) -> 0.0, points)
-    P = quOC.Propagator(prob; substeps, layout, grouping, checks = true)
+    prob = CTQuantum.quProblem(model; N, tf, g = (v, Q) -> 0.0, points)
+    P = CTQuantum.Propagator(prob; substeps, layout, grouping, checks = true)
     rng = Xoshiro(seed)
     U = rand_controls(rng, model.m, N)
     U[:, zero_intervals] .= 0                 # u = 0 on these intervals (degenerate control blocks)
     n, k = size(P.E)
     seeds = [randn(rng, ComplexF64, n, k) for _ in instants]
-    gu, gv, BW = quOC.gradients(P, U, v, seeds, instants)
+    gu, gv, BW = CTQuantum.gradients(P, U, v, seeds, instants)
     @test BW.drift <= 1e-10
     fu, fv = fd_outputs(P, U, v, seeds, instants)
     errs = Float64[]

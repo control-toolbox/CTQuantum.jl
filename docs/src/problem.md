@@ -1,6 +1,6 @@
-# [Defining a problem](@id problem)
+# [Defining a problem](@id quoc-problem)
 
-quOC.jl has no format of its own for a problem: it solves the quantum models of [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), from its submodule `OptimalControlModels.Quantum`. The physics is written once, as formulas, and the model can be displayed, modified and inspected before it is solved. `using quOC` gives all the names needed.
+CTQuantum.jl has no format of its own for a problem: it solves the quantum models of [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), from its submodule `OptimalControlModels.Quantum`. The physics is written once, as formulas, and the model can be displayed, modified and inspected before it is solved. `using CTQuantum` gives all the names needed.
 
 1. **Sites**, not one large space: `C³ ⊗ C² ⊗ C²` is a spin 1 and two qubits.
 2. **Operators with a name and a site**: `Z₁*X₂`, `a[k]'*a[k]`, and sums over the sites. No Kronecker product is written.
@@ -9,7 +9,7 @@ quOC.jl has no format of its own for a problem: it solves the quantum models of 
 
 This page has what is needed for `solve`; the documentation of the modeller has its whole syntax.
 
-quOC.jl solves, for a closed quantum system,
+CTQuantum.jl solves, for a closed quantum system,
 
 ```math
 \min_{u,\,v}\ g\bigl(v, q(t_f)\bigr), \qquad \dot q(t) = -i\,H\bigl(u(t), v\bigr)\,q(t), \quad q(t_0) = E, \qquad H(u, v) = \sum_{k=1}^{K} a_k(u, v)\,P_k,
@@ -20,7 +20,7 @@ where the controls ``u(t) \in \mathbf{R}^m`` are constant on each of ``N`` equal
 ## A complete model
 
 ```@example problem
-using quOC, MadNLP, Mooncake
+using CTQuantum, MadNLP, Mooncake
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J, Ω = 1.0, 1.0
@@ -43,7 +43,7 @@ end
 
 Julia displays the model as it was understood, with the terms of the Hamiltonian and their sites. Read it before a long solve. `H₀` and `H` are only names for parts of a formula, and there can be as many as useful.
 
-`g_target` is the infidelity needed: the solve stops there, with the status `:target`. Without it, the solver goes on to its own tolerance, which can take many more iterations, and the path it takes can change with the version of Julia (see the [tutorial](@ref tutorial)).
+`g_target` is the infidelity needed: the solve stops there, with the status `:target`. Without it, the solver goes on to its own tolerance, which can take many more iterations, and the path it takes can change with the version of Julia (see the [tutorial](@ref quoc-tutorial)).
 
 ```@example problem
 sol = solve(qu; N = 50, g_target = 1e-8)
@@ -55,7 +55,7 @@ sol = solve(qu; N = 50, g_target = 1e-8)
 | Line | Meaning |
 | --- | --- |
 | `t ∈ [0, 10], time` | Fixed times. They can be constants of the program, as `[0, T]`. |
-| `t ∈ [0, tf], time` after `tf ∈ R, variable` | A free final time: see [below](@ref problem-free-time). |
+| `t ∈ [0, tf], time` after `tf ∈ R, variable` | A free final time: see [below](@ref quoc-problem-free-time). |
 | `q ∈ L(C² ⊗ C²), state` | A gate on two sites of dimension 2. It starts from the identity. |
 | `q ∈ L(C^d), state` | The same, with the vector `d` of the dimensions of the sites. |
 | `ψ ∈ C³ ⊗ C³, state` | A state, that is, a vector. Its initial value is needed: `ψ(0) == ...`. |
@@ -113,7 +113,7 @@ sol = solve(split; N = 60)
 (successful(sol), objective(sol), abs2.(propagate_exact(sol).q[end]))
 ```
 
-Its gradient comes from [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl), to be loaded with `using Mooncake`: it is the default of the option `functional_backend`, which takes any backend of [ADTypes.jl](https://github.com/SciML/ADTypes.jl): `functional_backend = AutoForwardDiff()`, after `using ADTypes, ForwardDiff`, compiles much faster on a small cost (seconds instead of minutes for the first solve above). The cost must be written with functions that the backend can differentiate.
+Its gradient comes from [Mooncake.jl](https://github.com/chalk-lab/Mooncake.jl), to be loaded with `using Mooncake`. It is the default of the option `functional_backend`, which takes any backend of [ADTypes.jl](https://github.com/SciML/ADTypes.jl): `functional_backend = AutoForwardDiff()`, after `using ADTypes, ForwardDiff`, compiles much faster on a small cost (seconds instead of minutes for the first solve above). The cost must be written with functions that the backend can differentiate.
 
 The columns of a target must have norm 1 up to rounding. After a long computation, divide them by their norm: `V = V ./ norm.(eachcol(V))'` (this also works for a matrix of integers, where `./=` does not).
 
@@ -136,7 +136,7 @@ A warning says when the time of a constraint is not on the grid. Each real numbe
 
 With a free final time, use such an inequality, not `ψ(tf) == φ`: since the norm of the state is conserved, the equalities on its entries are dependent, and neither solver converges with them.
 
-## [Free final time](@id problem-free-time)
+## [Free final time](@id quoc-problem-free-time)
 
 The final time is a component of the variable:
 
@@ -148,7 +148,7 @@ t ∈ [0, tf], time
 tf → min
 ```
 
-This cost needs `using Mooncake`, as a cost of one's own does. The grid follows the final time, with the same number of intervals. Its lower bound should be strictly after the initial time: a solve that ends with no time left is an error. `solve` starts from `v0`, or else from the middle of the bounds; with a lower bound only, from that bound; with an upper bound only, from the middle of the initial time and that bound; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref tutorial).
+This cost needs `using Mooncake`, as a cost of one's own does. The grid follows the final time, with the same number of intervals. Its lower bound should be strictly after the initial time: a solve that ends with no time left is an error. `solve` starts from `v0`, or else from the middle of the bounds; with a lower bound only, from that bound; with an upper bound only, from the middle of the initial time and that bound; without bounds, `v0` is needed. Start from controls that reach the target in a fixed time, as in the [tutorial](@ref quoc-tutorial).
 
 ## Changing and inspecting a model
 
@@ -178,7 +178,7 @@ eigvals(Hermitian(Matrix(hamiltonian_matrix(qu, 0.0, zeros(4), 0.0))))      # wi
 
 The same models can be built without a macro, with functions such as `quantum_state!` and `hamiltonian_term!`, for instance when a program generates them.
 
-## [What is refused](@id problem-limits)
+## [What is refused](@id quoc-problem-limits)
 
 `solve` checks the model first, and an error gives all the reasons at once:
 

@@ -1,12 +1,12 @@
-"""Quantum optimal control by direct shooting on the unitary group."""
-module quOC
+"""Quantum optimal control by direct shooting on the unitary group. `quOC` is another name of this module."""
+module CTQuantum
 
 using LinearAlgebra, Random
 import OptimalControlModels as OCM
 import OptimalControlModels.Quantum as OCMQuantum
 
 # The modeller: the names exported by OptimalControlModels and by its module Quantum are exported again, so that
-# `using quOC` is enough to write a model and solve it.
+# `using CTQuantum` is enough to write a model and solve it.
 _exported(M) = @static isdefined(Base, :isexported) ? filter(n -> Base.isexported(M, n), names(M)) : names(M)
 for M in (OCM, OCMQuantum), n in _exported(M)
     n === nameof(M) && continue
@@ -42,5 +42,9 @@ using .Layers: analyze_layers, LayerAnalysis
 
 export solve, autotune, propagate, propagate_exact, option_table, solver_reserved_options, gpu_available
 export ResolvedOptions
+
+# the short name of the module
+const quOC = CTQuantum
+export quOC
 
 end

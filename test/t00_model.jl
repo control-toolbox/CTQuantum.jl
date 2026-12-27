@@ -4,7 +4,7 @@
 using Test, LinearAlgebra, Random
 import ForwardDiff
 import DifferentiationInterface as DI
-using quOC: Term, quHamiltonian, spin_ops, ladder
+using CTQuantum: Term, quHamiltonian, spin_ops, ladder
 import Main.TestModels as B
 
 @testset "model" begin
@@ -88,8 +88,8 @@ end
     terms = [Term([1], Zs, true), Term([1], Xs, false)]
     model = quHamiltonian([2], terms, (u, v) -> [sqrt(v[1]), log(v[1]) * u[1]], 1, 1)
     @test model isa quHamiltonian
-    prob = quOC.quProblem(model; N = 2, tf = 1.0, g = (v, Q) -> 0.0, vlo = [0.5], vup = [2.0])
-    @test prob isa quOC.quProblem
+    prob = CTQuantum.quProblem(model; N = 2, tf = 1.0, g = (v, Q) -> 0.0, vlo = [0.5], vup = [2.0])
+    @test prob isa CTQuantum.quProblem
     # a drift term that depends on the controls is still refused
     @test_throws ArgumentError quHamiltonian([2], terms, (u, v) -> [sqrt(v[1]) + u[1], u[1]], 1, 1)
 end
@@ -129,8 +129,8 @@ end
     @test maximum(abs, Un) <= 0.5 && norm(Vn' * Vn - I) <= 1e-12
     @test_throws ArgumentError B.reachable_target(m; N = 8, tf = 4.0, form = :other)
     # the target is attained by Ustar: the infidelity at Ustar, at s = 4, is ~ 0
-    g = quOC.GateFunctional(V)
-    r = quOC.propagate(quOC.quProblem(m; N = 8, tf = 4.0, g), Ustar, Float64[]; substeps = 4)
+    g = CTQuantum.GateFunctional(V)
+    r = CTQuantum.propagate(CTQuantum.quProblem(m; N = 8, tf = 4.0, g), Ustar, Float64[]; substeps = 4)
     @test g(Float64[], r.qN) <= 1e-13   # rounding: 1.4e-14 seen with 16 threads (blocks of columns)
 end
 
@@ -139,15 +139,15 @@ end
 function _plain_chain(p, d)
     P = B.PARAMETERS.b2
     a = B._lower(d); Dx, Dy = B._drives(d)
-    terms = quOC.Term[]
+    terms = CTQuantum.Term[]
     for s in 1:p
-        push!(terms, quOC.Term([s], B._number(d), true), quOC.Term([s], B._kerr(d), true))
+        push!(terms, CTQuantum.Term([s], B._number(d), true), CTQuantum.Term([s], B._kerr(d), true))
     end
     for s in 1:p-1
-        push!(terms, quOC.Term([s, s + 1], kron(a', a) + kron(a, a'), true))
+        push!(terms, CTQuantum.Term([s, s + 1], kron(a', a) + kron(a, a'), true))
     end
     for s in 1:p
-        push!(terms, quOC.Term([s], Dx, false), quOC.Term([s], Dy, false))
+        push!(terms, CTQuantum.Term([s], Dx, false), CTQuantum.Term([s], Dy, false))
     end
     drift = vcat(repeat([P.Delta, P.eta], p), fill(P.J, p - 1))
     return (; dims = fill(d, p), terms, coef = (u, v) -> vcat(drift .+ zero(eltype(u)), u[1:2p]), m = 2p)

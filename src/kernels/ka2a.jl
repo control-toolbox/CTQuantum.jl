@@ -1,11 +1,11 @@
 # The (2a) forward kernels in KernelAbstractions. The package has two families of GPU kernels, named after their
 # granularity: (2a), one launch per gate application, on any backend, and (2b), one launch for the whole pass with each
-# column of the state resident in the shared memory of one thread block (CUDA only, ext/quOCCUDAExt). In (2a):
+# column of the state resident in the shared memory of one thread block (CUDA only, ext/CTQuantumCUDAExt). In (2a):
 # one launch per gate application (each work item applies the gate to one group of
 # D entries of one column), and the phases of the diagonal blocks (the phase vector
 # of the sweep, then an elementwise product). Backend-agnostic: the KernelAbstractions
 # CPU backend (PoCL) on host arrays for validation, CUDA through the extension
-# quOCCUDAExt for `device = :gpu`.
+# CTQuantumCUDAExt for `device = :gpu`.
 
 using KernelAbstractions
 using KernelAbstractions: @kernel, @index, @Const
@@ -14,7 +14,7 @@ using KernelAbstractions: @kernel, @index, @Const
     GPU_BACKEND
 
 The KernelAbstractions backend of `device = :gpu`: set by the CUDA extension
-(`quOCCUDAExt`, loaded with `using CUDA`); `nothing` until then.
+(`CTQuantumCUDAExt`, loaded with `using CUDA`); `nothing` until then.
 """
 const GPU_BACKEND = Ref{Any}(nothing)
 

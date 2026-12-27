@@ -155,7 +155,7 @@ end
 """
     solution_infos(qu, r) -> Dict{Symbol,Any}
 
-What quOC says of a solve beyond the fields of a solution, in the terms of the model (the sign of the cost, the labels):
+What CTQuantum says of a solve beyond the fields of a solution, in the terms of the model (the sign of the cost, the labels):
 the fields of `SolveResult` under their names, but for `:solver_multipliers`, those of the solver as it returns them,
 `:last_iterations`, the iterations of the last solve, and `:constraints`, the values of the constraints by label.
 """

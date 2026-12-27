@@ -1,4 +1,4 @@
-# [The method](@id method)
+# [The method](@id quoc-method)
 
 ## Direct shooting
 

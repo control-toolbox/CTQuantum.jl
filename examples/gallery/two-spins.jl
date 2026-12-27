@@ -4,7 +4,7 @@
 # the coupling. The amplitude of the drive is limited, which is a constraint on the two controls together, not a bound on
 # each.
 
-using quOC, MadNLP
+using CTQuantum, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 ω, A, B = 0.2, 1.0, 0.5                     # frequency of the nucleus, parallel and transverse couplings

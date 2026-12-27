@@ -2,7 +2,7 @@
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "5d45c9414213278bd420dbc185602e0ab101d791"
+project_hash = "9e09726590ea002a04c4cbc9cd93e28d9e2ae0da"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -154,6 +154,18 @@ version = "0.30.22"
     Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
     Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
     Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[[deps.CTQuantum]]
+deps = ["ADTypes", "Atomix", "DifferentiationInterface", "FastLapackInterface", "ForwardDiff", "KernelAbstractions", "LinearAlgebra", "NLPModels", "OptimalControlModels", "Random"]
+path = "../.."
+uuid = "c102b6d6-c28e-4a60-9c08-64ea04b25675"
+version = "0.1.0"
+weakdeps = ["CUDA", "MadNLP", "Mooncake", "NLPModelsIpopt"]
+
+    [deps.CTQuantum.extensions]
+    CTQuantumCUDAExt = "CUDA"
+    CTQuantumIpoptExt = "NLPModelsIpopt"
+    CTQuantumMadNLPExt = "MadNLP"
 
 [[deps.CUDA]]
 deps = ["CUDACore", "CUDATools", "Preferences", "Reexport", "cuBLAS", "cuFFT", "cuRAND", "cuSOLVER", "cuSPARSE"]
@@ -1462,18 +1474,6 @@ git-tree-sha1 = "810c85e4c782dabe1f43cc43e3b9961265194d4d"
 registries = "General"
 uuid = "54f56a70-6062-5590-a942-1226658f6c83"
 version = "7.2.3+9"
-
-[[deps.quOC]]
-deps = ["ADTypes", "Atomix", "DifferentiationInterface", "FastLapackInterface", "ForwardDiff", "KernelAbstractions", "LinearAlgebra", "NLPModels", "OptimalControlModels", "Random"]
-path = "../.."
-uuid = "c102b6d6-c28e-4a60-9c08-64ea04b25675"
-version = "0.1.0"
-weakdeps = ["CUDA", "MadNLP", "Mooncake", "NLPModelsIpopt"]
-
-    [deps.quOC.extensions]
-    quOCCUDAExt = "CUDA"
-    quOCIpoptExt = "NLPModelsIpopt"
-    quOCMadNLPExt = "MadNLP"
 
 [[deps.tree_sitter_gcn_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl"]

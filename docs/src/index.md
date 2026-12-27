@@ -3,7 +3,7 @@
 layout: home
 
 hero:
-  name: quOC.jl
+  name: CTQuantum.jl
   text: Quantum optimal control in Julia
   tagline: Part of the OptimalControl.jl ecosystem of control-toolbox. Write the quantum system as on paper with OptimalControlModels.jl, and compute its controls with the interior point solvers MadNLP and Ipopt, on CPU and GPU.
   actions:
@@ -15,14 +15,14 @@ hero:
       link: /examples/gallery
     - theme: alt
       text: GitHub
-      link: https://github.com/control-toolbox/quOC.jl
+      link: https://github.com/control-toolbox/CTQuantum.jl
     - theme: alt
       text: control-toolbox
       link: https://control-toolbox.org
 
 features:
   - title: Modelling with OptimalControlModels.jl
-    details: quOC.jl solves the quantum models of OptimalControlModels.jl, of the control-toolbox ecosystem, written with the same <code>@def</code> syntax as every optimal control problem of the ecosystem.
+    details: CTQuantum.jl solves the quantum models of OptimalControlModels.jl, of the control-toolbox ecosystem, written with the same <code>@def</code> syntax as every optimal control problem of the ecosystem.
     link: https://github.com/control-toolbox/OptimalControlModels.jl
   - title: State-of-the-art solvers
     details: The optimisation is done by MadNLP or Ipopt, interior point solvers for large nonlinear problems, with the gradient computed exactly by an adjoint.
@@ -50,10 +50,10 @@ features:
 
 ## Basic usage
 
-quOC.jl relies on [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl) for the modelling, and on the interior point solvers [MadNLP](https://github.com/MadNLP/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt) for the optimisation. The problem is a *model*, written with `@def` from [OptimalControlModels.Quantum](@ref problem): the sites, the operators, the Hamiltonian, the constraints and the cost, as on paper. Here, a CNOT gate on two coupled qubits, where the amplitude of the two controls of each qubit is limited:
+CTQuantum.jl relies on [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl) for the modelling, and on the interior point solvers [MadNLP](https://github.com/MadNLP/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt) for the optimisation. The problem is a *model*, written with `@def` from [OptimalControlModels.Quantum](@ref quoc-problem): the sites, the operators, the Hamiltonian, the constraints and the cost, as on paper. Here, a CNOT gate on two coupled qubits, where the amplitude of the two controls of each qubit is limited:
 
 ```@example main
-using quOC, MadNLP
+using CTQuantum, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin
@@ -87,15 +87,15 @@ plot(t, control(sol)(t)'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" 
 
 | Page | What's there |
 | :--- | :--- |
-| [Tutorial](@ref tutorial) | A first gate, how to check it, constraints, minimum time, a larger chain. |
-| [Examples](@ref examples-gallery) | Complete problems: gates, states, an energy, a minimum time, with their results on a GPU. |
-| [Defining a problem](@ref problem) | All that can be written in a model for quOC.jl, and what cannot. |
-| [Solve](@ref solve-overview) | How `solve` works, [the solution](@ref solve-solution) it returns, [all its options](@ref solve-options), the [GPU](@ref solve-gpu), [what to do when it fails](@ref solve-failures), and [how to call it from an agent](@ref solve-agents). |
-| [Reference](@ref method) | The method in short, and the [API](@ref api). |
+| [Tutorial](@ref quoc-tutorial) | A first gate, how to check it, constraints, minimum time, a larger chain. |
+| [Examples](@ref quoc-examples-gallery) | Complete problems: gates, states, an energy, a minimum time, with their results on a GPU. |
+| [Defining a problem](@ref quoc-problem) | All that can be written in a model for CTQuantum.jl, and what cannot. |
+| [Solve](@ref quoc-solve-overview) | How `solve` works, [the solution](@ref quoc-solve-solution) it returns, [all its options](@ref quoc-solve-options), the [GPU](@ref quoc-solve-gpu), [what to do when it fails](@ref quoc-solve-failures), and [how to call it from an agent](@ref quoc-solve-agents). |
+| [Reference](@ref quoc-method) | The method in short, and the [API](@ref quoc-api). |
 
 ## Acknowledgements
 
-quOC.jl relies on the solvers [MadNLP.jl](https://github.com/madsuite-org/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt), the latter through [NLPModelsIpopt.jl](https://github.com/JuliaSmoothOptimizers/NLPModelsIpopt.jl).
+CTQuantum.jl relies on the solvers [MadNLP.jl](https://github.com/madsuite-org/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt), the latter through [NLPModelsIpopt.jl](https://github.com/JuliaSmoothOptimizers/NLPModelsIpopt.jl).
 
 This work has received financial support from:
 

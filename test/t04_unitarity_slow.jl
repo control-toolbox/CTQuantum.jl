@@ -5,7 +5,7 @@
 # 100 000 gate applications).
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, propagate, analyze_layers
+using CTQuantum: quProblem, propagate, analyze_layers
 import Main.TestModels as B
 
 @testset "T4 unitarity at N = 1000 ($name, $layout)" for (name, model) in
@@ -13,11 +13,11 @@ import Main.TestModels as B
     N = 1000
     prob = quProblem(model; N, tf = 100.0, g = (v, Q) -> 0.0)
     U = rand_controls(Xoshiro(9), model.m, N)
-    P = quOC.Propagator(prob; substeps = 1, layout, checks = true)
-    r = quOC.propagate!(P, U, Float64[])
+    P = CTQuantum.Propagator(prob; substeps = 1, layout, checks = true)
+    r = CTQuantum.propagate!(P, U, Float64[])
     δ = opnorm(r.qN' * r.qN - I)
-    napp = quOC.gate_applications(P)
-    @info "T4 $name, $layout" δ napp bound = quOC.unitarity_bound(napp)
-    @test δ <= quOC.unitarity_bound(napp)
+    napp = CTQuantum.gate_applications(P)
+    @info "T4 $name, $layout" δ napp bound = CTQuantum.unitarity_bound(napp)
+    @test δ <= CTQuantum.unitarity_bound(napp)
     @test δ <= 0.5 * napp * eps()                    # measured at most 0.27 napp ε: a margin of 2
 end

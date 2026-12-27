@@ -8,7 +8,7 @@
 
 using Test, LinearAlgebra, Random
 using KernelAbstractions
-using quOC: quHamiltonian, Term, quProblem, PointCondition, Propagator, propagate!, analyze_layers
+using CTQuantum: quHamiltonian, Term, quProblem, PointCondition, Propagator, propagate!, analyze_layers
 import Main.TestModels as B
 
 const T9_KA = @isdefined(T9_BACKEND) ? T9_BACKEND : KernelAbstractions.CPU()
@@ -41,15 +41,15 @@ function t9_check(name, model; layout, composition = :bm4, substeps = 1, class_o
     return eN, ej, Pc.layout.L
 end
 
-best_L2_of(model; ncol = quOC.dimension(model)) = best_L2(analyze_layers(model; ncol))
+best_L2_of(model; ncol = CTQuantum.dimension(model)) = best_L2(analyze_layers(model; ncol))
 
 @testset "T9 forward, (2a) on $T9_LABEL ($name, $comp)" for (name, model) in
         (("T1 mixed dimensions", t9_mixed_model()), ("B0", B.b0()), ("B1", B.b1()), ("B4 p=6", B.b4(6)),
          ("B5(a) p=8", B.b5a(8))), comp in (:bm4, :strang)
-    big = quOC.dimension(model) >= 96
+    big = CTQuantum.dimension(model) >= 96
     cols = big && T9_KA isa KernelAbstractions.CPU ? collect(1:8) : :all   # PoCL: a few columns on the large cases
     for (label, layout) in (("best L ≥ 2", :L2), ("standard", :standard), ("selected", :auto))
-        lay = layout === :L2 ? best_L2_of(model; ncol = cols === :all ? quOC.dimension(model) : length(cols)) : layout
+        lay = layout === :L2 ? best_L2_of(model; ncol = cols === :all ? CTQuantum.dimension(model) : length(cols)) : layout
         for s in (1, 2)
             eN, ej, L = t9_check(name, model; layout = lay, composition = comp, substeps = s, columns = cols)
             s == 1 && @info "T9 forward $name, $comp, $label" L errors = (eN, ej)
@@ -69,13 +69,13 @@ end
 end
 
 @testset "T9 forward on $T9_LABEL, quNLPModel with device = :gpu (forward on the device, backward on the host)" begin
-    NLPM = quOC.NLPModels
+    NLPM = CTQuantum.NLPModels
     model = B.b1()
-    n = quOC.dimension(model)
+    n = CTQuantum.dimension(model)
     pts = [PointCondition(1.0, (v, Q) -> [real(Q[1, 1])], [-1.0], [1.0])]
-    prob = quProblem(model; N = 6, tf = 3.0, g = quOC.GateFunctional(Matrix{ComplexF64}(I, n, n)), points = pts)
-    nk = quOC.quNLPModel(prob; device = :gpu, backend = T9_KA)
-    nc = quOC.quNLPModel(prob; threaded = false, layout = nk.P.analysis.selected)   # the layout of the device
+    prob = quProblem(model; N = 6, tf = 3.0, g = CTQuantum.GateFunctional(Matrix{ComplexF64}(I, n, n)), points = pts)
+    nk = CTQuantum.quNLPModel(prob; device = :gpu, backend = T9_KA)
+    nc = CTQuantum.quNLPModel(prob; threaded = false, layout = nk.P.analysis.selected)   # the layout of the device
     x = 0.4 .* (2 .* rand(Xoshiro(93), nc.meta.nvar) .- 1)
     @test NLPM.obj(nk, x) ≈ NLPM.obj(nc, x) rtol = 1e-13
     @test NLPM.cons(nk, x) ≈ NLPM.cons(nc, x) rtol = 1e-13 atol = 1e-14

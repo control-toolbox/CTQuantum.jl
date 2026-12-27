@@ -3,7 +3,7 @@
 # selected layout (Yoshida) and the standard layout.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, Propagator, propagate!, BackwardWork, backward!
+using CTQuantum: quProblem, PointCondition, Propagator, propagate!, BackwardWork, backward!
 import Main.TestModels as B
 
 @testset "T4 drift at N = 1000 ($name, $layout)" for (name, model) in

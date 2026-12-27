@@ -1,6 +1,6 @@
-# [Tutorial](@id tutorial)
+# [Tutorial](@id quoc-tutorial)
 
-For a reader who knows quantum control but not quOC.jl. This page solves a first gate, checks it, adds constraints, looks for the shortest duration, and ends with a chain of qubits.
+For a reader who knows quantum control but not CTQuantum.jl. This page solves a first gate, checks it, adds constraints, looks for the shortest duration, and ends with a chain of qubits.
 
 ## A first gate
 
@@ -13,7 +13,7 @@ H(u) = J\,Z_1 Z_2 + u_1 X_1 + u_2 Y_1 + u_3 X_2 + u_4 Y_2, \qquad \lvert u_i \rv
 where ``X``, ``Y``, ``Z`` are the spin operators, that is, the Pauli matrices divided by 2. The units are those of ``J = 1``, with ``\hbar = 1``. The target is a CNOT, up to a global phase. We write the problem in a function, to change the duration later.
 
 ```@example tutorial
-using quOC, MadNLP, Mooncake, NLPModelsIpopt, Plots
+using CTQuantum, MadNLP, Mooncake, NLPModelsIpopt, Plots
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J = 1.0
@@ -50,7 +50,7 @@ exact(sol) = infos(sol)[:verification].g_exact
 (successful(coarse), infos(coarse)[:refined], objective(coarse), exact(coarse))
 ```
 
-The third number is the infidelity of the model, the last one that of the same controls under a more accurate propagation. It is computed by the *verification* that ends every solve, and it is the number to quote. `infos(sol)` has what is specific to quOC.jl, among which this check.
+The third number is the infidelity of the model, the last one that of the same controls under a more accurate propagation. It is computed by the *verification* that ends every solve, and it is the number to quote. `infos(sol)` has what is specific to CTQuantum.jl, among which this check.
 
 You do not have to choose the number of steps. By default `solve` starts with one per interval, verifies, and doubles it until the gap is below `refine_tol`, which is ``10^{-8}``:
 
@@ -141,4 +141,4 @@ sol = solve(chain(4); N = 100, seed = 2, g_target = 1e-8)
 
 By default the solver stops on its optimality conditions, not on the infidelity, and it can spend many iterations on a gate that is already good enough. `g_target` gives the infidelity you need, and the solve stops there, with the status `:target`. `seed` chooses the random start.
 
-For longer chains, see the [GPU](@ref solve-gpu) page. If a solve does not give what you expect, see [When a solve fails](@ref solve-failures).
+For longer chains, see the [GPU](@ref quoc-solve-gpu) page. If a solve does not give what you expect, see [When a solve fails](@ref quoc-solve-failures).

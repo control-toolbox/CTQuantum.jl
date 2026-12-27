@@ -7,10 +7,10 @@
 # Included by runtests_gpu.jl after t09_2a_bwd_warp.jl.
 
 using Test, CUDA, LinearAlgebra, Random
-using quOC: quProblem, PointCondition, Propagator, gradients, gate_sums_needed, diag_sums_needed, SKIP_DRIFT_SUMS
+using CTQuantum: quProblem, PointCondition, Propagator, gradients, gate_sums_needed, diag_sums_needed, SKIP_DRIFT_SUMS
 import Main.TestModels as B
 
-const XSK = Base.get_extension(quOC, :quOCCUDAExt)
+const XSK = Base.get_extension(CTQuantum, :CTQuantumCUDAExt)
 
 function t9skip_check(model; backward_kernel, N = 4, warp = true, skip = true)
     pts = [PointCondition(1.0, (v, Q) -> [0.0], [0.0], [0.0])]
@@ -21,7 +21,7 @@ function t9skip_check(model; backward_kernel, N = 4, warp = true, skip = true)
     U = 2 .* rand(rng, model.m, N) .- 1
     n, k = size(Pc.E)
     seeds = [randn(rng, ComplexF64, n, k) for _ in 1:2]
-    inst = [N, quOC.point_indices(prob)[1]]
+    inst = [N, CTQuantum.point_indices(prob)[1]]
     SKIP_DRIFT_SUMS[] = false
     gc, _, Wc = try
         gradients(Pc, U, Float64[], seeds, inst)
@@ -29,20 +29,20 @@ function t9skip_check(model; backward_kernel, N = 4, warp = true, skip = true)
         SKIP_DRIFT_SUMS[] = true
     end
     need, need_diag = gate_sums_needed(Pk), diag_sums_needed(Pk)
-    quOC.BWD_GATE_GPU_ON[] = warp
+    CTQuantum.BWD_GATE_GPU_ON[] = warp
     SKIP_DRIFT_SUMS[] = skip
     p2b = XSK.K2B_BWD_PASSES[]
     gk, _, Wk = try
         gradients(Pk, U, Float64[], seeds, inst)
     finally
-        quOC.BWD_GATE_GPU_ON[] = true
+        CTQuantum.BWD_GATE_GPU_ON[] = true
         SKIP_DRIFT_SUMS[] = true
     end
     ran2b = XSK.K2B_BWD_PASSES[] > p2b
     eg = maximum(norm(gk[l] - gc[l]) / norm(gc[l]) for l in eachindex(seeds))
     T = Pc.tables
-    kept = [g for g in 1:quOC.ngates(T) if need[T.index[1, g]]]
-    skipped = [g for g in 1:quOC.ngates(T) if !need[T.index[1, g]]]
+    kept = [g for g in 1:CTQuantum.ngates(T) if need[T.index[1, g]]]
+    skipped = [g for g in 1:CTQuantum.ngates(T) if !need[T.index[1, g]]]
     ea = norm(Wk.gate[:, :, kept, :] - Wc.gate[:, :, kept, :]) / norm(Wc.gate[:, :, kept, :])
     zs = all(iszero, Wk.gate[:, :, skipped, :]) && all(iszero, Wk.diag[:, .!need_diag, :])
     rel(a, b) = norm(b) == 0 ? norm(a) : norm(a - b) / norm(b)

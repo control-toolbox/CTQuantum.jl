@@ -2,8 +2,8 @@
 
 module TrajectoryTests
 
-using quOC, Test, LinearAlgebra, Random
-import quOC, KernelAbstractions
+using CTQuantum, Test, LinearAlgebra, Random
+import CTQuantum, KernelAbstractions
 import OptimalControlModels as OCM
 import OptimalControlModels.Trajectories as Tr
 
@@ -35,8 +35,8 @@ chain(p, T) = @def begin
 end
 
 function solved(qu; N, kw...)
-    prob = quOC.convert_problem(qu; N, warn = false)
-    return prob, quOC.solve_problem(prob; max_iter = 3, retry = :none, verify = false, kw...)
+    prob = CTQuantum.convert_problem(qu; N, warn = false)
+    return prob, CTQuantum.solve_problem(prob; max_iter = 3, retry = :none, verify = false, kw...)
 end
 held(X) = X.last.Q
 
@@ -47,8 +47,8 @@ cases() = (("free final time", flip(), (; v0 = 3.5, substeps = 1)), ("gate, spli
 @testset "the state of the solve: $name" for (name, qu, kw) in cases()
     N = 12
     prob, r = solved(qu; N, kw..., (haskey(kw, :v0) ? (; v0 = [kw.v0]) : (;))...)
-    X = quOC.state_trajectory(qu, prob, r)
-    p = propagate(quOC.build_solution(qu, prob, r))
+    X = CTQuantum.state_trajectory(qu, prob, r)
+    p = propagate(CTQuantum.build_solution(qu, prob, r))
     t0, tf = OCM.initial_time(qu, r.v), OCM.final_time(qu, r.v)
     # the time is that of the model, also with a free final time
     @test Tr.domain(X) == (t0, tf) && Tr.time_grid(X) == p.t && first(p.t) == t0 && last(p.t) == tf
@@ -63,24 +63,24 @@ cases() = (("free final time", flip(), (; v0 = 3.5, substeps = 1)), ("gate, spli
     # the value at a time is the same whatever was read before
     ts = t0 .+ (tf - t0) .* [0, 0.013, 0.2, 0.31, 0.5, 0.77, 0.9999, 1]
     up = [X(t) for t in ts]
-    Y = quOC.state_trajectory(qu, prob, r)
+    Y = CTQuantum.state_trajectory(qu, prob, r)
     @test all(i -> Y(ts[i]) == up[i], shuffle(Xoshiro(1), eachindex(ts)))
-    @test [quOC.state_trajectory(qu, prob, r)(t) for t in ts] == up
+    @test [CTQuantum.state_trajectory(qu, prob, r)(t) for t in ts] == up
     # a value given is the caller's own
     Q = X(tf); Q .= 0
     @test X(tf) == up[end]
     # the same from several tasks
-    Z = quOC.state_trajectory(qu, prob, r)
+    Z = CTQuantum.state_trajectory(qu, prob, r)
     @test fetch.([Threads.@spawn(Z(t)) for t in ts]) == up
     # unitarity
-    @test all(Q -> norm(reshape(Q, quOC.dimension(prob.model), :)' * reshape(Q, quOC.dimension(prob.model), :) - I) <= 1e-12, up)
+    @test all(Q -> norm(reshape(Q, CTQuantum.dimension(prob.model), :)' * reshape(Q, CTQuantum.dimension(prob.model), :) - I) <= 1e-12, up)
 end
 
 @testset "with the device kernels, on the CPU backend: $name" for (name, qu, kw) in cases()
     N = 6
     prob, r = solved(qu; N, kw..., (haskey(kw, :v0) ? (; v0 = [kw.v0]) : (;))...)
-    X = quOC.state_trajectory(qu, prob, r)
-    Y = quOC.PropagatedTrajectory{size(X(first(X.times)))}(X.layout, X.model, X.u, X.v, X.h, X.times, X.start; backend = KernelAbstractions.CPU())
+    X = CTQuantum.state_trajectory(qu, prob, r)
+    Y = CTQuantum.PropagatedTrajectory{size(X(first(X.times)))}(X.layout, X.model, X.u, X.v, X.h, X.times, X.start; backend = KernelAbstractions.CPU())
     t0, tf = X.times
     for s in (0.4, 0.1, 1.0)
         @test Y(t0 + s * (tf - t0)) ≈ X(t0 + s * (tf - t0)) rtol = 1e-12
@@ -93,18 +93,18 @@ end
     qu = chain(3, 2)
     err = map((1, 2, 4)) do s
         prob, r = solved(qu; N = 6, dense_max = 0, substeps = s, composition = :strang)
-        X = quOC.state_trajectory(qu, prob, r)
+        X = CTQuantum.state_trajectory(qu, prob, r)
         t = Tr.time_grid(X)
         s = t[4] + 0.37 * (t[5] - t[4])
         U = [r.u[:, 1:3] r.u[:, 4:4]]
-        a = quOC.exact_flow(prob.model, U[:, 1:3], r.v, quOC.timestep(prob), Matrix{ComplexF64}(I, 8, 8)).qN
-        norm(X(s) - quOC.exact_flow(prob.model, U[:, 4:4], r.v, 0.37 * quOC.timestep(prob), a).qN)
+        a = CTQuantum.exact_flow(prob.model, U[:, 1:3], r.v, CTQuantum.timestep(prob), Matrix{ComplexF64}(I, 8, 8)).qN
+        norm(X(s) - CTQuantum.exact_flow(prob.model, U[:, 4:4], r.v, 0.37 * CTQuantum.timestep(prob), a).qN)
     end
     @info "state inside an interval, error against the exact flow for 1, 2, 4 substeps" err
     @test err[1] > 3 * err[2] > 9 * err[3]
     # continuous at the instants of the grid
     prob, r = solved(qu; N = 6, dense_max = 0, substeps = 1)
-    X = quOC.state_trajectory(qu, prob, r)
+    X = CTQuantum.state_trajectory(qu, prob, r)
     t = Tr.time_grid(X)
     @test all(norm(X(t[j] + e) - X(t[j])) <= 1e-5 for j in 2:6, e in (-1e-7, 1e-7))
     # a rounding error on an instant of the grid is this instant
@@ -124,9 +124,9 @@ end
         transfer_infidelity(ψ(T), [0, 1]) → min
     end
     N = 250
-    prob = quOC.convert_problem(qu; N, warn = false)
+    prob = CTQuantum.convert_problem(qu; N, warn = false)
     _, r = solved(qu; N, substeps = 1, max_iter = 1)
-    X = quOC.state_trajectory(qu, prob, quOC._with(r; u = ones(1, N)))
+    X = CTQuantum.state_trajectory(qu, prob, CTQuantum._with(r; u = ones(1, N)))
     for s in (0.3, 0.5004, 0.7778)
         @test X(s * T) ≈ [cos(s / 2), -im * sin(s / 2)] atol = 1e-9
     end
@@ -135,7 +135,7 @@ end
 @testset "as a trajectory of OCM" begin
     qu = flip()
     prob, r = solved(qu; N = 10, v0 = [3.5], substeps = 1)
-    X = quOC.state_trajectory(qu, prob, r)
+    X = CTQuantum.state_trajectory(qu, prob, r)
     t0, tf = Tr.domain(X)
     sol = OCM.Solution(qu; state = X, control = (Tr.time_grid(X)[1:10], r.u), variable = only(r.v), objective = r.g, successful = r.converged)
     @test OCM.state(sol) === X && held(X) === nothing          # no propagation when the solution is built

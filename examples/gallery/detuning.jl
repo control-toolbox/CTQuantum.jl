@@ -4,8 +4,8 @@
 # Hamiltonian, and a phase $\varphi$, in the target only. They are declared as a variable. The cost is written with
 # functions of the model and of Julia, and its derivatives are computed automatically.
 
-using quOC, MadNLP, Mooncake, LinearAlgebra
-include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
+using CTQuantum, MadNLP, Mooncake, LinearAlgebra
+include(joinpath(pkgdir(CTQuantum), "examples", "target_controls.jl"))
 
 γ, ω, α, β = 1.0, 0.1, [0.4, 0.3], [0.2, 0.15]
 m = repeat([1, 0, -1]; inner = 4)           # the electron's quantum number in each basis state

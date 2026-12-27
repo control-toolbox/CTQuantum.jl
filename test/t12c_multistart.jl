@@ -1,7 +1,7 @@
 # The multistart option: the checks, the probes (seeded starts, early stop), the
 # continuation of the best probe, and the iterations and times that count the probes.
-using quOC, Test, Random, LinearAlgebra
-using quOC: solve_options, quProblem, GateFunctional, PointCondition, propagate_exact, solve_problem
+using CTQuantum, Test, Random, LinearAlgebra
+using CTQuantum: solve_options, quProblem, GateFunctional, PointCondition, propagate_exact, solve_problem
 import Main.TestModels as B
 
 @testset "multistart" begin
@@ -77,9 +77,9 @@ end
         rp = solve_problem(p; rk...)
         @test !any(h -> haskey(h, :retry), rp.history) && rp.u == solve_problem(p; kw..., retry = :none).u
     end
-    @test quOC._retryable(prob) && !quOC._retryable(pmt) && !quOC._retryable(pcl)
+    @test CTQuantum._retryable(prob) && !CTQuantum._retryable(pmt) && !CTQuantum._retryable(pcl)
     # the rank of an attempt: feasible (converged or not) by g, then infeasible by the constraint violation
-    rank(st, pr, f) = quOC._attempt_rank((; status = st, primal = pr, f), 1e-8)
+    rank(st, pr, f) = CTQuantum._attempt_rank((; status = st, primal = pr, f), 1e-8)
     @test rank(:max_iter, 0.0, 0.5) < rank(:converged, 0.0, 1.0) < rank(:max_iter, 1e-3, 0.1) < rank(:max_iter, 0.8, 0.0)
 end
 
@@ -122,7 +122,7 @@ end
 # built-in infidelities only; a start for each seed inside bounds that do not contain zero; the variable drawn for the
 # probes after the first; a solve that converges at the cost of its start is noted and retried
 @testset "attempts and starts" begin
-    rank(status, primal, f) = quOC._attempt_rank((; status, primal, f), 1e-8)
+    rank(status, primal, f) = CTQuantum._attempt_rank((; status, primal, f), 1e-8)
     @test rank(:max_iter, 0.0, 1e-3) < rank(:converged, 0.0, 1.0)                # feasible: by the cost, converged or not
     @test rank(:converged, 1e-3, 5.0) < rank(:max_iter, 1e-2, 1.0)               # converged counts as feasible
     @test rank(:max_iter, 1e-3, 9.0) < rank(:max_iter, 1e-2, 1.0)                # infeasible: by the violation
@@ -132,13 +132,13 @@ end
     V = propagate_exact(quProblem(model; N, tf, g = (v, Q) -> 0.0), 0.4 .* (2 .* rand(Xoshiro(121), model.m, N) .- 1), Float64[]).qN
     # bounds that do not contain zero: one start per seed, inside the bounds, around their middle
     pb = quProblem(model; N, tf, g = GateFunctional(V), ulo = [0.5, -2.0], uup = [1.0, -1.0])
-    U = [quOC.initial_guess(pb; seed)[1] for seed in 1:4]
+    U = [CTQuantum.initial_guess(pb; seed)[1] for seed in 1:4]
     @test length(unique(U)) == 4
     @test all(u -> all(0.5 .<= u[1, :] .<= 1.0) && all(-2.0 .<= u[2, :] .<= -1.0), U)
     @test all(u -> !all(x -> x in (0.5, 1.0), u[1, :]), U)                        # not on a bound
     # symmetric bounds: centre 0, amplitude a third of the bound, as before
     ps = quProblem(model; N, tf, g = GateFunctional(V), ulo = [-1.0, -1.0], uup = [1.0, 1.0])
-    us = quOC.initial_guess(ps; seed = 3)[1]
+    us = CTQuantum.initial_guess(ps; seed = 3)[1]
     @test maximum(abs, us) ≈ 1 / 3
     # the threshold of the probes: a cost of one's own below it at every probe does not stop the probing
     pc = quProblem(model; N, tf, g = (v, Q) -> -1.0 - abs2(tr(Q)) / 16, ulo = [-1.0, -1.0], uup = [1.0, 1.0])
@@ -146,8 +146,8 @@ end
     r = solve_problem(pc; kw..., multistart = 3, multistart_iter = 3, max_iter = 5)
     @test count(h -> haskey(h, :probe), r.history) == 3
     # the variable of the probes after the first: drawn between its bounds
-    @test quOC._drawn_variable([1.0, -Inf], [3.0, Inf], Xoshiro(1))[2] == 0.0
-    @test 1.0 <= quOC._drawn_variable([1.0], [3.0], Xoshiro(1))[1] <= 3.0
+    @test CTQuantum._drawn_variable([1.0, -Inf], [3.0, Inf], Xoshiro(1))[2] == 0.0
+    @test 1.0 <= CTQuantum._drawn_variable([1.0], [3.0], Xoshiro(1))[1] <= 3.0
 end
 
 @testset "stall_window where the retry does not apply" begin
@@ -155,5 +155,5 @@ end
     N, tf = 10, 5.0
     pc = quProblem(model; N, tf, g = (v, Q) -> 1.0 - abs2(tr(Q)) / 16, ulo = [-1.0, -1.0], uup = [1.0, 1.0])
     @test_throws "stall_window" solve_problem(pc; threaded = false, substeps = 1, stall_window = 10)
-    @test_throws "stall_window" quOC.autotune(pc; stall_window = 10)
+    @test_throws "stall_window" CTQuantum.autotune(pc; stall_window = 10)
 end

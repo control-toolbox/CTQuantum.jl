@@ -7,14 +7,14 @@
 # defaults, BM4 and :support, have their own tests.
 
 using Test, LinearAlgebra, Random
-using quOC: quHamiltonian, analyze_layers
+using CTQuantum: quHamiltonian, analyze_layers
 import Main.TestModels as B
-const L = quOC.Layers
+const L = CTQuantum.Layers
 
 # These are the references of grouping = :drift (hand-counted costs, the fixtures of an
 # independent script, the structure of its blocks): pinned to it since :support became the
 # default. An explicit `grouping` of a test still wins.
-al_drift(m; kw...) = quOC.analyze_layers(m; merge((; grouping = :drift), (; kw...))...)
+al_drift(m; kw...) = CTQuantum.analyze_layers(m; merge((; grouping = :drift), (; kw...))...)
 
 # Dense matrix of a block with the given term coefficients (test oracle).
 dense_block(m::quHamiltonian, b, a) = sum(a[k] * dense_embed(m.dims, m.terms[k].sites, m.terms[k].mat) for k in b.terms)
@@ -34,16 +34,16 @@ best_split(an) = an.candidates[best_split_index(an)]
 
 """A chain of `p` spins 1/2: drift `X_a` (transverse field) and `Z_a Z_{a+1}`, controls `Y_a`."""
 function tf_chain(p)
-    X, Y, Z = quOC.spin_ops(2)
-    terms = quOC.Term[]
+    X, Y, Z = CTQuantum.spin_ops(2)
+    terms = CTQuantum.Term[]
     for a in 1:p
-        push!(terms, quOC.Term([a], X, true))
+        push!(terms, CTQuantum.Term([a], X, true))
     end
     for a in 1:p-1
-        push!(terms, quOC.Term([a, a + 1], kron(Z, Z), true))
+        push!(terms, CTQuantum.Term([a, a + 1], kron(Z, Z), true))
     end
     for a in 1:p
-        push!(terms, quOC.Term([a], Y, false))
+        push!(terms, CTQuantum.Term([a], Y, false))
     end
     return quHamiltonian(fill(2, p), terms, (u, v) -> vcat(fill(0.7 + zero(eltype(u)), p), fill(1.0, p - 1), u[1:p]), p, 0)
 end
@@ -102,20 +102,20 @@ end
         # thread: B0 43.5 > 36 (split; measured dense/split 1.02), B1 79.2 < 90 (dense)
         y = al_drift(m; nblocks = 1)            # one block of columns, whatever the threads of the session
         K = length(m.terms)
-        nn = quOC.dimension(m)
+        nn = CTQuantum.dimension(m)
         dc = y.candidates[findfirst(c -> c.family.kind === :dense, y.candidates)].per_interval
         @test dc == L.dense_interval_cost(nn, nn; K)
-        rc = quOC.Layers.nsubsteps(quOC.DEFAULT_COMPOSITION) * csplit
+        rc = CTQuantum.Layers.nsubsteps(CTQuantum.DEFAULT_COMPOSITION) * csplit
         @test (L.dense_interval_cost(nn, nn; K, blas = 1) < rc) == (cdense === :dense)        # one BLAS thread
         sel = y.candidates[y.selected]
         @test (sel.family.kind === :dense) == (dc < best_split(y).per_interval)
-        @test best_split(y).per_interval == quOC.Layers.nsubsteps(quOC.DEFAULT_COMPOSITION) * csplit   # r c, r = 6 under BM4
+        @test best_split(y).per_interval == CTQuantum.Layers.nsubsteps(CTQuantum.DEFAULT_COMPOSITION) * csplit   # r c, r = 6 under BM4
         @test !y.provisional
         y1 = al_drift(m; ncol = 1)
         sel = y1.candidates[y1.selected]
         # with one column the dense host work is not shared by columns; the split cost r c
-        r = quOC.Layers.nsubsteps(quOC.DEFAULT_COMPOSITION)
-        n = quOC.dimension(m)
+        r = CTQuantum.Layers.nsubsteps(CTQuantum.DEFAULT_COMPOSITION)
+        n = CTQuantum.dimension(m)
         dense1 = L.dense_interval_cost(n, 1; K)
         @test sel.per_interval == min(dense1, r * csplit) && !y1.provisional
         y1y = al_drift(m; ncol = 1, composition = :yoshida)
@@ -208,8 +208,8 @@ end
         @test sort(ig.edges) == [(a, a + 1) for a in 1:5] && length(ig.components) == 1
         ig = al_drift(B.b4(6)).interaction
         @test sort(ig.edges) == [(1, ν) for ν in 2:6] && length(ig.components) == 1
-        X, _, _ = quOC.spin_ops(2)
-        m = quHamiltonian([2, 2, 2], [quOC.Term([1, 2], kron(X, X), true), quOC.Term([3], X, false)], (u, v) -> [1.0, u[1]], 1, 0)
+        X, _, _ = CTQuantum.spin_ops(2)
+        m = quHamiltonian([2, 2, 2], [CTQuantum.Term([1, 2], kron(X, X), true), CTQuantum.Term([3], X, false)], (u, v) -> [1.0, u[1]], 1, 0)
         @test al_drift(m).interaction.components == [[1, 2], [3]]
     end
 
@@ -228,7 +228,7 @@ end
         an2 = al_drift(m; layout = i, class_order = [2, 1])
         c1 = an2.candidates[an2.selected]
         @test c1.classes == reverse(c0.classes)
-        @test c1.c == 2 * 3 + 12 && c1.w1 == 2 && c1.per_interval == quOC.Layers.nsubsteps(quOC.DEFAULT_COMPOSITION) * 18   # control class outermost: w1 = 2
+        @test c1.c == 2 * 3 + 12 && c1.w1 == 2 && c1.per_interval == CTQuantum.Layers.nsubsteps(CTQuantum.DEFAULT_COMPOSITION) * 18   # control class outermost: w1 = 2
         @test_throws ArgumentError al_drift(m; class_order = [1, 1])
     end
 
@@ -236,17 +236,17 @@ end
     # interval at most that of :drift, one class fewer on B5(b)
     @testset "grouping = :support is the default" begin
         for m in (B.b0(), B.b1(), B.b4(6), B.b5a(6), B.b2b(2))
-            @test quOC.analyze_layers(m).grouping === :support
+            @test CTQuantum.analyze_layers(m).grouping === :support
         end
         for (m, ncol) in ((B.b4(6), 96), (B.b4(7), 192), (B.b5a(8), 256), (B.b2b(3), 27))
-            s = quOC.analyze_layers(m; ncol); d = al_drift(m; ncol)
+            s = CTQuantum.analyze_layers(m; ncol); d = al_drift(m; ncol)
             cs, cd = s.candidates[s.selected], d.candidates[d.selected]
             @test cs.per_interval <= cd.per_interval
-            @info "grouping default" n = quOC.dimension(m) support = (cs.L, cs.per_interval) drift = (cd.L, cd.per_interval)
+            @info "grouping default" n = CTQuantum.dimension(m) support = (cs.L, cs.per_interval) drift = (cd.L, cd.per_interval)
         end
         # the class fewer of B5(b) (L = 3 against 4) is not reproduced on B2(b) (d = 3: 3 and 3 at
         # p = 4), and is not checked here
-        @test occursin("grouping = :support", sprint(show, MIME"text/plain"(), quOC.analyze_layers(B.b5a(4))))
+        @test occursin("grouping = :support", sprint(show, MIME"text/plain"(), CTQuantum.analyze_layers(B.b5a(4))))
     end
 
     # the dense candidate, exact, would win every tie-break by the measured error, so it is left out of the

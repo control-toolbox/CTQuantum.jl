@@ -2,7 +2,7 @@
 # TestModels. `benchmark_pairs()` lists them as (name, model of OCM, quProblem).
 # To be included in a module: both packages export `GateInfidelity`.
 
-import quOC
+import CTQuantum
 import Main.TestModels as B
 using OptimalControlModels, OptimalControlModels.Quantum, LinearAlgebra, Random
 
@@ -140,8 +140,8 @@ heisenberg(p, V) = (J = PAR.b5a.J; @def begin
 end)
 
 function benchmark_pairs(; rng = Xoshiro(1))
-    prob(M; kw...) = quOC.quProblem(M; N, tf = T, kw...)
-    gate(V; kw...) = quOC.GateFunctional(V; kw...)
+    prob(M; kw...) = CTQuantum.quProblem(M; N, tf = T, kw...)
+    gate(V; kw...) = CTQuantum.GateFunctional(V; kw...)
     disk = (; c = (u, v) -> [u[1]^2 + u[2]^2], clo = [-Inf], cup = [Ω^2])
     box(m) = (; ulo = fill(-1.0, m), uup = fill(1.0, m))
     out = Tuple{String,Any,Any}[]
@@ -150,8 +150,8 @@ function benchmark_pairs(; rng = Xoshiro(1))
     add("B0", b0(CNOT), prob(B.b0(); g = gate(CNOT), disk...))
     add("B0, nuclear drive, fixed phase", b0_nuclear(), prob(B.b0(; nuclear_drive = true); g = gate(CNOT; phase = :fixed), box(3)...))
     add("B0, minimum time", b0_time(),
-        quOC.quProblem(B.time_scaled(B.b0()); N, tf = 1.0, g = (v, Q) -> v[1], vlo = [0.1], vup = [20.0], disk...,
-                       points = [quOC.PointCondition(1.0, gate(CNOT), [-Inf], [ε])]))
+        CTQuantum.quProblem(B.time_scaled(B.b0()); N, tf = 1.0, g = (v, Q) -> v[1], vlo = [0.1], vup = [20.0], disk...,
+                       points = [CTQuantum.PointCondition(1.0, gate(CNOT), [-Inf], [ε])]))
     add("B0-paper", b0_paper(), prob(B.b0_paper(); g = gate(CNOT)))
     V = orthonormal(rng, 12, 12)
     add("B1", nv(PAR.b1, 3, PAR.b1.alpha, PAR.b1.beta, V), prob(B.b1(); g = gate(V), disk...))
@@ -163,7 +163,7 @@ function benchmark_pairs(; rng = Xoshiro(1))
     end
     for variant in (:a, :b, :c)
         M = B.b3(variant)
-        M = quOC.quHamiltonian(M.dims, M.terms, M.coef, 2, 2)
+        M = CTQuantum.quHamiltonian(M.dims, M.terms, M.coef, 2, 2)
         add("B3($variant)", b3(V; variant),
             prob(M; g = (v, Q) -> 1 - abs2(tr((cis.(-v[2] * SIGNS) .* V)' * Q)) / 144, h = v -> [v[1]^2 + v[2]^2],
                  hlo = [-Inf], hup = [9.0], vlo = [-0.5, -π], vup = [0.5, π], disk...))
@@ -174,10 +174,10 @@ function benchmark_pairs(; rng = Xoshiro(1))
         A = randn(rng, ComplexF64, n, n)
         P = Matrix(Hermitian(A * A' / norm(A * A')))
         add(name, transmons(p, d, φ, P),
-            prob(M; g = quOC.StateTransfer(reshape(φ, n, 1)), columns = [1], box(2p)...,
-                 points = [quOC.PointCondition(1.0, quOC.Population(P), [-Inf], [0.1]),
-                           quOC.PointCondition(T, (v, Q) -> [abs2(Q[1])], [-Inf], [0.5]),
-                           quOC.PointCondition(T, (v, Q) -> [real(Q[2]), imag(Q[2])], [0, 0.5], [0, 0.5])]))
+            prob(M; g = CTQuantum.StateTransfer(reshape(φ, n, 1)), columns = [1], box(2p)...,
+                 points = [CTQuantum.PointCondition(1.0, CTQuantum.Population(P), [-Inf], [0.1]),
+                           CTQuantum.PointCondition(T, (v, Q) -> [abs2(Q[1])], [-Inf], [0.5]),
+                           CTQuantum.PointCondition(T, (v, Q) -> [real(Q[2]), imag(Q[2])], [0, 0.5], [0, 0.5])]))
     end
     V48, V16 = orthonormal(rng, 48, 48), orthonormal(rng, 16, 16)
     add("B2(c)", b2c(V48), prob(B.b2c(); g = gate(V48), disk...))

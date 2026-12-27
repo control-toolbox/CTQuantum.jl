@@ -7,7 +7,7 @@
 The quantum model `qu` of OptimalControlModels (a `quModel`) on a uniform grid of `N` intervals.
 
 - The terms keep their order, and the drift flags are those of `is_drift` (`check_drift_flags`).
-- `GateInfidelity`, `TransferInfidelity` and `Expectation` become the functionals of quOC, with their
+- `GateInfidelity`, `TransferInfidelity` and `Expectation` become the functionals of CTQuantum, with their
   hand-written derivatives, as the cost and in `:point` constraints. Other functions are differentiated
   automatically. The matrix of an `Expectation` is formed, also for a local operator.
 - A criterion `:max` becomes the minimisation of the opposite of the cost, differentiated automatically unless
@@ -17,14 +17,14 @@ The quantum model `qu` of OptimalControlModels (a `quModel`) on a uniform grid o
   is 1 and the coefficients are multiplied by `v[i] - t0`, which does not change the drift terms; `v` keeps its
   meaning, with `v[i] ≥ t0` added to its bounds. `shooting_grid` gives the instants in the time of the model.
 
-A model outside the scope of quOC is refused by an `ArgumentError` that lists the reasons. `warn = false` silences the
+A model outside the scope of CTQuantum is refused by an `ArgumentError` that lists the reasons. `warn = false` silences the
 warnings, not the errors. The warnings about the instants of the constraints are added to `notes`, for the message of the
 solution.
 """
 function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true, notes = String[])
     N >= 1 || throw(ArgumentError("N = $N: at least one interval"))
     reasons = refusals(qu)
-    isempty(reasons) || throw(ArgumentError("quOC cannot solve this model:" * join("\n  - " .* reasons)))
+    isempty(reasons) || throw(ArgumentError("CTQuantum cannot solve this model:" * join("\n  - " .* reasons)))
     # what is left: members that a later version of OCM, or an extension, may add
     OCM.check_supported(qu; kinds = (:control, :variable, :input, :static, :point), terms = (OCM.MayerTerm,),
                         dynamics = (OCMQuantum.SchrodingerDynamics,))
@@ -153,7 +153,7 @@ _point_labels(qu) = _constraint_labels(qu, :point)
 """
     refusals(qu) -> Vector{String}
 
-Why quOC cannot solve the model `qu`, one sentence per reason; empty when it can.
+Why CTQuantum cannot solve the model `qu`, one sentence per reason; empty when it can.
 """
 function refusals(qu::OCMQuantum.quModel)
     out = String[]
@@ -166,7 +166,7 @@ function refusals(qu::OCMQuantum.quModel)
     if !OCM.is_autonomous(qu)
         timed = [h for h in terms if :time in h.uses]
         no("it depends explicitly on the time" * (isempty(timed) ? "" : " (terms $(_labels(timed)) of the Hamiltonian)") *
-           "; quOC solves autonomous models only. With `@def`, the time can appear only as the argument of the state " *
+           "; CTQuantum solves autonomous models only. With `@def`, the time can appear only as the argument of the state " *
            "and of the control, as in `u(t)`; with functions such as `hamiltonian_term!`, a model whose functions do not " *
            "depend on the time is declared with `time_dependence!(pre; autonomous = true)`")
     end
@@ -230,7 +230,7 @@ end
 
 For a model declared autonomous, compares the coefficients `a!(a, t, u, v)` of the `terms` at the initial time `t0`
 and at later times (within `T` of it), with the same control and variable, at a few random points inside the bounds.
-A coefficient that changes is an error: quOC evaluates the coefficients at `t0` only, and the result would be that of
+A coefficient that changes is an error: CTQuantum evaluates the coefficients at `t0` only, and the result would be that of
 another model. Draws outside the domain of the coefficients are skipped.
 """
 function check_time_independence(terms, a!, t0, T, U, V, ulo, uup, vlo, vup)
@@ -251,7 +251,7 @@ function check_time_independence(terms, a!, t0, T, U, V, ulo, uup, vlo, vup)
     end
     timed = [h for (h, x) in zip(terms, changes) if x]
     isempty(timed) || throw(ArgumentError("the model is declared autonomous, and the coefficients of terms of the " *
-                                          "Hamiltonian depend on the time: $(_labels(timed)). quOC solves autonomous " *
+                                          "Hamiltonian depend on the time: $(_labels(timed)). CTQuantum solves autonomous " *
                                           "models only: their coefficients depend on the control and the variable"))
     return nothing
 end
@@ -282,7 +282,7 @@ function _try_coefficients(coef, u, v)
 end
 
 # ---------------------------------------------------------------------------------
-# Functions of OCM as functions of quOC. Those of OCM write in place; a control or a variable is a number in
+# Functions of OCM as functions of CTQuantum. Those of OCM write in place; a control or a variable is a number in
 # dimension 1 and `nothing` in dimension 0, and a state with the shape of a vector is a vector. The arguments are
 # written one by one, never splatted: on Julia 1.10, Mooncake can otherwise return wrong gradients without an
 # error (chalk-lab/Mooncake.jl#1504).
@@ -370,7 +370,7 @@ end
 
 _matrix(q::AbstractVecOrMat) = Matrix{ComplexF64}(reshape(q, size(q, 1), :))
 
-# the functional of quOC, or `nothing` for any other function
+# the functional of CTQuantum, or `nothing` for any other function
 _functional(f) = nothing
 _functional(F::OCMQuantum.GateInfidelity) = GateFunctional(_matrix(F.target); phase = F.phase)
 _functional(F::OCMQuantum.TransferInfidelity) = StateTransfer(_matrix(F.target))

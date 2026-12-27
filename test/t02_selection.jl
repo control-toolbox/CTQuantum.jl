@@ -3,7 +3,7 @@
 # p = 9 and B5(a) at p = 8, 10 are in t02_selection_slow.jl.
 
 using Test, LinearAlgebra, Random
-using quOC: quProblem, analyze_layers, initial_states, Propagator, measured_errors
+using CTQuantum: quProblem, analyze_layers, initial_states, Propagator, measured_errors
 import Main.TestModels as B
 
 @testset "T2 selection ($name)" for (name, model, columns) in

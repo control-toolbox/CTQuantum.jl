@@ -9,7 +9,7 @@
 # cost c per substep of the dense candidate (L = 1) is not comparable with that of the
 # split layouts (L >= 2): compare the costs per interval.
 
-using quOC: analyze_layers
+using CTQuantum: analyze_layers
 include(joinpath(@__DIR__, "..", "test", "models.jl"))
 import .TestModels as B
 

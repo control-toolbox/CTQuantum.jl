@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // The example gallery as cards, in reading order: an illustration of the problem, the title,
-// the story, what the example introduces, and its facts. Data in examples.ts. The
+// the story, what the example introduces, and its facts. Data in quantum-examples.ts. The
 // illustrations are drawn by docs/illustrations.jl at build time; when one is missing, the
 // card shows no image.
 import { reactive } from 'vue'
 import { withBase } from 'vitepress'
-import { examples } from './examples'
+import { examples } from './quantum-examples'
 
+// the folder of the pages in the site, empty at the root
+const props = withDefaults(defineProps<{ base?: string }>(), { base: '' })
 const missing = reactive<Record<string, boolean>>({})
 </script>
 
@@ -16,11 +18,11 @@ const missing = reactive<Record<string, boolean>>({})
       v-for="(ex, i) in examples"
       :key="ex.id"
       class="oc-card"
-      :href="withBase(`/examples/${ex.id}`)"
+      :href="withBase(`${props.base}/examples/${ex.id}`)"
     >
       <div v-if="!missing[ex.id]" class="oc-card-thumb">
         <img
-          :src="withBase(`/gallery/${ex.id}.svg`)"
+          :src="withBase(`${props.base}/gallery/${ex.id}.svg`)"
           :alt="`Illustration of the problem: ${ex.title}`"
           loading="lazy"
           @error="missing[ex.id] = true"
