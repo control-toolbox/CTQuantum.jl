@@ -1,10 +1,15 @@
 # [Installation](@id quoc-installation)
 
-quOC is a submodule of [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl), for quantum control. The package [CTQuantum.jl](https://github.com/control-toolbox/CTQuantum.jl) is the vehicle of this integration: it has the code of quOC, and it is installed with OptimalControl.jl. Julia 1.10 or later is needed:
+quOC is a submodule of [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl), and is installed with it. Add OptimalControl.jl, and MadNLP, the default solver (Julia 1.10 or later):
 
 ```julia
 using Pkg
-Pkg.add(["OptimalControl", "MadNLP"])     # MadNLP is the default solver
+Pkg.add(["OptimalControl", "MadNLP"])
+```
+
+Then load quOC:
+
+```julia
 using OptimalControl.quOC, MadNLP
 ```
 
