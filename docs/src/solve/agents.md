@@ -11,7 +11,7 @@ This page is for a program, or a language model, that writes and calls quOC on i
 5. `print_level = 0` by default: nothing is printed except warnings.
 
 ```@example agents
-using CTQuantum, MadNLP
+using OptimalControl.quOC, MadNLP
 first(option_table(), 2)
 ```
 

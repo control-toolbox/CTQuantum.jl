@@ -17,4 +17,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **CPU and GPU:** `device = :gpu` runs the propagation on an NVIDIA GPU, after `using CUDA`.
 - **MadNLP, NLPModelsIpopt, Mooncake and CUDA are weak dependencies**, loaded by the user when a
   problem needs them.
-- **`quOC`** is the short name of the module.
+- **`quOC`** is the short name of the module, to be used as a submodule of OptimalControl.jl:
+  `using OptimalControl.quOC`.

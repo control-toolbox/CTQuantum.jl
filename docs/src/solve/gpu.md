@@ -1,7 +1,7 @@
 # [GPU](@id quoc-solve-gpu)
 
 ```julia
-using CTQuantum, MadNLP, CUDA
+using OptimalControl.quOC, MadNLP, CUDA
 sol = solve(qu; device = :gpu)
 ```
 
