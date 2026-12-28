@@ -1,6 +1,6 @@
 # [Tutorial](@id quoc-tutorial)
 
-For a reader who knows quantum control but not CTQuantum.jl. This page solves a first gate, checks it, adds constraints, looks for the shortest duration, and ends with a chain of qubits.
+For a reader who knows quantum control but not quOC. This page solves a first gate, checks it, adds constraints, looks for the shortest duration, and ends with a chain of qubits.
 
 ## A first gate
 
@@ -50,7 +50,7 @@ exact(sol) = infos(sol)[:verification].g_exact
 (successful(coarse), infos(coarse)[:refined], objective(coarse), exact(coarse))
 ```
 
-The third number is the infidelity of the model, the last one that of the same controls under a more accurate propagation. It is computed by the *verification* that ends every solve, and it is the number to quote. `infos(sol)` has what is specific to CTQuantum.jl, among which this check.
+The third number is the infidelity of the model, the last one that of the same controls under a more accurate propagation. It is computed by the *verification* that ends every solve, and it is the number to quote. `infos(sol)` has what is specific to quOC, among which this check.
 
 You do not have to choose the number of steps. By default `solve` starts with one per interval, verifies, and doubles it until the gap is below `refine_tol`, which is ``10^{-8}``:
 

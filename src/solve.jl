@@ -72,7 +72,7 @@ _check_madnlp_internals(what::AbstractString, remedy::AbstractString) =
 function _check_madnlp_internals(what::AbstractString, remedy::AbstractString, loaded::Union{Nothing,VersionNumber})
     loaded in _MADNLP_CHECKED && return nothing
     loaded = something(loaded, "(no version)")
-    throw(ErrorException("CTQuantum: $what mirrors the internals of MadNLP $(join(_MADNLP_CHECKED, " and ")), and MadNLP $loaded is loaded. " *
+    throw(ErrorException("quOC: $what mirrors the internals of MadNLP $(join(_MADNLP_CHECKED, " and ")), and MadNLP $loaded is loaded. " *
                          "$remedy, or re-check that code against MadNLP $loaded and update _MADNLP_CHECKED."))
 end
 

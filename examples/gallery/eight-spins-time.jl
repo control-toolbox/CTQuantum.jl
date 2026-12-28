@@ -1,5 +1,5 @@
 using CTQuantum, MadNLP, Mooncake, LinearAlgebra
-include(joinpath(pkgdir(CTQuantum), "examples", "target_controls.jl"))
+include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p = 8
 chain(V) = @def begin

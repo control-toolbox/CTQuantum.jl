@@ -1,6 +1,6 @@
 # [With an agent](@id quoc-solve-agents)
 
-This page is for a program, or a language model, that writes and calls CTQuantum.jl on its own. It is a summary that can be given as it is in a prompt, with [Defining a problem](@ref quoc-problem) and [Options](@ref quoc-solve-options).
+This page is for a program, or a language model, that writes and calls quOC on its own. It is a summary that can be given as it is in a prompt, with [Defining a problem](@ref quoc-problem) and [Options](@ref quoc-solve-options).
 
 ## The contract
 

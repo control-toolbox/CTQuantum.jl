@@ -25,7 +25,7 @@ The trajectory is not stored: the gradient computes the states again, backwards.
 
 For instance, a system of dimension ``n = 2304`` with phases takes 0.22 GB for them at ``N = 1000`` and ``s = 1``, and 1.8 GB at ``s = 8``, against 0.08 GB for one copy of the state of a gate.
 
-CTQuantum compares this memory with what is free on the GPU before it allocates the tables. If they do not fit, `solve` stops with an error that gives both figures: reduce `N` or `substeps`, or use `device = :cpu`. With `substeps = :auto`, a refinement stage that does not fit is not run: the result of the previous stage is returned, and a warning and `message(sol)` say so. The check of the result runs a pass with twice the substeps on the GPU. If its tables do not fit, it runs on the CPU, where it takes longer, and a warning and `message(sol)` say so.
+quOC compares this memory with what is free on the GPU before it allocates the tables. If they do not fit, `solve` stops with an error that gives both figures: reduce `N` or `substeps`, or use `device = :cpu`. With `substeps = :auto`, a refinement stage that does not fit is not run: the result of the previous stage is returned, and a warning and `message(sol)` say so. The check of the result runs a pass with twice the substeps on the GPU. If its tables do not fit, it runs on the CPU, where it takes longer, and a warning and `message(sol)` say so.
 
 ## The options of the GPU
 

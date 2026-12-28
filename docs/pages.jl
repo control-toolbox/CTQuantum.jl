@@ -114,7 +114,7 @@ function reproduce(p)
     haskey(p, "check") || (apart *= " At this commit, the check was an exact propagation of the controls up to dimension 1024; that of the present version takes about three propagations.")
     return """
         **To reproduce this result.** $seed The run was made on $(p["date"]) with Julia $(p["julia"]), $(join(p["versions"], ", ")), on a machine with an $(p["cpu"]), from the commit
-        [`$(p["commit"][1:7])`](https://$REPO/tree/$(p["commit"])) of CTQuantum.jl. At the root of this commit, $pinned.$apart
+        [`$(p["commit"][1:7])`](https://$REPO/tree/$(p["commit"])) of quOC. At the root of this commit, $pinned.$apart
 
         ```bash
         git checkout $(p["commit"][1:7])

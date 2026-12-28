@@ -1,6 +1,6 @@
 # [Installation](@id quoc-installation)
 
-CTQuantum.jl needs Julia 1.10 or later:
+quOC is the solver for quantum control of the control-toolbox ecosystem. Its package is [CTQuantum.jl](https://github.com/control-toolbox/CTQuantum.jl), which needs Julia 1.10 or later:
 
 ```julia
 using Pkg
@@ -8,14 +8,14 @@ Pkg.add(["CTQuantum", "MadNLP"])          # MadNLP is the default solver
 using CTQuantum, MadNLP
 ```
 
-This is enough to write a problem and to solve it: the names of OptimalControlModels.jl are exported again by CTQuantum.jl.
+This is enough to write a problem and to solve it: the names of OptimalControlModels.jl are exported again by quOC.
 
 The solvers are packages of their own, to be added and loaded: MadNLP for `solver = :madnlp`, the default, and NLPModelsIpopt for `solver = :ipopt`. If the solver is not loaded, `solve` stops with an error that names the package. `autotune` and `propagate` need no solver.
 
-The derivatives of `gate_infidelity`, `transfer_infidelity` and `expectation` are part of CTQuantum.jl. Any other cost, the final time (`tf → min`) and an infidelity to maximise included, and any other constraint on the state need Mooncake.jl, also to be added and loaded: `using CTQuantum, MadNLP, Mooncake`. `solve` asks for it when it is missing.
+The derivatives of `gate_infidelity`, `transfer_infidelity` and `expectation` are part of quOC. Any other cost, the final time (`tf → min`) and an infidelity to maximise included, and any other constraint on the state need Mooncake.jl, also to be added and loaded: `using CTQuantum, MadNLP, Mooncake`. `solve` asks for it when it is missing.
 
 !!! warning "MadNLP 0.11 or 0.12"
-    CTQuantum.jl works with MadNLP 0.11.0 or 0.12.0. It cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
+    quOC works with MadNLP 0.11.0 or 0.12.0. It cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
 
 ## With a GPU
 

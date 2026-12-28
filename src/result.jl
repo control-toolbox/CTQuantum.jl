@@ -126,7 +126,7 @@ Base.hash(a::ResolvedOptions, h::UInt) = hash(NamedTuple(a), hash(:ResolvedOptio
 Base.show(io::IO, a::ResolvedOptions) = print(io, "ResolvedOptions(", length(OPTION_SPECS), " options)")
 function Base.show(io::IO, ::MIME"text/plain", a::ResolvedOptions)
     gpu = a.device === :gpu
-    print(io, "CTQuantum options: n = ", a.n, ", ", a.ncol, a.ncol == 1 ? " column" : " columns", ", device ", repr(a.device),
+    print(io, "quOC options: n = ", a.n, ", ", a.ncol, a.ncol == 1 ? " column" : " columns", ", device ", repr(a.device),
           gpu ? "" : ", $(a.column_blocks) block(s) of columns")
     rows = NTuple{3,String}[]
     for s in OPTION_SPECS
@@ -238,7 +238,7 @@ struct SolveResult
 end
 
 function Base.show(io::IO, ::MIME"text/plain", r::SolveResult)
-    println(io, "CTQuantum result: status ", r.status, " (", r.solver_status, "), ", r.iterations, " iterations, s = ", r.substeps)
+    println(io, "quOC result: status ", r.status, " (", r.solver_status, "), ", r.iterations, " iterations, s = ", r.substeps)
     println(io, "  objective g = ", r.g, ", optimality ", r.optimality, ", primal infeasibility ", r.primal_infeasibility)
     r.verification === nothing ||
         println(io, "  verification (", r.verification.reference, "): δ = ", r.verification.δ, ", Δ = ", r.verification.Δ,
