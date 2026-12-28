@@ -93,6 +93,24 @@ plot(t, control(sol)(t)'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" 
 | [Solve](@ref quoc-solve-overview) | How `solve` works, [the solution](@ref quoc-solve-solution) it returns, [all its options](@ref quoc-solve-options), the [GPU](@ref quoc-solve-gpu), [what to do when it fails](@ref quoc-solve-failures), and [how to call it from an agent](@ref quoc-solve-agents). |
 | [Reference](@ref quoc-method) | The method in short, and the [API](@ref quoc-api). |
 
+## Reference
+
+The method and its implementation are described in detail in:
+
+> Jean-Baptiste Caillau, David Tinoco. *quOC: optimal control of quantum gates*. 2026. [hal-05923725](https://hal.science/hal-05923725)
+
+Please cite it if you use quOC in your work:
+
+```bibtex
+@unpublished{caillau2026quoc,
+  author = {Caillau, Jean-Baptiste and Tinoco, David},
+  title  = {{quOC}: optimal control of quantum gates},
+  year   = {2026},
+  note   = {Preprint, hal-05923725},
+  url    = {https://hal.science/hal-05923725}
+}
+```
+
 ## Acknowledgements
 
 quOC relies on the solvers [MadNLP.jl](https://github.com/madsuite-org/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt), the latter through [NLPModelsIpopt.jl](https://github.com/JuliaSmoothOptimizers/NLPModelsIpopt.jl).

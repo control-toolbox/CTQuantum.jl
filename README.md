@@ -85,6 +85,24 @@ julia --project=test/gpu test/gpu/runtests_gpu.jl                        # Julia
 
 The code, the tests and the documentation are written with substantial AI assistance (Claude Code), and are reviewed and tested by the maintainer. The gradients are tested against finite differences and automatic differentiation, the propagation against a dense exact one, and the GPU kernels against the CPU.
 
+## Reference
+
+The method and its implementation are described in detail in:
+
+> Jean-Baptiste Caillau, David Tinoco. *quOC: optimal control of quantum gates*. 2026. [hal-05923725](https://hal.science/hal-05923725)
+
+Please cite it if you use quOC in your work:
+
+```bibtex
+@unpublished{caillau2026quoc,
+  author = {Caillau, Jean-Baptiste and Tinoco, David},
+  title  = {{quOC}: optimal control of quantum gates},
+  year   = {2026},
+  note   = {Preprint, hal-05923725},
+  url    = {https://hal.science/hal-05923725}
+}
+```
+
 ## Acknowledgements
 
 quOC relies on the solvers [MadNLP.jl](https://github.com/madsuite-org/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt), the latter through [NLPModelsIpopt.jl](https://github.com/JuliaSmoothOptimizers/NLPModelsIpopt.jl).

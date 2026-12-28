@@ -1,5 +1,7 @@
 # [The method](@id quoc-method)
 
+This page is a summary. The method is described in detail in the preprint [*quOC: optimal control of quantum gates*](https://hal.science/hal-05923725) (J.-B. Caillau, D. Tinoco, 2026).
+
 ## Direct shooting
 
 The unknowns of the optimisation are the controls ``u_0, \dots, u_{N-1}`` and the variable ``v`` only. The state is a function of them, computed by integration from ``q(t_0) = E``. The optimisation problem then has no equation for the dynamics, and its size does not depend on the dimension of the quantum system.
