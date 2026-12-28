@@ -5,9 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-28
+
 ### ✨ New Features
 
-- **First version.** CTQuantum.jl solves the quantum optimal control problems written with
+- **First version.** quOC solves the quantum optimal control problems written with
   OptimalControlModels.jl, by direct shooting on the unitary group: piecewise constant controls and
   parameters, bounds and constraints on the controls, constraints on the state at given times, fixed or
   free final time.
@@ -19,3 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   problem needs them.
 - **`quOC`** is the short name of the module, to be used as a submodule of OptimalControl.jl:
   `using OptimalControl.quOC`.
+
+### ✅ Compatibility
+
+- Julia 1.10 or later, OptimalControlModels.jl, and MadNLP 0.11.0 or 0.12.0 when it is the solver.
+- No breaking change: this is the first version.
