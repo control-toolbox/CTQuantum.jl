@@ -1,6 +1,6 @@
 # [Defining a problem](@id quoc-problem)
 
-CTQuantum.jl has no format of its own for a problem: it solves the quantum models of [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), from its submodule `OptimalControlModels.Quantum`. The physics is written once, as formulas, and the model can be displayed, modified and inspected before it is solved. `using CTQuantum` gives all the names needed.
+quOC has no format of its own for a problem: it solves the quantum models of [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), from its submodule `OptimalControlModels.Quantum`. The physics is written once, as formulas, and the model can be displayed, modified and inspected before it is solved. `using OptimalControl.quOC` gives all the names needed.
 
 1. **Sites**, not one large space: `C³ ⊗ C² ⊗ C²` is a spin 1 and two qubits.
 2. **Operators with a name and a site**: `Z₁*X₂`, `a[k]'*a[k]`, and sums over the sites. No Kronecker product is written.
@@ -9,7 +9,7 @@ CTQuantum.jl has no format of its own for a problem: it solves the quantum model
 
 This page has what is needed for `solve`; the documentation of the modeller has its whole syntax.
 
-CTQuantum.jl solves, for a closed quantum system,
+quOC solves, for a closed quantum system,
 
 ```math
 \min_{u,\,v}\ g\bigl(v, q(t_f)\bigr), \qquad \dot q(t) = -i\,H\bigl(u(t), v\bigr)\,q(t), \quad q(t_0) = E, \qquad H(u, v) = \sum_{k=1}^{K} a_k(u, v)\,P_k,
@@ -20,7 +20,7 @@ where the controls ``u(t) \in \mathbf{R}^m`` are constant on each of ``N`` equal
 ## A complete model
 
 ```@example problem
-using CTQuantum, MadNLP, Mooncake
+using OptimalControl.quOC, MadNLP, Mooncake
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 J, Ω = 1.0, 1.0

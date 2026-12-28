@@ -25,7 +25,7 @@ const DECISION = Documenter.deploy_folder(Documenter.auto_detect_deploy_system()
                                           push_preview = PUSH_PREVIEW)
 
 makedocs(;
-    sitename = "CTQuantum.jl", modules = [CTQuantum], checkdocs = :exports, checkdocs_ignored_modules = [CTQuantum.Layers], remotes = nothing,
+    sitename = "quOC", modules = [CTQuantum], checkdocs = :exports, checkdocs_ignored_modules = [CTQuantum.Layers], remotes = nothing,
     format = DocumenterVitepress.MarkdownVitepress(; repo = REPO, devbranch = "main", devurl = "dev", sidebar_drawer = true,
                                                    deploy_decision = DECISION),
     pages = [

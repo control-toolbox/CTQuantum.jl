@@ -8,7 +8,7 @@
 # reached. With 256 columns, this is a size where the GPU is clearly faster than the CPU.
 
 using CTQuantum, MadNLP, LinearAlgebra
-include(joinpath(pkgdir(CTQuantum), "examples", "target_controls.jl"))
+include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p = 8
 chain(V) = @def begin

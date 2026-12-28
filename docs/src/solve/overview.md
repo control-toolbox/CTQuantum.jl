@@ -32,7 +32,7 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 | `state(sol)`, `costate(sol)` | The state and the costate, functions of the time |
 | `multiplier(sol, label)` | The multipliers of a constraint |
 | `iterations(sol)` | The iterations of all the solves made |
-| `infos(sol)` | What is specific to CTQuantum.jl, below |
+| `infos(sol)` | What is specific to quOC, below |
 
 `infos(sol)` is a dictionary. Its main entries:
 
@@ -76,7 +76,7 @@ The check counts in the time of the solve because it is a part of the stopping c
 `autotune` returns the options that `solve` would use, without solving:
 
 ```@example overview
-using CTQuantum, MadNLP
+using OptimalControl.quOC, MadNLP
 qu = @def begin
     t ∈ [0, 20], time
     ψ ∈ C² ⊗ C², state

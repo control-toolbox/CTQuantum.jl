@@ -13,7 +13,7 @@ end
         for k in keys(r)                                          # every reserved key is refused
             kw = s === :madnlp ? (; madnlp_options = NamedTuple{(k,)}((1,))) : (; solver = :ipopt, ipopt_options = NamedTuple{(k,)}((1,)))
             e = try CTQuantum.solve_options(; kw...) catch err; err end
-            @test e isa ArgumentError && occursin("`$k` is set by CTQuantum", e.msg)   # the passthrough refusal itself
+            @test e isa ArgumentError && occursin("`$k` is set by quOC", e.msg)   # the passthrough refusal itself
         end
     end
     @test_throws ArgumentError solver_reserved_options(:knitro)

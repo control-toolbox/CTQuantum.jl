@@ -3,7 +3,7 @@
 `solve` returns a `Solution` of [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), the type of the ecosystem for what a solver finds. It knows its model, and it is read with functions.
 
 ```@example solution
-using CTQuantum, MadNLP, Plots, LinearAlgebra
+using OptimalControl.quOC, MadNLP, Plots, LinearAlgebra
 
 qu = @def begin
     t ∈ [0, 4], time
@@ -72,7 +72,7 @@ Two points differ from a solution in continuous time.
 
 A solve that stops before convergence, at a target or at a limit, also gives a costate and multipliers. They are those of the last iterate, not of an optimum: `infos(sol)[:optimality]` says how far it is.
 
-## What is specific to CTQuantum.jl
+## What is specific to quOC
 
 `objective(sol)` is the cost of the propagation of the solve, consistent with the state, the costate and the multipliers. The value to report is that of the more accurate propagation:
 

@@ -1,5 +1,5 @@
 using CTQuantum, MadNLP, Mooncake, LinearAlgebra
-include(joinpath(pkgdir(CTQuantum), "examples", "target_controls.jl"))
+include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p, tf, N = 8, 50, 1000                      # sites (the electron and seven nuclei), final time, intervals
 γ, ω = 1.0, 0.1

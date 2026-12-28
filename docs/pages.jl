@@ -4,7 +4,7 @@
 #
 #     import CTQuantum                     # not `using`: its names can be those of the other package
 #     include(joinpath(pkgdir(CTQuantum), "docs", "pages.jl"))
-#     quantum = QuantumPages.write_pages(joinpath(@__DIR__, "src"); folder = "quantum", load = "OptimalControl.quOC")
+#     quantum = QuantumPages.write_pages(joinpath(@__DIR__, "src"); folder = "quantum")
 #     makedocs(; pages = [..., "Quantum" => quantum], ...)
 #
 # It needs Literate in its environment, the component QuantumGallery in its theme (docs/src/components, copied there by
@@ -114,7 +114,7 @@ function reproduce(p)
     haskey(p, "check") || (apart *= " At this commit, the check was an exact propagation of the controls up to dimension 1024; that of the present version takes about three propagations.")
     return """
         **To reproduce this result.** $seed The run was made on $(p["date"]) with Julia $(p["julia"]), $(join(p["versions"], ", ")), on a machine with an $(p["cpu"]), from the commit
-        [`$(p["commit"][1:7])`](https://$REPO/tree/$(p["commit"])) of CTQuantum.jl. At the root of this commit, $pinned.$apart
+        [`$(p["commit"][1:7])`](https://$REPO/tree/$(p["commit"])) of quOC. At the root of this commit, $pinned.$apart
 
         ```bash
         git checkout $(p["commit"][1:7])
@@ -162,19 +162,18 @@ const MENU = ["Tutorial" => "getting-started/tutorial.md", "Examples" => "exampl
               "When a solve fails" => "solve/failures.md", "With an agent" => "solve/agents.md", "Method" => "method.md", "API" => "api.md"]
 
 """
-    write_pages(src; folder = "", load = "CTQuantum") -> pages
+    write_pages(src; folder = "") -> pages
 
 Writes the pages in `src/folder`, where `src` is the folder of the sources of a site, and returns those of the menu, as
 `makedocs` takes them. With `folder = ""`, for the site of CTQuantum.jl, the pages written by hand are already there, and only
-those made from the options and from the examples are written. `load` is what the programs of the pages load, in
-`using CTQuantum, MadNLP`; with another name than `CTQuantum`, the names that are not exported are read from `quOC`.
+those made from the options and from the examples are written. The examples load CTQuantum, since they run in the environment of
+this repository; their pages show the line of a user, `using OptimalControl.quOC`.
 """
-function write_pages(src; folder = "", load = "CTQuantum")
+function write_pages(src; folder = "")
     dest, public, base = joinpath(src, folder), joinpath(src, "public", folder, "gallery"), isempty(folder) ? "" : "/$folder"
     foreach(mkpath, (joinpath(dest, "examples"), joinpath(dest, "solve"), public))
-    rename(text) = load == "CTQuantum" ? text :
-        replace(text, r"\busing CTQuantum\b(?!\.)" => "using $load", r"\bCTQuantum\.(?!jl\b)" => "quOC.")
-    adapt(text) = replace(rename(text), "<QuantumGallery />" => "<QuantumGallery base=\"$base\" />")
+    adapt(text) = replace(text, r"\busing CTQuantum\b(?!\.)" => "using OptimalControl.quOC", r"\bCTQuantum\.(?!jl\b)" => "quOC.",
+                          "<QuantumGallery />" => "<QuantumGallery base=\"$base\" />")
     if !isempty(folder)
         for page in last.(MENU)
             page == "solve/options.md" && continue

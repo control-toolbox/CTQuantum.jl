@@ -24,7 +24,7 @@ solution.
 function convert_problem(qu::OCMQuantum.quModel; N::Integer, warn::Bool = true, notes = String[])
     N >= 1 || throw(ArgumentError("N = $N: at least one interval"))
     reasons = refusals(qu)
-    isempty(reasons) || throw(ArgumentError("CTQuantum cannot solve this model:" * join("\n  - " .* reasons)))
+    isempty(reasons) || throw(ArgumentError("quOC cannot solve this model:" * join("\n  - " .* reasons)))
     # what is left: members that a later version of OCM, or an extension, may add
     OCM.check_supported(qu; kinds = (:control, :variable, :input, :static, :point), terms = (OCM.MayerTerm,),
                         dynamics = (OCMQuantum.SchrodingerDynamics,))
@@ -166,7 +166,7 @@ function refusals(qu::OCMQuantum.quModel)
     if !OCM.is_autonomous(qu)
         timed = [h for h in terms if :time in h.uses]
         no("it depends explicitly on the time" * (isempty(timed) ? "" : " (terms $(_labels(timed)) of the Hamiltonian)") *
-           "; CTQuantum solves autonomous models only. With `@def`, the time can appear only as the argument of the state " *
+           "; quOC solves autonomous models only. With `@def`, the time can appear only as the argument of the state " *
            "and of the control, as in `u(t)`; with functions such as `hamiltonian_term!`, a model whose functions do not " *
            "depend on the time is declared with `time_dependence!(pre; autonomous = true)`")
     end
@@ -251,7 +251,7 @@ function check_time_independence(terms, a!, t0, T, U, V, ulo, uup, vlo, vup)
     end
     timed = [h for (h, x) in zip(terms, changes) if x]
     isempty(timed) || throw(ArgumentError("the model is declared autonomous, and the coefficients of terms of the " *
-                                          "Hamiltonian depend on the time: $(_labels(timed)). CTQuantum solves autonomous " *
+                                          "Hamiltonian depend on the time: $(_labels(timed)). quOC solves autonomous " *
                                           "models only: their coefficients depend on the control and the variable"))
     return nothing
 end

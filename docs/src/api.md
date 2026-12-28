@@ -4,7 +4,7 @@ CurrentModule = CTQuantum
 
 # [API](@id quoc-api)
 
-The names below are those of CTQuantum.jl. `using CTQuantum` also exports the names of OptimalControlModels.jl, documented there.
+The names below are those of quOC. `using OptimalControl.quOC` also exports the names of OptimalControlModels.jl, documented there.
 
 ```@docs
 CTQuantum

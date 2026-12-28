@@ -1,21 +1,26 @@
 # [Installation](@id quoc-installation)
 
-CTQuantum.jl needs Julia 1.10 or later:
+quOC is a submodule of [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl), and is installed with it. Add OptimalControl.jl, and MadNLP, the default solver (Julia 1.10 or later):
 
 ```julia
 using Pkg
-Pkg.add(["CTQuantum", "MadNLP"])          # MadNLP is the default solver
-using CTQuantum, MadNLP
+Pkg.add(["OptimalControl", "MadNLP"])
 ```
 
-This is enough to write a problem and to solve it: the names of OptimalControlModels.jl are exported again by CTQuantum.jl.
+Then load quOC:
+
+```julia
+using OptimalControl.quOC, MadNLP
+```
+
+This is enough to write a problem and to solve it: the names of OptimalControlModels.jl are exported again by quOC.
 
 The solvers are packages of their own, to be added and loaded: MadNLP for `solver = :madnlp`, the default, and NLPModelsIpopt for `solver = :ipopt`. If the solver is not loaded, `solve` stops with an error that names the package. `autotune` and `propagate` need no solver.
 
-The derivatives of `gate_infidelity`, `transfer_infidelity` and `expectation` are part of CTQuantum.jl. Any other cost, the final time (`tf → min`) and an infidelity to maximise included, and any other constraint on the state need Mooncake.jl, also to be added and loaded: `using CTQuantum, MadNLP, Mooncake`. `solve` asks for it when it is missing.
+The derivatives of `gate_infidelity`, `transfer_infidelity` and `expectation` are part of quOC. Any other cost, the final time (`tf → min`) and an infidelity to maximise included, and any other constraint on the state need Mooncake.jl, also to be added and loaded: `using OptimalControl.quOC, MadNLP, Mooncake`. `solve` asks for it when it is missing.
 
 !!! warning "MadNLP 0.11 or 0.12"
-    CTQuantum.jl works with MadNLP 0.11.0 or 0.12.0. It cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
+    quOC works with MadNLP 0.11.0 or 0.12.0. It cannot be installed in the same environment as a package that needs MadNLP 0.10.
 
 ## With a GPU
 
@@ -23,7 +28,7 @@ The propagation can run on an NVIDIA GPU. CUDA.jl is a package of its own, to be
 
 ```julia
 Pkg.add("CUDA")
-using CTQuantum, MadNLP, CUDA
+using OptimalControl.quOC, MadNLP, CUDA
 gpu_available()             # true when `device = :gpu` can be used
 ```
 

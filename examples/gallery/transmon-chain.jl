@@ -8,7 +8,7 @@
 # reached.
 
 using CTQuantum, MadNLP, LinearAlgebra
-include(joinpath(pkgdir(CTQuantum), "examples", "target_controls.jl"))
+include(joinpath(pkgdir(quOC), "examples", "target_controls.jl"))
 
 p = 5
 Δ, η, J = 0.1, -3.0, 0.2                    # detuning, anharmonicity, exchange

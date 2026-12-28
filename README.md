@@ -1,6 +1,6 @@
 # CTQuantum.jl
 
-The CTQuantum.jl package is part of the [control-toolbox ecosystem](https://github.com/control-toolbox): it solves the quantum optimal control problems written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), in the family of [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl).
+CTQuantum.jl is the vehicle for the integration of **quOC**, quantum optimal control in Julia, into [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl): this package has the code of quOC, which is used as a submodule, with `using OptimalControl.quOC`. It is part of the [control-toolbox ecosystem](https://github.com/control-toolbox), and it solves the quantum optimal control problems written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl).
 
 | **Category** | **Badge** |
 |:----------------------|:----------|
@@ -10,13 +10,13 @@ The CTQuantum.jl package is part of the [control-toolbox ecosystem](https://gith
 
 ## About control-toolbox
 
-The **control-toolbox** ecosystem ([control-toolbox.org](https://control-toolbox.org)) brings together [Julia](https://julialang.org) packages for mathematical control and its applications. Its root package, [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl), models and solves optimal control problems defined by ordinary differential equations. [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl) holds the models of the ecosystem, among them the quantum models of its submodule `OptimalControlModels.Quantum`, and CTQuantum.jl is the solver of the ecosystem for these quantum models.
+The **control-toolbox** ecosystem ([control-toolbox.org](https://control-toolbox.org)) brings together [Julia](https://julialang.org) packages for mathematical control and its applications. Its root package, [OptimalControl.jl](https://github.com/control-toolbox/OptimalControl.jl), models and solves optimal control problems defined by ordinary differential equations. [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl) holds the models of the ecosystem, among them the quantum models of its submodule `OptimalControlModels.Quantum`, and quOC is the solver of the ecosystem for these quantum models.
 
-## About CTQuantum.jl
+## About quOC
 
 Quantum optimal control by direct shooting on the unitary group, on CPU and GPU, in Julia.
 
-CTQuantum.jl computes piecewise constant controls $u$ and parameters $v$ that minimise a final cost, for instance a gate infidelity, for a closed quantum system
+quOC computes piecewise constant controls $u$ and parameters $v$ that minimise a final cost, for instance a gate infidelity, for a closed quantum system
 
 $$
 \dot q(t) = -i\thinspace H\big(u(t), v\big)\thinspace q(t), \qquad H(u, v) = \sum_{k=1}^{K} a_k(u, v)\thinspace P_k,
@@ -31,23 +31,21 @@ where each $P_k$ acts on one or two sites and the coefficients $a_k$ are smooth 
 
 ## Installation
 
-CTQuantum.jl needs Julia 1.10 or later:
+quOC is installed with OptimalControl.jl, and needs Julia 1.10 or later:
 
 ```julia
 using Pkg
-Pkg.add(["CTQuantum", "MadNLP"])
+Pkg.add(["OptimalControl", "MadNLP"])
 ```
 
-MadNLP is the default solver; Ipopt comes with NLPModelsIpopt. They are packages of their own, to be loaded with CTQuantum.jl.
-
-CTQuantum.jl works with MadNLP 0.11.0 or 0.12.0, so it cannot be installed in the same environment as a package that needs MadNLP 0.10, such as OptimalControl.jl today.
+MadNLP is the default solver; Ipopt comes with NLPModelsIpopt. They are packages of their own, to be loaded with quOC, which works with MadNLP 0.11.0 or 0.12.0.
 
 ## Example
 
 A CNOT gate on two coupled qubits, with two bounded controls on each:
 
 ```julia
-using CTQuantum, MadNLP
+using OptimalControl.quOC, MadNLP
 
 CNOT = [1 0 0 0; 0 1 0 0; 0 0 0 1; 0 0 1 0]
 qu = @def begin
@@ -65,13 +63,13 @@ status(sol), objective(sol)                            # the status and the infi
 control(sol)(1.5), state(sol)(1.5)                     # the controls and the state are functions of the time
 ```
 
-The problem is written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), whose names CTQuantum.jl exports again, and the result is a `Solution` of that package: `costate(sol)` and `multiplier(sol, label)` are there too.
+The problem is written with [OptimalControlModels.jl](https://github.com/control-toolbox/OptimalControlModels.jl), whose names quOC exports again, and the result is a `Solution` of that package: `costate(sol)` and `multiplier(sol, label)` are there too.
 
 With `using CUDA`, `solve(qu; device = :gpu)` runs the propagation on the GPU, which pays off from a dimension of about 50 to 100. The GPU code is tested on the A100 and the H100, with the CUDA 13.0 runtime.
 
 - `examples/cnot.jl`: the same gate with a parameter and constraints. The scripts of `examples/` run in their own environment: `julia --project=examples -e 'using Pkg; Pkg.instantiate()'`, then `julia --project=examples examples/cnot.jl` (Julia 1.11 or later).
 - `examples/tutorial.jl`: a longer tour, with minimum time, a larger chain and the options.
-- `?CTQuantum.SolveOptions` describes the options of `solve`, and `option_table()` gives them as data. `autotune(qu; device = :cpu)` shows those it would choose for a problem, and why.
+- `?quOC.SolveOptions` describes the options of `solve`, and `option_table()` gives them as data. `autotune(qu; device = :cpu)` shows those it would choose for a problem, and why.
 
 ## Limits
 
@@ -89,7 +87,7 @@ The code, the tests and the documentation are written with substantial AI assist
 
 ## Acknowledgements
 
-CTQuantum.jl relies on the solvers [MadNLP.jl](https://github.com/madsuite-org/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt), the latter through [NLPModelsIpopt.jl](https://github.com/JuliaSmoothOptimizers/NLPModelsIpopt.jl).
+quOC relies on the solvers [MadNLP.jl](https://github.com/madsuite-org/MadNLP.jl) and [Ipopt](https://github.com/coin-or/Ipopt), the latter through [NLPModelsIpopt.jl](https://github.com/JuliaSmoothOptimizers/NLPModelsIpopt.jl).
 
 This work has received financial support from:
 
