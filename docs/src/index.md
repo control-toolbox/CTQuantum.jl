@@ -97,7 +97,7 @@ plot(t, control(sol)(t)'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" 
 
 The method and its implementation are described in detail in:
 
-> Jean-Baptiste Caillau, David Tinoco. *quOC: optimal control of quantum gates*. 2026. [doi:10.5281/zenodo.25815401](https://doi.org/10.5281/zenodo.25815401)
+> Caillau, J.-B., & Tinoco, D. (2026). *quOC: optimal control of quantum gates* (Version 0). Zenodo. [https://doi.org/10.5281/zenodo.25815401](https://doi.org/10.5281/zenodo.25815401)
 
 Please cite it if you use quOC in your work:
 
@@ -106,7 +106,7 @@ Please cite it if you use quOC in your work:
   author = {Caillau, Jean-Baptiste and Tinoco, David},
   title  = {{quOC}: optimal control of quantum gates},
   year   = {2026},
-  note   = {Preprint, Zenodo},
+  note   = {Preprint, version 0, Zenodo},
   doi    = {10.5281/zenodo.25815401},
   url    = {https://doi.org/10.5281/zenodo.25815401}
 }
