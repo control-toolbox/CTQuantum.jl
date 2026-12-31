@@ -12,6 +12,7 @@ using CTQuantum, MadNLP, Mooncake, NLPModelsIpopt, Plots
 include("pages.jl")
 
 const REPO = "github.com/control-toolbox/CTQuantum.jl"
+const PLOTS_EXT = Base.get_extension(CTQuantum, :CTQuantumPlotsExt)   # it has the help text of `plot`
 
 # only SVG figures
 Base.showable(::MIME"image/png", ::Plots.Plot) = false
@@ -25,7 +26,7 @@ const DECISION = Documenter.deploy_folder(Documenter.auto_detect_deploy_system()
                                           push_preview = PUSH_PREVIEW)
 
 makedocs(;
-    sitename = "quOC", modules = [CTQuantum], checkdocs = :exports, checkdocs_ignored_modules = [CTQuantum.Layers], remotes = nothing,
+    sitename = "quOC", modules = [CTQuantum, PLOTS_EXT], checkdocs = :exports, checkdocs_ignored_modules = [CTQuantum.Layers, PLOTS_EXT], remotes = nothing,
     format = DocumenterVitepress.MarkdownVitepress(; repo = REPO, devbranch = "main", devurl = "dev", sidebar_drawer = true,
                                                    deploy_decision = DECISION),
     pages = [

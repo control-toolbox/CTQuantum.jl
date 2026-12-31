@@ -6,7 +6,7 @@ CTQuantum.jl is the vehicle for the integration of **quOC**, quantum optimal con
 |:----------------------|:----------|
 | **Documentation** | [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://control-toolbox.org/CTQuantum.jl/stable/) [![Dev](https://img.shields.io/badge/docs-dev-8A2BE2.svg)](https://control-toolbox.org/CTQuantum.jl/dev/) |
 | **CI / Build** | [![Build Status](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml?query=branch%3Amain) |
-| **Citation** | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25828865.svg)](https://doi.org/10.5281/zenodo.25828865) |
+| **Citation** | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25815400.svg)](https://doi.org/10.5281/zenodo.25815400) |
 | **License** | [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/control-toolbox/CTQuantum.jl/blob/main/LICENSE) |
 
 ## About control-toolbox
@@ -91,7 +91,7 @@ The code, the tests and the documentation are written with substantial AI assist
 
 The method and its implementation are described in detail in:
 
-> Caillau, J.-B., & Tinoco, D. (2026). *quOC: optimal control of quantum gates* (Version 0.1). Zenodo. [https://doi.org/10.5281/zenodo.25828865](https://doi.org/10.5281/zenodo.25828865)
+> Caillau, J.-B., & Tinoco, D. (2026). *quOC: optimal control of quantum gates*. Zenodo. [https://doi.org/10.5281/zenodo.25815400](https://doi.org/10.5281/zenodo.25815400)
 
 Please cite it if you use quOC in your work:
 
@@ -100,9 +100,9 @@ Please cite it if you use quOC in your work:
   author = {Caillau, Jean-Baptiste and Tinoco, David},
   title  = {{quOC}: optimal control of quantum gates},
   year   = {2026},
-  note   = {Preprint, version 0.1, Zenodo},
-  doi    = {10.5281/zenodo.25828865},
-  url    = {https://doi.org/10.5281/zenodo.25828865}
+  note   = {Preprint, Zenodo},
+  doi    = {10.5281/zenodo.25815400},
+  url    = {https://doi.org/10.5281/zenodo.25815400}
 }
 ```
 
