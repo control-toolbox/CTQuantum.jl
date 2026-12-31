@@ -6,6 +6,7 @@ CTQuantum.jl is the vehicle for the integration of **quOC**, quantum optimal con
 |:----------------------|:----------|
 | **Documentation** | [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://control-toolbox.org/CTQuantum.jl/stable/) [![Dev](https://img.shields.io/badge/docs-dev-8A2BE2.svg)](https://control-toolbox.org/CTQuantum.jl/dev/) |
 | **CI / Build** | [![Build Status](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/control-toolbox/CTQuantum.jl/actions/workflows/CI.yml?query=branch%3Amain) |
+| **Citation** | [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25815401.svg)](https://doi.org/10.5281/zenodo.25815401) |
 | **License** | [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/control-toolbox/CTQuantum.jl/blob/main/LICENSE) |
 
 ## About control-toolbox
