@@ -72,7 +72,7 @@ end
 No matrix of the whole system is written, nor formed: `Z₁*Z₂` is a term on two sites, and `solve` uses this structure.
 
 ```@example main
-sol = solve(qu; N = 50)
+sol = solve(qu; N = 50, display = false)
 ```
 
 The result is a *solution*, whose controls, state and costate are functions of the time:

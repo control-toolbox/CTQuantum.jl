@@ -76,7 +76,8 @@ The main options; `option_table()` lists them all, as data, and `?CTQuantum.Solv
 - `max_time`, `max_iter`: limits on the seconds and on the iterations;
 - `u0`, `v0`, `seed`: the start, given (`u0` of size `m × N`, `v0` in the terms of the model) or drawn from a seed;
 - `multistart`: the number of starts tried;
-- `solver`: `:madnlp` or `:ipopt`.
+- `solver`: `:madnlp` or `:ipopt`;
+- `display`: `false` prints nothing but the warnings.
 
 The call has the form of that of OptimalControl.jl:
 
@@ -121,7 +122,8 @@ function CommonSolve.solve(qu::quModel, description::Symbol...; kwargs...)
     N, options = _route(description, kwargs)
     notes = String[]
     prob = convert_problem(qu; N, notes)
-    r = solve_problem(prob; _problem_options(qu, prob, options)..., _model = model_record(qu), _kept = notes)
+    r = solve_problem(prob; _problem_options(qu, prob, options)..., _model = model_record(qu), _kept = notes,
+                      _log = (; sign = _maximised(qu) ? -1 : 1))
     return build_solution(qu, prob, r; notes, vscale = get(options, :vscale, 1.0),
                           functional_backend = get(options, :functional_backend, DEFAULT_FUNCTIONAL_BACKEND))
 end

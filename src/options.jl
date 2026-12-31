@@ -341,8 +341,13 @@ const OPTION_SPECS = [
           "blocks; `false`, one block. When to change: rarely; measured: B1 (`n ncol = 144`) gains 2.5 times on 32 threads, B0 (16) " *
           "loses. Ignored on the GPU. Resolved: `true` when more than one block runs (the count in " *
           "`column_blocks`)."),
-    _spec(:print_level, 0, ("an integer ≥ 0",), "output",
-          "`0`: the solver prints nothing; above, its iteration log (MadNLP and Ipopt levels)."),
+    _spec(:display, true, (true, false), "output",
+          "`true`: `solve` prints its configuration, with the main choices of `:auto`, then the log of the solver, and one line for " *
+          "each start tried by `multistart` or by the retry. `false`: nothing but the warnings. `show_trace` is another name, as in " *
+          "OptimalControl.jl. When to change: `false` in a program that solves many problems, and to measure times."),
+    _spec(:print_level, 1, ("an integer ≥ 0",), "output",
+          "With `display = true`: `0`, the configuration only; above, the log of the solver as well (MadNLP at its level `INFO`, " *
+          "Ipopt at its level 5). A level of MadNLP is accepted: `MadNLP.INFO` and below print the log, `MadNLP.ERROR` does not."),
     _spec(:record, false, (false, true, "a directory"), "output",
           "`true` (the current directory) or a directory: write the run record of the solve there, a JSON file " *
           "`quoc-run-<date>T<time>-<pid>-<k>.json` (and a `.bin` beside it for large arrays) with the versions, the " *
@@ -459,7 +464,7 @@ function _options_page()
 
     ## Other names
 
-    `grid_size` is `N`. `init`, or `initial_guess`, gives the start: `(u = ..., v = ...)`, which are `u0` and `v0`, or a solution,
+    `grid_size` is `N`, and `show_trace` is `display`. `init`, or `initial_guess`, gives the start: `(u = ..., v = ...)`, which are `u0` and `v0`, or a solution,
     whose controls are put on the new grid (the mean on each interval).
 
     The descriptions give measurements on the models of `test/models.jl`, from records kept outside the
@@ -529,7 +534,8 @@ Base.@kwdef struct SolveOptions
     grouping::Symbol = :support
     checks::Bool = false
     threaded::Union{Bool,Symbol} = :auto
-    print_level::Int = 0
+    display::Bool = true
+    print_level::Int = 1
     record::Any = false
     record_tag::Any = nothing
     callback::Any = nothing

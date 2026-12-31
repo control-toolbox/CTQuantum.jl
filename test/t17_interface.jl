@@ -56,7 +56,7 @@ end
     us = 0.5 .* sin.((1:m) .+ range(0, 3; length = N)')
     V = propagate_exact(CTQuantum.quProblem(model; N, tf, g = (v, Q) -> 0.0), us, Float64[]).qN
     a = CTQuantum.solve_problem(CTQuantum.quProblem(model; N, tf, g = CTQuantum.GateFunctional(V), box...); kw...)
-    r = solve(def(V, tf); N, kw...)
+    r = solve(def(V, tf); N, kw..., display = false)
     @info "the same solve, $name" status(r) a.status objective(r) a.g iterations(r) a.total_iterations
     @test r isa Solution && status(r) == a.status && isapprox(objective(r), a.g; atol = 1e-8)
     # the terms can be in another order: the same path up to rounding
@@ -67,7 +67,7 @@ end
     @test length(d[:constraints]) == 1 && only(values(d[:constraints])) == values(control(r))     # the line of bounds, by its label
     @test variable(r) === nothing
     # the solution of a solve as a start: without variable, v0 = nothing is as not given
-    s = solve(def(V, tf); N, u0 = values(control(r)), v0 = variable(r), max_iter = 1, substeps = d[:substeps], retry = :none, threaded = false)
+    s = solve(def(V, tf); N, u0 = values(control(r)), v0 = variable(r), max_iter = 1, substeps = d[:substeps], retry = :none, threaded = false, display = false)
     @test s isa Solution
 end
 
@@ -87,7 +87,7 @@ end
         transfer_infidelity(ψ(4), [0, 1]) → min
     end
     N = 8
-    r = solve(ql; N, max_iter = 5, retry = :none, substeps = 1)
+    r = solve(ql; N, max_iter = 5, retry = :none, substeps = 1, display = false)
     labels = Set(constraint_labels(ql))
     c, u = infos(r)[:constraints], values(control(r))
     @test Set(keys(c)) == labels && :box in labels && :third in labels && :detuning in labels
@@ -100,7 +100,7 @@ end
     for kw in ((; u0 = [zeros(2, N); fill(0.7, 1, N)]), (; v0 = 2.0), (; v0 = [NaN]), (; u0 = fill(NaN, 3, N)), (; device = "x"),
                (; seed = -1), (; g_target = -0.1))
         @test_throws ArgumentError autotune(ql; N, kw...)
-        @test_throws ArgumentError solve(ql; N, max_iter = 2, retry = :none, kw...)
+        @test_throws ArgumentError solve(ql; N, max_iter = 2, retry = :none, kw..., display = false)
     end
     @test autotune(ql; N, u0 = [zeros(2, N); fill(0.5, 1, N)], v0 = -1.0) isa CTQuantum.ResolvedOptions
 end
@@ -115,14 +115,14 @@ end
         ψ̇(t) == -im * (cos(t)*Z₁ + u(t)*X₁) * ψ(t)
         transfer_infidelity(ψ(4), [0, 1]) → min
     end
-    e = try solve(timed; N = 8) catch err; err end
+    e = try solve(timed; N = 8, display = false) catch err; err end
     @test e isa ArgumentError && occursin("explicitly on the time", e.msg) && occursin("With `@def`", e.msg)
 end
 
 @testset "a cost to maximise, constraints by label" begin
     qu, N = flip(), 40
     seen = Float64[]
-    r = solve(qu; N, callback = s -> (push!(seen, s.objective); false))
+    r = solve(qu; N, callback = s -> (push!(seen, s.objective); false), display = false)
     g, c, u = objective(r), infos(r)[:constraints], values(control(r))
     @test successful(r) && 0.1 < g <= 1
     @test infos(r)[:verification].g_exact ≈ g atol = 1e-7
@@ -137,16 +137,16 @@ end
     @test only(c[:halfway]) <= 0.1 + 1e-7
     # the target has the sign of the model too
     target = 0.9 * g
-    s = solve(qu; N, g_target = target)
+    s = solve(qu; N, g_target = target, display = false)
     @test status(s) === :target && objective(s) >= target && infos(s)[:options].g_target == target && iterations(s) <= iterations(r)
     @test autotune(qu; N, g_target = target).g_target == target
     # the history of a multistart
-    h = filter(x -> haskey(x, :probe), infos(solve(qu; N, multistart = 3, multistart_iter = 20))[:history])
+    h = filter(x -> haskey(x, :probe), infos(solve(qu; N, multistart = 3, multistart_iter = 20, display = false))[:history])
     @test length(h) == 3 && all(x -> x.g >= 0, h)                 # every start is tried
-    @test_throws "maximised" solve(qu; N, stall_window = 10)
-    @test_throws ArgumentError solve(qu; N, g_target = true)         # not negated into a number
+    @test_throws "maximised" solve(qu; N, stall_window = 10, display = false)
+    @test_throws ArgumentError solve(qu; N, g_target = true, display = false)         # not negated into a number
     # a target out of reach: the warning has the signs of the model
-    w = @test_logs (:warn, r"g_target = 2.0 is missed: g = 0") match_mode = :any solve(qu; N, g_target = 2.0)
+    w = @test_logs (:warn, r"g_target = 2.0 is missed: g = 0") match_mode = :any solve(qu; N, g_target = 2.0, display = false)
     @test !successful(w) && occursin("g_target = 2.0 is missed", message(w))
 end
 
@@ -165,16 +165,16 @@ end
     end
     # cos²(T/2) = 1 - 1e-3 at T = 2 asin(√(1 - 1e-3)), with the control at its bound
     T = 2asin(sqrt(1 - 1e-3))
-    @test_throws "v0" solve(free; N = 20)
+    @test_throws "v0" solve(free; N = 20, display = false)
     @test_throws "v0" autotune(free; N = 20)
-    @test_throws ArgumentError solve(free; N = 20, v0 = 0.5)           # before the initial time
-    @test_throws DimensionMismatch solve(free; N = 20, v0 = [4.0, 5.0])
+    @test_throws ArgumentError solve(free; N = 20, v0 = 0.5, display = false)           # before the initial time
+    @test_throws DimensionMismatch solve(free; N = 20, v0 = [4.0, 5.0], display = false)
     # a solve that ends at a final time that is not after the initial one is an error, with the status of the solver
     prob = CTQuantum.convert_problem(free; N = 20)
     s = CTQuantum.solve_problem(prob; v0 = [5.0], max_iter = 1, substeps = 1, verify = false)
     e = try CTQuantum.build_solution(free, prob, CTQuantum._with(s; v = [1 - 1e-8])) catch err; err end
     @test e isa ErrorException && occursin("max_iter", e.msg) && occursin("not after the initial time", e.msg)
-    r = solve(free; N = 20, v0 = 5.0)
+    r = solve(free; N = 20, v0 = 5.0, display = false)
     @test successful(r)
     @test objective(r) ≈ 1 + T atol = 1e-5
     t = time_grid(r)
@@ -184,7 +184,7 @@ end
     @test p.t == t
     # one control and one variable: a vector and a number, accepted as a start
     @test values(control(r)) isa Vector && variable(r) isa Real
-    @test solve(free; N = 20, u0 = values(control(r)), v0 = variable(r), max_iter = 1) isa Solution
+    @test solve(free; N = 20, u0 = values(control(r)), v0 = variable(r), max_iter = 1, display = false) isa Solution
     @test 1 - abs2(p.q[end][2]) ≈ 1e-3 atol = 1e-6
 end
 
@@ -199,7 +199,7 @@ end
     @test last.t == [4.0] && only(last.q) ≈ p.q[end]
     @test_throws DimensionMismatch propagate(qu, u[1:1, :])
     # the propagation of a result is that of its solve
-    r = solve(qu; N = 12, composition = :strang, substeps = 2, dense_max = 0, max_iter = 5)
+    r = solve(qu; N = 12, composition = :strang, substeps = 2, dense_max = 0, max_iter = 5, display = false)
     @test gate_infidelity(propagate(r).q[end], CNOT) ≈ objective(r) atol = 1e-12
     @test abs(gate_infidelity(propagate_exact(r).q[end], CNOT) - objective(r)) > 1e-9
     p = propagate(r)
@@ -224,7 +224,7 @@ end
         expectation(U(1), [0 0; 0 1]) → min
     end
     @test_logs propagate(constant, ones(1, 4))
-    @test_throws ArgumentError solve(qu; N = 0)
+    @test_throws ArgumentError solve(qu; N = 0, display = false)
     @test_throws "unknown keyword" propagate(qu, u; nonsense = 1)
 end
 
@@ -242,10 +242,10 @@ end
         transfer_infidelity(ψ(4), [0, 1]) → min
     end
     for k in (:_notes, :_model, :_clock, :_note_start, :_kept)
-        @test_throws "unknown option" solve(qs; N = 8, k => nothing)
+        @test_throws "unknown option" solve(qs; N = 8, k => nothing, display = false)
         @test_throws "unknown option" autotune(qs; N = 8, k => nothing)
     end
-    i = @test_logs (:warn, r"MadNLP only") match_mode = :any solve(qs; N = 8, solver = :ipopt, barrier = :monotone)
+    i = @test_logs (:warn, r"MadNLP only") match_mode = :any solve(qs; N = 8, solver = :ipopt, barrier = :monotone, display = false)
     @test startswith(message(i), "Ipopt: ") && occursin("MadNLP only", message(i))
     qe = @def begin
         t ∈ [0, 4], time
@@ -257,21 +257,21 @@ end
         -ones(2) ≤ u(t) ≤ ones(2)
         expectation(ψ(4), Z₁) → min
     end
-    r = solve(qe; N = 8, multistart = 4)
+    r = solve(qe; N = 8, multistart = 4, display = false)
     @test count(h -> haskey(h, :probe), infos(r)[:history]) == 4 && isapprox(objective(r), -0.5; atol = 1e-6)
     a = autotune(qs; N = 8, multistart = 3)
     @test a.lbfgs_init_value === :auto && occursin("each probe", a.rules.lbfgs_init_value)
     @test occursin("1 column,", repr("text/plain", a))
     # u0 = 0: |0⟩ is an eigenstate of the drift, the gradient is zero, and the solver stops at once at infidelity 1
-    rz = @test_logs (:warn, r"converged at the cost of its start") match_mode = :any solve(qs; N = 8, u0 = zeros(2, 8), retry = :none)
+    rz = @test_logs (:warn, r"converged at the cost of its start") match_mode = :any solve(qs; N = 8, u0 = zeros(2, 8), retry = :none, display = false)
     @test successful(rz) && objective(rz) ≈ 1
-    rr = solve(qs; N = 8, u0 = zeros(2, 8))
+    rr = solve(qs; N = 8, u0 = zeros(2, 8), display = false)
     @test haskey(infos(rr)[:history][1], :retry) && objective(rr) < 1e-6
 end
 
 @testset "record of a model" begin
     d = mktempdir()
-    solve(flip(); N = 10, max_iter = 2, substeps = 1, verify = false, record = d)
+    solve(flip(); N = 10, max_iter = 2, substeps = 1, verify = false, record = d, display = false)
     s = read(only(filter(endswith(".json"), readdir(d; join = true))), String)
     for x in ("\"format\":4", "\"criterion\":\"max\"", "expectation(ψ(3)", "\"point\":[\"halfway\"]", "\"input\":[\"drives\"]", "\"initial_time\":1.0")
         @test occursin(x, s)

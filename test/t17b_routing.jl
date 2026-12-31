@@ -108,16 +108,16 @@ end
 @testset "the same solve in each form" begin
     qu = model()
     same(a, b) = iterations(a) == iterations(b) && objective(a) == objective(b) && values(control(a)) == values(control(b))
-    a = solve(qu; N = 8, madnlp_options = (; bound_push = 1e-3, s_max = 100))      # an integer for a real
-    @test same(a, solve(qu, :madnlp, :cpu; grid_size = 8, bound_push = 1e-3, s_max = 100.0))
-    b = solve(qu; N = 8, solver = :ipopt, ipopt_options = (; mu_strategy = "adaptive", linear_solver = "mumps"))
-    @test same(b, solve(qu, :ipopt; N = 8, mu_strategy = "adaptive", linear_solver = "mumps"))
+    a = solve(qu; N = 8, madnlp_options = (; bound_push = 1e-3, s_max = 100), display = false)      # an integer for a real
+    @test same(a, solve(qu, :madnlp, :cpu; grid_size = 8, bound_push = 1e-3, s_max = 100.0, display = false))
+    b = solve(qu; N = 8, solver = :ipopt, ipopt_options = (; mu_strategy = "adaptive", linear_solver = "mumps"), display = false)
+    @test same(b, solve(qu, :ipopt; N = 8, mu_strategy = "adaptive", linear_solver = "mumps", display = false))
     @test successful(a) && successful(b)
     t = autotune(qu, :ipopt; N = 8, mu_strategy = "adaptive")
     @test t.solver === :ipopt && t.ipopt_options == (; mu_strategy = "adaptive")
     # from a solution: as from its controls, and on another grid
-    @test same(solve(qu; N = 8, init = a), solve(qu; N = 8, u0 = values(control(a))))
-    @test successful(solve(qu; N = 16, init = a))
+    @test same(solve(qu; N = 8, init = a, display = false), solve(qu; N = 8, u0 = values(control(a)), display = false))
+    @test successful(solve(qu; N = 16, init = a, display = false))
 end
 
 end

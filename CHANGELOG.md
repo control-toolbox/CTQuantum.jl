@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - `route_to` and `bypass`, those of OptimalControl.jl, are accepted and exported.
   - `grid_size` is another name of `N`, and `init` (or `initial_guess`) gives the start: `(u = ..., v = ...)`, or a
     solution, whose controls are put on the new grid.
+- **`solve` displays its configuration and the log of the solver by default**, as in OptimalControl.jl: `display = false`
+  (or `show_trace = false`) prints nothing but the warnings, as in v0.1.0. `print_level = 0` keeps the configuration only.
 - **`solve` is a method of `CommonSolve.solve`**, the function of OptimalControl.jl.
 
 ## [0.1.0] - 2026-12-28
