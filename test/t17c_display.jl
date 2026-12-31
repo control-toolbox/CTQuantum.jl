@@ -38,7 +38,7 @@ end
     @test iterations(a) == iterations(b) && values(control(a)) == values(control(b))
     @test isempty(first(printed(() -> solve(qu; N = 8, show_trace = false))))
     @test_throws "same option" solve(qu; N = 8, show_trace = false, display = false)
-    @test_throws ArgumentError solve(qu; N = 8, display = 1)
+    @test_throws ArgumentError solve(qu; N = 8, display = "yes")
     for level in (0, MadNLP.ERROR)
         box, _ = printed(() -> solve(qu; N = 8, print_level = level))
         @test occursin("Configuration", box) && !occursin("inf_du", box)
