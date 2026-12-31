@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### ✨ New Features
+
+- **`solve` and `autotune` are called as in OptimalControl.jl.** Every call of v0.1.0 stays valid.
+  - The solver and the device can be given by symbols: `solve(qu, :ipopt)`, `solve(qu, :madnlp, :gpu)`.
+  - The options of MadNLP and Ipopt can be given among the others: `solve(qu, :ipopt; mu_strategy = "adaptive")`.
+    `madnlp_options` and `ipopt_options` are kept.
+  - `route_to` and `bypass`, those of OptimalControl.jl, are accepted and exported.
+  - `grid_size` is another name of `N`, and `init` (or `initial_guess`) gives the start: `(u = ..., v = ...)`, or a
+    solution, whose controls are put on the new grid.
+- **`solve` is a method of `CommonSolve.solve`**, the function of OptimalControl.jl.
+
 ## [0.1.0] - 2026-12-28
 
 ### ✨ New Features

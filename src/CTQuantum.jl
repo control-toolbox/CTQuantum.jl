@@ -4,6 +4,9 @@ module CTQuantum
 using LinearAlgebra, Random
 import OptimalControlModels as OCM
 import OptimalControlModels.Quantum as OCMQuantum
+import CommonSolve
+import CommonSolve: solve                      # the function of OptimalControl.jl: quOC adds a method for its models
+using CTBase.Strategies: RoutedOption, BypassValue, route_to, bypass
 
 # The modeller: the names exported by OptimalControlModels and by its module Quantum are exported again, so that
 # `using CTQuantum` is enough to write a model and solve it.
@@ -36,12 +39,14 @@ include("solve.jl")
 include("record.jl")
 include("trajectory.jl")
 include("solution.jl")
+include("routing.jl")
 include("interface.jl")
 
 using .Layers: analyze_layers, LayerAnalysis
 
 export solve, autotune, propagate, propagate_exact, option_table, solver_reserved_options, gpu_available
 export ResolvedOptions
+export route_to, bypass                        # those of OptimalControl.jl
 
 # the short name of the module
 const quOC = CTQuantum

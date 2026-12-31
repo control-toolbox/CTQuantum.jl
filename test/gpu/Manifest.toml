@@ -156,7 +156,7 @@ version = "0.30.22"
     Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [[deps.CTQuantum]]
-deps = ["ADTypes", "Atomix", "DifferentiationInterface", "FastLapackInterface", "ForwardDiff", "KernelAbstractions", "LinearAlgebra", "NLPModels", "OptimalControlModels", "Random"]
+deps = ["ADTypes", "Atomix", "CTBase", "CommonSolve", "DifferentiationInterface", "FastLapackInterface", "ForwardDiff", "KernelAbstractions", "LinearAlgebra", "NLPModels", "OptimalControlModels", "Random"]
 path = "../.."
 uuid = "c102b6d6-c28e-4a60-9c08-64ea04b25675"
 version = "0.1.0"
@@ -246,6 +246,13 @@ weakdeps = ["SparseArrays"]
 
     [deps.ChainRulesCore.extensions]
     ChainRulesCoreSparseArraysExt = "SparseArrays"
+
+[[deps.CommonSolve]]
+deps = ["PrecompileTools"]
+git-tree-sha1 = "6c389fa857f6ca5a95474b52a52023fd77f24cb7"
+registries = "General"
+uuid = "38540f10-b2f7-11e9-35d8-d573e4eb0ff2"
+version = "0.2.14"
 
 [[deps.CommonSubexpressions]]
 deps = ["MacroTools"]
