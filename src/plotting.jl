@@ -80,8 +80,8 @@ function build_figure(sol::QuantumSolution, description::Symbol...; layout::Symb
     # one cell per initial state, with a curve per level
     populations = map(shown) do (group, style)
         P = _populations(group === :state ? OCM.state(sol) : OCM.costate(sol), T, lev, col)
-        froms = _column_names(qu, col)
-        cells = [cell(Plotting.Panel(T, P[:, :, j]; title = string(group, froms[j]), labels = _kets(qu, lev), style,
+        origins = _column_names(qu, col)
+        cells = [cell(Plotting.Panel(T, P[:, :, j]; title = string(group, origins[j]), labels = _kets(qu, lev), style,
                                      defaults = _CURVE); layout = :group, name = j == length(col) ? axis : "")
                  for j in eachindex(col)]
         _stack(cells)
