@@ -42,6 +42,7 @@ include("trajectory.jl")
 include("solution.jl")
 include("routing.jl")
 include("interface.jl")
+include("plotting.jl")
 
 using .Layers: analyze_layers, LayerAnalysis
 

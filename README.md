@@ -82,6 +82,7 @@ The Hamiltonian does not depend explicitly on time, the time grid is uniform, th
 julia --project -e 'using Pkg; Pkg.test()'                               # about 15 minutes
 QUOC_TEST_GROUP=all julia --project -e 'using Pkg; Pkg.test()'           # with the slow tests
 julia --project=test/gpu test/gpu/runtests_gpu.jl                        # Julia 1.13, on an A100 or later
+julia --project=test/makie test/makie/runtests_makie.jl                  # the plots with Makie
 ```
 
 The code, the tests and the documentation are written with substantial AI assistance (Claude Code), and are reviewed and tested by the maintainer. The gradients are tested against finite differences and automatic differentiation, the propagation against a dense exact one, and the GPU kernels against the CPU.
