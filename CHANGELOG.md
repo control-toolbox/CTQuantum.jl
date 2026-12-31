@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### 📦 Dependencies
+
+- **NLPModelsIpopt 0.12 is supported** alongside 0.11. With 0.12, the residuals of Ipopt are absolute, in the units of
+  the problem, and no longer relative: this is what `infos(sol)[:optimality]` and `infos(sol)[:primal_infeasibility]` then hold.
+
+### ✅ Compatibility
+
+- No breaking change. See the note on the residuals in [BREAKING.md](BREAKING.md).
+
 ## [0.1.1] - 2026-12-31
 
 ### ✨ New Features
