@@ -456,6 +456,16 @@ function _options_page()
     solve(qu; solver = :ipopt, ipopt_options = (; mu_strategy = "adaptive"))    # the same
     ```
 
+    A solver and its options also make an object, which several solves can share:
+
+    ```julia
+    s = quOC.Ipopt(mu_strategy = "adaptive", max_iter = 500)
+    solve(qu; solver = s)
+    ```
+
+    `quOC.MadNLP` and `quOC.Ipopt` keep the defaults of quOC. They are not exported, since the packages of the solvers have the same names.
+    The options of the group [NLP solver](@ref quoc-solve-options-solver) can be given there too.
+
     `solver_reserved_options(:madnlp)` lists the options of MadNLP that quOC sets itself, with the option to use instead.
     Two names are options of both. `callback` is that of quOC: MadNLP's own goes through `madnlp_options`, or
     `callback = route_to(madnlp = ...)`. With Ipopt, `linear_solver` is that of Ipopt when it is a string (`"mumps"`).

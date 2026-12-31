@@ -15,5 +15,6 @@ propagate_exact
 ResolvedOptions
 option_table
 solver_reserved_options
+MadNLP
 gpu_available
 ```
