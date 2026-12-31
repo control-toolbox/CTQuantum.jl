@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
 ### ✨ New Features
 
 - **`plot(sol)`**, with Plots or Makie and the API of OptimalControl.jl: the controls with their bounds
@@ -21,6 +23,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **`solve` displays its configuration and the log of the solver by default**, as in OptimalControl.jl: `display = false`
   (or `show_trace = false`) prints nothing but the warnings, as in v0.1.0. `print_level = 0` keeps the configuration only.
 - **`solve` is a method of `CommonSolve.solve`**, the function of OptimalControl.jl.
+
+### 📚 Documentation
+
+- The preprint on the method is cited by its DOI on Zenodo.
+
+### 📦 Dependencies
+
+- CTBase 0.30.22 and CommonSolve 0.2 are new dependencies; Plots 1 and Makie 0.24 are new weak dependencies.
+
+### ✅ Compatibility
+
+- **No breaking changes**: every call of v0.1.0 stays valid. `solve` now prints its configuration and the log of the
+  solver by default. See [BREAKING.md](BREAKING.md).
 
 ## [0.1.0] - 2026-12-28
 
