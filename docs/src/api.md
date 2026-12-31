@@ -8,7 +8,7 @@ The names below are those of quOC. `using OptimalControl.quOC` also exports the 
 
 ```@docs
 CTQuantum
-solve
+solve(::quModel, ::Symbol...)
 autotune
 propagate
 propagate_exact
