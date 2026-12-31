@@ -36,6 +36,7 @@ using CTQuantum, Test
     println("forward: ", message(() -> solve(own; display = false, N = 8, solver = :ipopt, max_iter = 2, functional_backend = CTQuantum.AutoForwardDiff())))
     println("still: ", loaded())
     println("options: ", message(() -> autotune(qs; N = 8, madnlp_options = (; bound_push = 1e-3))))
+    println("object: ", quOC.MadNLP(tol = 1e-7, bound_push = 1e-3))
     println("misspelt: ", message(() -> autotune(qs; N = 8, multistrat = 3)))
     """
     out = readchomp(`$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`)
@@ -49,5 +50,6 @@ using CTQuantum, Test
     @test occursin(r"largest: .*an infidelity to maximise.*add `using Mooncake`", out)
     @test !occursin(r"still:.*Mooncake", out)
     @test occursin("options: madnlp_options needs the package MadNLP", out)
+    @test occursin("object: quOC.MadNLP(tol = 1.0e-7, bound_push = 0.001)", out)
     @test occursin(r"misspelt: unknown option `multistrat` of solve; did you mean multistart\?.*add `using MadNLP`", out)
 end

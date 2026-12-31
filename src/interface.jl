@@ -88,7 +88,8 @@ solve(qu, :madnlp, :gpu; bound_push = 1e-3)
 
 The symbols `:madnlp`, `:ipopt`, `:cpu` and `:gpu`, in any order, are the options `solver` and `device`. A keyword that is not
 in `option_table()` is an option of the solver, checked with it before the solve; `madnlp_options` and `ipopt_options` take
-the same options as a `NamedTuple`. `route_to(madnlp = value)` says that an option is meant for the solver. `grid_size` is
+the same options as a `NamedTuple`. A solver and its options also make an object, to be used in several solves:
+`solver = quOC.Ipopt(mu_strategy = "adaptive")`. `route_to(madnlp = value)` says that an option is meant for the solver. `grid_size` is
 another name of `N`, and `init` (or `initial_guess`) gives the start: `(u = ..., v = ...)`, or a solution, whose controls are
 put on the new grid.
 
