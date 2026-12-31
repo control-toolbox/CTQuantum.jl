@@ -149,9 +149,12 @@ function _object_options(solver::Symbol, options)
     end
     return NamedTuple(options)
 end
-# `callback`, in an object, is that of the solver
-_for_solver(solver::Symbol, o::NamedTuple) =
-    haskey(o, :callback) ? merge(o, (; callback = RoutedOption(NamedTuple{(solver,)}((o.callback,))))) : o
+# `callback`, in an object, is that of the solver: in madnlp_options, so that the one of quOC can be given to solve as well
+function _for_solver(solver::Symbol, o::NamedTuple)
+    haskey(o, :callback) || return o
+    x = o.callback isa RoutedOption ? _routed(:callback, o.callback, solver) : _unwrap(o.callback)
+    return merge(Base.structdiff(o, NamedTuple{(:callback,)}), NamedTuple{(_solver_key(solver),)}(((; callback = x),)))
+end
 
 # a solver given as an object: its symbol, and its options among those of the call
 function _open_solver!(kw::AbstractDict, order)
@@ -160,11 +163,19 @@ function _open_solver!(kw::AbstractDict, order)
     s isa _Solver || throw(ArgumentError("solver must be :madnlp, :ipopt, quOC.MadNLP(...) or quOC.Ipopt(...), got a value of type $(typeof(s))" *
                                          " (the solvers of OptimalControl.jl have its defaults, not those of quOC)"))
     kw[:solver] = _symbol(s)
-    for (k, x) in pairs(_for_solver(_symbol(s), s.options))
+    options = _for_solver(_symbol(s), s.options)
+    key = _solver_key(_symbol(s))
+    for (k, x) in pairs(options)
+        if k === key && get(kw, key, nothing) isa Union{NamedTuple,AbstractDict}     # the callback of the object, and the options given
+            given = Dict{Symbol,Any}(Symbol(n) => y for (n, y) in pairs(kw[key]))
+            haskey(given, :callback) && throw(ArgumentError("callback is given twice: in $key, and in solver = $s"))
+            kw[key] = merge((; given...), x)
+            continue
+        end
         haskey(kw, k) && throw(ArgumentError("$k is given twice: as an option of solve, and in solver = $s"))
         kw[k] = x
     end
-    return union(order, keys(s.options))
+    return union(order, keys(options))
 end
 
 """

@@ -15,9 +15,16 @@ struct OtherSolver end
     @test route(; solver = quOC.MadNLP())[2] == (; solver = :madnlp)          # no default of its own
     m = quOC.MadNLP(barrier = :monotone, bound_push = 1e-3, print_level = MadNLP.ERROR, callback = MadNLP.SparseCallback)
     @test route(; solver = m)[2] == (; solver = :madnlp, barrier = :monotone, print_level = 0,
-                                     madnlp_options = (; bound_push = 1e-3, callback = MadNLP.SparseCallback))
+                                     madnlp_options = (; callback = MadNLP.SparseCallback, bound_push = 1e-3))
     f = i -> false                                                            # the callback of quOC is given to solve
     @test route(; solver = quOC.MadNLP(tol = 1e-7), callback = f)[2] == (; solver = :madnlp, callback = f, tol = 1e-7)
+    # both callbacks, that of MadNLP in the object
+    c = quOC.MadNLP(callback = MadNLP.SparseCallback)
+    @test route(; solver = c, callback = f)[2] == (; solver = :madnlp, callback = f, madnlp_options = (; callback = MadNLP.SparseCallback))
+    @test route(; solver = quOC.MadNLP(callback = route_to(madnlp = MadNLP.SparseCallback))) == route(; solver = c)
+    @test route(; solver = c, madnlp_options = Dict("s_max" => 90.0))[2].madnlp_options == (; s_max = 90.0, callback = MadNLP.SparseCallback)
+    @test occursin("given twice", message_of(() -> route(; solver = c, madnlp_options = (; callback = MadNLP.DenseCallback))))
+    @test occursin("set by quOC", message_of(() -> quOC.Ipopt(callback = f)))
     @test route(:gpu; solver = s)[2].device === :gpu && route(:ipopt; solver = s) == route(; solver = s)
     @test occursin("given twice", message_of(() -> route(:madnlp; solver = s)))
     @test occursin("given twice", message_of(() -> route(; solver = s, max_iter = 5)))
