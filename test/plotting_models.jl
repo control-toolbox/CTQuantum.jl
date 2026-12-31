@@ -39,6 +39,6 @@ register() = @def begin
     -ones(2) ≤ u(t) ≤ ones(2)
     gate_infidelity(q(1), [i == j for i in 1:16, j in 1:16]) → min
 end
-solution(qu; N = 6) = solve(qu; N, solver = :ipopt, max_iter = 3, print_level = 0)
+solution(qu; N = 6) = solve(qu; N, solver = :ipopt, max_iter = 3, display = false)
 
 end

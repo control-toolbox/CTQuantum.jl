@@ -109,6 +109,75 @@ function _solver_options(solver::Symbol, flat, nested)
     return all
 end
 
+# The explicit mode: the solver and its options in one object, `solver = quOC.Ipopt(...)`, as in OptimalControl.jl. The object
+# holds the options given and no default: those of quOC apply. Not exported, since the packages of the solvers have the names
+abstract type _Solver end
+struct MadNLP <: _Solver
+    options::NamedTuple
+    MadNLP(; options...) = new(_object_options(:madnlp, options))
+end
+struct Ipopt <: _Solver
+    options::NamedTuple
+    Ipopt(; options...) = new(_object_options(:ipopt, options))
+end
+_symbol(::MadNLP) = :madnlp
+_symbol(::Ipopt) = :ipopt
+Base.show(io::IO, s::_Solver) = print(io, "quOC.", nameof(typeof(s)), "(", join(("$k = $(repr(x))" for (k, x) in pairs(s.options)), ", "), ")")
+
+"""
+    quOC.MadNLP(; options...)
+    quOC.Ipopt(; options...)
+
+A solver with its options, given as `solve(qu; solver = quOC.Ipopt(mu_strategy = "adaptive", max_iter = 500))`, and used in as
+many solves as needed. The options are those of the group "NLP solver" of `option_table()`, `print_level`, and those of the
+solver itself; they are checked here when the package of the solver is loaded, and otherwise by `solve`. An option that is not given has the
+default of quOC. The same option in the object and in `solve` is an error. The two names are not exported.
+"""
+MadNLP, Ipopt
+
+const _OBJECT_OPTIONS = Tuple(s.name for s in OPTION_SPECS if s.group == "NLP solver" &&
+                              !(s.name in (:solver, :madnlp_options, :ipopt_options)))
+function _object_options(solver::Symbol, options)
+    for k in keys(options)
+        k in _OBJECT_OPTIONS || k in (:print_level, :callback) || !(k in fieldnames(SolveOptions) || k in (:N, :grid_size, :init, :initial_guess, :show_trace)) ||
+            throw(ArgumentError("$k is not an option of the solver: give it to solve"))
+    end
+    # the names and the values, by the route of the call of `solve`
+    if _solver_loaded(Val(solver))
+        _, o = _route((solver,), pairs(_for_solver(solver, NamedTuple(options))))
+        solve_options(; o...)
+    end
+    return NamedTuple(options)
+end
+# `callback`, in an object, is that of the solver: in madnlp_options, so that the one of quOC can be given to solve as well
+function _for_solver(solver::Symbol, o::NamedTuple)
+    haskey(o, :callback) || return o
+    x = o.callback isa RoutedOption ? _routed(:callback, o.callback, solver) : _unwrap(o.callback)
+    return merge(Base.structdiff(o, NamedTuple{(:callback,)}), NamedTuple{(_solver_key(solver),)}(((; callback = x),)))
+end
+
+# a solver given as an object: its symbol, and its options among those of the call
+function _open_solver!(kw::AbstractDict, order)
+    s = get(kw, :solver, :madnlp)
+    s isa Union{Symbol,AbstractString} && return order
+    s isa _Solver || throw(ArgumentError("solver must be :madnlp, :ipopt, quOC.MadNLP(...) or quOC.Ipopt(...), got a value of type $(typeof(s))" *
+                                         " (the solvers of OptimalControl.jl have its defaults, not those of quOC)"))
+    kw[:solver] = _symbol(s)
+    options = _for_solver(_symbol(s), s.options)
+    key = _solver_key(_symbol(s))
+    for (k, x) in pairs(options)
+        if k === key && get(kw, key, nothing) isa Union{NamedTuple,AbstractDict}     # the callback of the object, and the options given
+            given = Dict{Symbol,Any}(Symbol(n) => y for (n, y) in pairs(kw[key]))
+            haskey(given, :callback) && throw(ArgumentError("callback is given twice: in $key, and in solver = $s"))
+            kw[key] = merge((; given...), x)
+            continue
+        end
+        haskey(kw, k) && throw(ArgumentError("$k is given twice: as an option of solve, and in solver = $s"))
+        kw[k] = x
+    end
+    return union(order, keys(options))
+end
+
 """
 The call `solve(qu, description...; options...)` as `(N, options)`, with the options of `option_table()` only.
 
@@ -124,11 +193,14 @@ function _route(description::Tuple{Vararg{Symbol}}, options)
         startswith(string(k), "_") && throw(ArgumentError("unknown option $k: option_table() lists the options"))
         k in (:discretizer, :modeler) && throw(ArgumentError("$k: $_SHOOTING_ONLY"))
     end
+    order = _open_solver!(kw, order)
     _token!(kw, description, _SOLVERS, :solver)
     _token!(kw, description, _DEVICES, :device)
     given, N = _take!(kw, :N, :grid_size)
     given || (N = DEFAULT_N)
     N isa Integer && !(N isa Bool) || throw(ArgumentError("N must be an integer, got $(repr(N))"))
+    shown, display = _take!(kw, :display, :show_trace)
+    shown && (kw[:display] = display)
     _, init = _take!(kw, :initial_guess, :init)
     start = _init(init, N)
     for k in keys(start)
@@ -136,7 +208,7 @@ function _route(description::Tuple{Vararg{Symbol}}, options)
     end
     solver = get(kw, :solver, :madnlp)
     own, flat = Pair{Symbol,Any}[], Pair{Symbol,Any}[]
-    for k in union(order, (:solver, :device))                # in the order given
+    for k in union(order, (:solver, :device, :display))                # in the order given
         haskey(kw, k) || continue
         x = kw[k]
         mine = k in fieldnames(SolveOptions)
@@ -147,6 +219,7 @@ function _route(description::Tuple{Vararg{Symbol}}, options)
             x = x isa RoutedOption ? _routed(k, x, solver) : _unwrap(x)
         end
         solver === :ipopt && k === :linear_solver && x isa AbstractString && (mine = false)
+        k === :print_level && x isa Enum && (x = Int(string(x) in ("TRACE", "DEBUG", "INFO")))    # a level of MadNLP
         push!(mine ? own : flat, k => x)
     end
     append!(own, pairs(start))

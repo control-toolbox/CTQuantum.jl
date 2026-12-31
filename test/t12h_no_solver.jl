@@ -21,21 +21,22 @@ using CTQuantum, Test
     println("loaded: ", loaded())
     println("autotune: ", autotune(qs; N = 8).solver)
     println("propagate: ", propagate(qs, zeros(1, 8)) !== nothing)
-    println("madnlp: ", message(() -> solve(qs; N = 8)))
-    println("ipopt: ", message(() -> solve(qs; N = 8, solver = :ipopt)))
+    println("madnlp: ", message(() -> solve(qs; display = false, N = 8)))
+    println("ipopt: ", message(() -> solve(qs; display = false, N = 8, solver = :ipopt)))
     @eval import NLPModelsIpopt
-    println("builtin: ", message(() -> solve(qs; N = 8, solver = :ipopt, max_iter = 2)))
+    println("builtin: ", message(() -> solve(qs; display = false, N = 8, solver = :ipopt, max_iter = 2)))
     own = @update qs begin
         abs2(ψ₁(4)) → min, replace
     end
-    println("own: ", message(() -> solve(own; N = 8, solver = :ipopt)))
+    println("own: ", message(() -> solve(own; display = false, N = 8, solver = :ipopt)))
     largest = @update qs begin
         transfer_infidelity(ψ(4), [0, 1]) → max, replace
     end
-    println("largest: ", message(() -> solve(largest; N = 8, solver = :ipopt)))
-    println("forward: ", message(() -> solve(own; N = 8, solver = :ipopt, max_iter = 2, functional_backend = CTQuantum.AutoForwardDiff())))
+    println("largest: ", message(() -> solve(largest; display = false, N = 8, solver = :ipopt)))
+    println("forward: ", message(() -> solve(own; display = false, N = 8, solver = :ipopt, max_iter = 2, functional_backend = CTQuantum.AutoForwardDiff())))
     println("still: ", loaded())
     println("options: ", message(() -> autotune(qs; N = 8, madnlp_options = (; bound_push = 1e-3))))
+    println("object: ", quOC.MadNLP(tol = 1e-7, bound_push = 1e-3))
     println("misspelt: ", message(() -> autotune(qs; N = 8, multistrat = 3)))
     """
     out = readchomp(`$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`)
@@ -49,5 +50,6 @@ using CTQuantum, Test
     @test occursin(r"largest: .*an infidelity to maximise.*add `using Mooncake`", out)
     @test !occursin(r"still:.*Mooncake", out)
     @test occursin("options: madnlp_options needs the package MadNLP", out)
+    @test occursin("object: quOC.MadNLP(tol = 1.0e-7, bound_push = 0.001)", out)
     @test occursin(r"misspelt: unknown option `multistrat` of solve; did you mean multistart\?.*add `using MadNLP`", out)
 end

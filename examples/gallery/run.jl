@@ -60,10 +60,10 @@ function run(name, qu, options)
     # (where the retry applies: stall_window is refused elsewhere)
     # the check of the result is compiled too, since its time counts
     short = (; device = DEVICE, max_iter = 3, substeps = 1, verify = false)
-    solve(qu; options..., short..., verify = true)
-    autotune(qu; options..., device = DEVICE).retry === :multistart && solve(qu; options..., short..., stall_window = 500)
+    solve(qu; options..., display = false, short..., verify = true)
+    autotune(qu; options..., device = DEVICE).retry === :multistart && solve(qu; options..., display = false, short..., stall_window = 500)
     records = haskey(ENV, "QUOC_GALLERY_RECORDS") ? (; record = mkpath(ENV["QUOC_GALLERY_RECORDS"])) : (;)
-    sol = solve(qu; options..., records..., device = DEVICE)
+    sol = solve(qu; options..., display = false, records..., device = DEVICE)
     d = infos(sol)
     time, check = d[:timings][:total], d[:timings][:check]          # of every stage and of the retry, the check included
     v = d[:verification]

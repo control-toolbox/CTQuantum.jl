@@ -70,7 +70,7 @@ end
 end
 
 @testset "solve and propagate on the device" begin
-    sol = solve(chain(5, 4.0); N = 20, v0 = 3.0, device = :gpu, substeps = 2, max_iter = 30)
+    sol = solve(chain(5, 4.0); N = 20, v0 = 3.0, device = :gpu, substeps = 2, max_iter = 30, display = false)
     @test sol isa Solution && infos(sol)[:options].device === :gpu
     for device in (:cpu, :gpu)
         p = propagate(sol; device)

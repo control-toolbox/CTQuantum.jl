@@ -16,7 +16,7 @@ qu = @def begin
     expectation(ψ(2), Z₁) ≥ 0.4, halfway
     transfer_infidelity(ψ(4), [0, 0, 1, 0]) → min
 end
-sol = solve(qu; N = 100)
+sol = solve(qu; N = 100, display = false)
 ```
 
 The time is too short here to reach the target: the bounds and the constraint at half time are active, which makes their multipliers worth reading.
@@ -84,7 +84,7 @@ For the state, these are the populations, the squared moduli of its entries: one
 
 ```@example solution
 plot(sol; layout = :group, control = :norm, label = "N = 100")
-plot!(solve(qu; N = 20); layout = :group, control = :norm, label = "N = 20")
+plot!(solve(qu; N = 20, display = false); layout = :group, control = :norm, label = "N = 20")
 ```
 
 ## What the conditions mean here
