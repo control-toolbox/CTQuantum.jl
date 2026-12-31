@@ -2,7 +2,7 @@
 
 This file lists the breaking changes of CTQuantum.jl, with the code to change. The other changes are in [CHANGELOG.md](CHANGELOG.md).
 
-## Non-breaking note (Unreleased)
+## Non-breaking note (0.1.2)
 
 - **NLPModelsIpopt 0.12 is accepted, and its residuals are absolute.** With Ipopt, `infos(sol)[:optimality]` and
   `infos(sol)[:primal_infeasibility]` are then in the units of the problem, and no longer relative. A multistart compares
