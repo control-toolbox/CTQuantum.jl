@@ -45,6 +45,8 @@ The default, 250, was chosen on problems of duration 50 whose coefficients are a
 | `iterations(sol)` | The iterations of all the solves made |
 | `infos(sol)` | What is specific to quOC, below |
 
+With Plots or Makie loaded, `plot(sol)` draws the controls, and on request the populations of the state, the costate and the multipliers: see [The solution](@ref quoc-solve-solution).
+
 `infos(sol)` is a dictionary. Its main entries:
 
 | Key | Content |

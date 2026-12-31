@@ -96,7 +96,7 @@ plot(sol)
 
 The method and its implementation are described in detail in:
 
-> Caillau, J.-B., & Tinoco, D. (2026). *quOC: optimal control of quantum gates* (Version 0.1). Zenodo. [https://doi.org/10.5281/zenodo.25828865](https://doi.org/10.5281/zenodo.25828865)
+> Caillau, J.-B., & Tinoco, D. (2026). *quOC: optimal control of quantum gates*. Zenodo. [https://doi.org/10.5281/zenodo.25815400](https://doi.org/10.5281/zenodo.25815400)
 
 Please cite it if you use quOC in your work:
 
@@ -105,9 +105,9 @@ Please cite it if you use quOC in your work:
   author = {Caillau, Jean-Baptiste and Tinoco, David},
   title  = {{quOC}: optimal control of quantum gates},
   year   = {2026},
-  note   = {Preprint, version 0.1, Zenodo},
-  doi    = {10.5281/zenodo.25828865},
-  url    = {https://doi.org/10.5281/zenodo.25828865}
+  note   = {Preprint, Zenodo},
+  doi    = {10.5281/zenodo.25815400},
+  url    = {https://doi.org/10.5281/zenodo.25815400}
 }
 ```
 

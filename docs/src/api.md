@@ -18,3 +18,13 @@ solver_reserved_options
 MadNLP
 gpu_available
 ```
+
+`plot` is that of Plots or of Makie, whichever is loaded:
+
+```@meta
+CurrentModule = Base.get_extension(CTQuantum, :CTQuantumPlotsExt)
+```
+
+```@docs
+Plots.plot(::QuantumSolution, ::Symbol...)
+```
