@@ -111,10 +111,19 @@ end
 end
 
 @testset "Plots" begin
+    # without a current plot
+    Plots.closeall()
+    Plots.CURRENT_PLOT.nullableplot = nothing
+    @test length(Plots.plot!(sol).subplots) == 3
     p = Plots.plot(sol; size = (500, 400), color = :red)
     @test p isa Plots.Plot && length(p.subplots) == 3 && p.attr[:size] == (500, 400)
     n = length(p.series_list)
     @test Plots.plot!(p, sol) === p && length(p.series_list) > n
+    # a figure with other cells is refused, and left as it is
+    n = length(p.series_list)
+    @test occursin("3 cell(s)", refused(() -> Plots.plot!(p, sol; layout = :group))) && length(p.series_list) == n
+    @test Plots.plot!(Plots.plot(; size = (700, 300)), sol).attr[:size] == (700, 300)
+    @test Plots.plot!(Plots.plot(; size = (700, 300)), sol; size = (300, 200)).attr[:size] == (300, 200)
     @test length(Plots.plot(sol, :state, :costate, :control, :path, :dual).subplots) == 15
     @test length(Plots.plot(sol, :path; layout = :group).series_list) == 0
     p = Plots.plot()

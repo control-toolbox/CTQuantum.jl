@@ -120,6 +120,15 @@ function _split_keywords(kwargs)
     return figure, (; (k => v for (k, v) in pairs(kwargs) if !(k in _FIGURE_KEYWORDS))...)
 end
 
+# `plot!` adds the curves cell by cell: the figure must have `n` cells, those of `fig`. Checked before anything is drawn
+function _check_cells(fig, n)
+    k = length(Plotting.leaves(fig.root))
+    n == k && return
+    throw(Exceptions.IncorrectArgument("the figure does not have the cells of the solution to add"; got = "a figure with $n cell(s)",
+                                       expected = "$k cell(s)", suggestion = "give plot! the description and the layout with which the figure was made",
+                                       context = "plot! of a quantum solution"))
+end
+
 # ---------------------------------------------------------------------------------
 # Populations
 

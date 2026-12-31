@@ -21,7 +21,10 @@ end
 function Makie.plot!(f::Makie.Figure, sol::QuantumSolution, description::Symbol...; kwargs...)
     figure, backend = CTQuantum._split_keywords(kwargs)
     fig = CTQuantum.build_figure(sol, description...; figure...)
-    return fig === nothing ? f : Plotting.render!(Plotting.MakieBackend(), f, fig; backend...)
+    fig === nothing && return f
+    n = count(x -> x isa Makie.Axis, f.content)
+    n == 0 || CTQuantum._check_cells(fig, n)
+    return Plotting.render!(Plotting.MakieBackend(), f, fig; backend...)
 end
 function Makie.plot!(sol::QuantumSolution, description::Symbol...; kwargs...)
     return Makie.plot!(@something(Makie.current_figure(), Makie.Figure()), sol, description...; kwargs...)

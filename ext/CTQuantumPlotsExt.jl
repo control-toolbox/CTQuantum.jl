@@ -11,7 +11,8 @@ using Plots: Plots
     plot!([p,] sol, description...; ...)
 
 The figure of a solution of a quantum problem, with Plots or Makie. `plot!` adds the curves to the figure `p`, or to the
-current one, for instance to compare two solutions of the same problem.
+current one, for instance to compare two solutions of the same problem: the description and the layout must be those with which
+the figure was made. A figure without any curve is replaced by that of `plot`, and only its size is kept.
 
 `description` is what to draw, the controls by default:
 
@@ -44,12 +45,20 @@ function Plots.plot!(p::Plots.Plot, sol::QuantumSolution, description::Symbol...
     figure, backend = CTQuantum._split_keywords(kwargs)
     fig = CTQuantum.build_figure(sol, description...; figure...)
     fig === nothing && return p
-    isempty(p.series_list) || return Plotting.render!(Plotting.PlotsBackend(), p, fig; backend...)
-    # an empty plot has no cell to draw in: it takes the content of a new one
-    new = Plotting.render(Plotting.PlotsBackend(), fig; backend...)
+    if !isempty(p.series_list)
+        CTQuantum._check_cells(fig, length(p.subplots))
+        return Plotting.render!(Plotting.PlotsBackend(), p, fig; backend...)
+    end
+    # an empty plot has no cell to draw in: it takes the content of a new one, with its own size if it was given one
+    size = get(figure, :size, nothing)
+    size === nothing && p.attr[:size] != Plots.default(:size) && (size = p.attr[:size])
+    new = Plots.plot(sol, description...; kwargs..., size)
     foreach(k -> setfield!(p, k, getfield(new, k)), fieldnames(typeof(p)))
     return p
 end
-Plots.plot!(sol::QuantumSolution, description::Symbol...; kwargs...) = Plots.plot!(Plots.current(), sol, description...; kwargs...)
+function Plots.plot!(sol::QuantumSolution, description::Symbol...; kwargs...)
+    Plots.isplotnull() && return Plots.plot(sol, description...; kwargs...)
+    return Plots.plot!(Plots.current(), sol, description...; kwargs...)
+end
 
 end

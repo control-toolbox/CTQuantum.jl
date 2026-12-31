@@ -18,6 +18,7 @@ axes_of(f) = [a for a in f.content if a isa Axis]
     @test f isa Figure && length(axes_of(f)) == 3
     n = sum(a -> length(a.scene.plots), axes_of(f))
     @test CairoMakie.plot!(f, sol; color = :red) === f && sum(a -> length(a.scene.plots), axes_of(f)) > n
+    @test_throws "3 cell(s)" CairoMakie.plot!(f, sol; layout = :group)
     g = CairoMakie.plot(sol, :state, :costate, :control, :path, :dual)
     @test length(axes_of(g)) == 15
     @test isempty(axes_of(CairoMakie.plot(sol, :path; layout = :group)))
