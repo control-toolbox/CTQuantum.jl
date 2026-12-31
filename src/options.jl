@@ -441,8 +441,26 @@ function _options_page()
     1. `autotune(qu; N, device)` shows what would be used, without solving.
     2. For a short trial: `substeps = 1, verify = false`, a small `max_iter` (below `retry_after` it also disables `retry`) and a `max_time`.
     3. Change one option at a time, and compare `infos(sol)[:options]`, `iterations(sol)` and `infos(sol)[:timings]`.
-    4. The options of MadNLP and Ipopt that are not below go through `madnlp_options` and `ipopt_options`.
-       `solver_reserved_options(:madnlp)` lists those that quOC sets itself, with the option to use instead.
+
+    ## [The options of the solver](@id quoc-solve-options-passthrough)
+
+    A keyword that is not an option of this page is an option of the solver, checked with it before the solve:
+
+    ```julia
+    solve(qu, :ipopt; mu_strategy = "adaptive")
+    solve(qu; solver = :ipopt, ipopt_options = (; mu_strategy = "adaptive"))    # the same
+    ```
+
+    `solver_reserved_options(:madnlp)` lists the options of MadNLP that quOC sets itself, with the option to use instead.
+    Two names are options of both. `callback` is that of quOC: MadNLP's own goes through `madnlp_options`, or
+    `callback = route_to(madnlp = ...)`. With Ipopt, `linear_solver` is that of Ipopt when it is a string (`"mumps"`).
+    `route_to(ipopt = value)` can be written for any option of the solver, as in OptimalControl.jl; `bypass(value)` is
+    accepted too, but skips no check.
+
+    ## Other names
+
+    `grid_size` is `N`. `init`, or `initial_guess`, gives the start: `(u = ..., v = ...)`, which are `u0` and `v0`, or a solution,
+    whose controls are put on the new grid (the mean on each interval).
 
     The descriptions give measurements on the models of `test/models.jl`, from records kept outside the
     repository: B0 and B1 are NV centres of dimension 4 and

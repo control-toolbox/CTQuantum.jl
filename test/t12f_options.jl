@@ -16,9 +16,9 @@ end
     # a comment or a blank line between a docstring and its function detaches it, silently
     # (Base.Docs.hasdoc needs Julia 1.11); an exported name may be documented in a submodule (analyze_layers)
     documented(s) = any(m -> haskey(Base.Docs.meta(m), Base.Docs.Binding(m, s)), (CTQuantum, CTQuantum.Layers))
-    # the names of the modeller are documented there, and quOC is the module itself
+    # the names of the modeller are documented there, route_to and bypass in CTBase, and quOC is the module itself
     own = setdiff(names(CTQuantum), names(CTQuantum.OCM), names(CTQuantum.OCMQuantum))
-    @test filter(s -> !documented(s), setdiff(own, [:quOC])) == Symbol[]
+    @test filter(s -> !documented(s), setdiff(own, [:quOC, :route_to, :bypass])) == Symbol[]
 end
 
 @testset "option_table: every option, one source with SolveOptions" begin

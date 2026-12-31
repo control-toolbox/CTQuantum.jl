@@ -6,11 +6,8 @@ const DEFAULT_N = 250
 
 _maximised(qu::quModel) = OCM.criterion(qu) === :max
 
-# the options of the model as options of the converted problem; the internal keywords of solve_problem are not options
+# the options of the model, as `_route` gives them (routing.jl), as options of the converted problem
 function _problem_options(qu::quModel, prob::quProblem, options)
-    for k in keys(options)
-        startswith(string(k), "_") && throw(ArgumentError("unknown option $k: option_table() lists the options"))
-    end
     kw = Dict{Symbol,Any}(pairs(options))
     haskey(kw, :v0) && kw[:v0] isa Real && (kw[:v0] = [Float64(kw[:v0])])
     if OCM.has_free_final_time(qu)
@@ -49,7 +46,7 @@ function _model_result(qu::quModel, r::SolveResult)
 end
 
 """
-    solve(qu; N = $DEFAULT_N, options...) -> Solution
+    solve(qu, [solver, device]; N = $DEFAULT_N, options...) -> Solution
 
 Solves the quantum optimal control problem `qu`, a model of OptimalControlModels written with `@def` (or with its
 functional interface), for controls that are constant on each of the `N` intervals of a uniform grid.
@@ -81,6 +78,19 @@ The main options; `option_table()` lists them all, as data, and `?CTQuantum.Solv
 - `multistart`: the number of starts tried;
 - `solver`: `:madnlp` or `:ipopt`.
 
+The call has the form of that of OptimalControl.jl:
+
+```julia
+solve(qu, :ipopt; grid_size = 50, mu_strategy = "adaptive")
+solve(qu, :madnlp, :gpu; bound_push = 1e-3)
+```
+
+The symbols `:madnlp`, `:ipopt`, `:cpu` and `:gpu`, in any order, are the options `solver` and `device`. A keyword that is not
+in `option_table()` is an option of the solver, checked with it before the solve; `madnlp_options` and `ipopt_options` take
+the same options as a `NamedTuple`. `route_to(madnlp = value)` says that an option is meant for the solver. `grid_size` is
+another name of `N`, and `init` (or `initial_guess`) gives the start: `(u = ..., v = ...)`, or a solution, whose controls are
+put on the new grid.
+
 The result is a `Solution` of OptimalControlModels, read with its functions: `time_grid(sol)`, `control(sol)`, `state(sol)`,
 `costate(sol)`, `variable(sol)`, `objective(sol)`, `status(sol)`, `successful(sol)`, `iterations(sol)`, `multiplier(sol, label)`.
 `values(control(sol))` has the controls on the intervals, one column each. The state and the costate are computed when they are
@@ -107,7 +117,8 @@ reasons. A constraint on the state is imposed at the nearest instant of the grid
 
 See also `autotune`, `propagate`, `propagate_exact`.
 """
-function solve(qu::quModel; N::Integer = DEFAULT_N, options...)
+function CommonSolve.solve(qu::quModel, description::Symbol...; kwargs...)
+    N, options = _route(description, kwargs)
     notes = String[]
     prob = convert_problem(qu; N, notes)
     r = solve_problem(prob; _problem_options(qu, prob, options)..., _model = model_record(qu), _kept = notes)
@@ -116,15 +127,16 @@ function solve(qu::quModel; N::Integer = DEFAULT_N, options...)
 end
 
 """
-    autotune(qu; N = $DEFAULT_N, device = :cpu, options...) -> ResolvedOptions
+    autotune(qu, [solver, device]; N = $DEFAULT_N, options...) -> ResolvedOptions
 
-The options that `solve(qu; N, device, options...)` would use on this machine, without solving: every `:auto` is replaced by
+The options that `solve`, called in the same way, would use on this machine, without solving: every `:auto` is replaced by
 what is chosen, and `rules` gives the reason of each choice. The result is read as a `NamedTuple` (`a.barrier`,
 `a.rules.barrier`) and displayed as a table. `infos(sol)[:options]` has the same fields after a solve.
 """
-function autotune(qu::quModel; N::Integer = DEFAULT_N, device = :cpu, options...)
+function autotune(qu::quModel, description::Symbol...; kwargs...)
+    N, options = _route(description, kwargs)
     prob = convert_problem(qu; N)
-    return _model_options(qu, autotune(prob; device, _problem_options(qu, prob, options)...))
+    return _model_options(qu, autotune(prob; _problem_options(qu, prob, options)...))
 end
 
 # the problem of the propagation of the controls u, with the state stored at every instant or at the end only
