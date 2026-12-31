@@ -123,22 +123,40 @@ end
 # that did not differ: CTQuantum rejects it. `LS === nothing`: the linear solver is not known yet (`solve_options`), the
 # keys of both linear solvers that CTQuantum uses are accepted; the precise check runs when the solver is called.
 const _MADNLP_PRIMARY_KEYS = (:tol, :linear_solver, :callback, :kkt_system)
-function _madnlp_known_keys(LS = nothing, iterator = nothing)
-    ks = Set{Symbol}(_MADNLP_PRIMARY_KEYS)
+_madnlp_known_keys(LS = nothing, iterator = nothing) = union!(Set{Symbol}(_MADNLP_PRIMARY_KEYS), keys(_madnlp_types(LS, iterator)))
+# these keys, but the primary ones that are in no structure, with the type of their value
+function _madnlp_types(LS = nothing, iterator = nothing)
+    types = Dict{Symbol,Any}()
+    add!(T) = foreach(k -> types[k] = fieldtype(T, k), fieldnames(T))
     # the refinement options are those of the iterator MadNLP builds (`default_options(iterator, tol)`), Richardson
     # unless `madnlp_options` sets `iterator`
     it = iterator === nothing ? MadNLP.RichardsonOptions : typeof(MadNLP.default_options(iterator, 1e-8))
-    union!(ks, fieldnames(MadNLP.MadNLPOptions), fieldnames(it))
+    add!(MadNLP.MadNLPOptions isa UnionAll ? MadNLP.MadNLPOptions{Float64} : MadNLP.MadNLPOptions)
+    add!(it)
     for L in (LS === nothing ? (MadNLP.LDLSolver, MadNLP.MumpsSolver) : (LS,))
-        union!(ks, fieldnames(typeof(MadNLP.default_options(L))))
+        add!(typeof(MadNLP.default_options(L)))
     end
-    return ks
+    return types
+end
+# the values, converted to the type of the option as MadNLP 0.12 does (MadNLP 0.11 refuses an integer for a real): a value
+# that cannot be is an error here, and not a MethodError of MadNLP once the solve has started
+function _madnlp_values(d::AbstractDict, types)
+    out = Dict{Symbol,Any}(d)
+    for k in sort!(collect(keys(d)))
+        v, T = d[k], get(types, k, Any)
+        v isa T && continue
+        T === Module && v isa AbstractString && continue        # MadNLP reads the name of a module
+        x = T <: Real && v isa Real || T <: Enum && v isa Integer ? (try; Some(T(v)); catch; nothing; end) : nothing
+        x === nothing && throw(ArgumentError("madnlp_options: `$k` = $(repr(v)) is not a value of this option of MadNLP, of type $T"))
+        out[k] = something(x)
+    end
+    return out
 end
 function _check_madnlp_keys(d::AbstractDict, LS = nothing)
     it = get(d, :iterator, nothing)
     known = _madnlp_known_keys(LS, it)
     bad = sort!([k for k in keys(d) if !(k in known)])
-    isempty(bad) && return d
+    isempty(bad) && return _madnlp_values(d, _madnlp_types(LS, it))
     k = first(bad)
     if LS !== nothing && k in _madnlp_known_keys(nothing, it)
         throw(ArgumentError("madnlp_options: `$k` is an option of the other linear solver, not of $(nameof(LS)) " *

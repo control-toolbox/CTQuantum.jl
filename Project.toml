@@ -6,6 +6,8 @@ authors = ["jbc <jean-baptiste.caillau@univ-cotedazur.fr>"]
 [deps]
 ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
 Atomix = "a9b6321e-bd34-4604-b9c9-b65b8de01458"
+CTBase = "54762871-cc72-4466-b8e8-f6c8b58076cd"
+CommonSolve = "38540f10-b2f7-11e9-35d8-d573e4eb0ff2"
 DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
 FastLapackInterface = "29a986be-02c6-4525-aec4-84b980013641"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
@@ -29,7 +31,9 @@ CTQuantumMadNLPExt = "MadNLP"
 [compat]
 ADTypes = "1.24"
 Atomix = "1"
+CTBase = "0.30.22"
 CUDA = "6"
+CommonSolve = "0.2"
 DifferentiationInterface = "0.7.22"
 FastLapackInterface = "2.1"
 ForwardDiff = "1.4"

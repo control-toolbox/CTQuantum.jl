@@ -6,10 +6,19 @@ sol = solve(qu; N = 250, options...)
 
 `qu` is the [model](@ref quoc-problem) and `N` the number of intervals on which the controls are constant. The [options](@ref quoc-solve-options) are all keywords, and the defaults are meant to work.
 
+The solver and the device can also be given by symbols, in any order, and the options of the solver among the others, as in OptimalControl.jl:
+
+```julia
+solve(qu, :ipopt; N = 100, mu_strategy = "adaptive")
+solve(qu, :madnlp, :gpu; N = 100, bound_push = 1e-3)
+```
+
+See [The options of the solver](@ref quoc-solve-options-passthrough) for the rule.
+
 ## What it does
 
 1. The model is checked and converted, and the Hamiltonian is split into layers of commuting terms.
-2. An interior point solver, MadNLP or Ipopt, minimises the cost over the controls and the variable, from a random smooth start or from `u0` and `v0`.
+2. An interior point solver, MadNLP or Ipopt, minimises the cost over the controls and the variable, from a random smooth start, or from the one given by `init`, or by `u0` and `v0`.
 3. The result is verified: the controls are propagated with more accuracy. If the gap is above `refine_tol`, the number of steps per interval is doubled and the solve goes on from where it was. This check is a part of the solve, since it decides whether the solve stops.
 4. If the cost is an infidelity, the only constraints are bounds, and the solver did not converge (or converged where it started), other random starts are tried (`retry`), and the attempt with the lower cost is kept.
 
