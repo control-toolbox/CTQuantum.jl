@@ -52,7 +52,7 @@ end
     # the two shared names
     f = s -> false
     @test route(; callback = f)[2] == (; callback = f)
-    @test route(; callback = route_to(madnlp = 1))[2] == (; madnlp_options = (; callback = 1))
+    @test route(; callback = route_to(madnlp = MadNLP.SparseCallback))[2] == (; madnlp_options = (; callback = MadNLP.SparseCallback))
     @test route(:ipopt; linear_solver = "mumps")[2] == (; solver = :ipopt, ipopt_options = (; linear_solver = "mumps"))
     @test route(; solver = :ipopt, linear_solver = :ldl)[2] == (; solver = :ipopt, linear_solver = :ldl)
     @test route(; linear_solver = :mumps)[2] == (; linear_solver = :mumps)
@@ -68,7 +68,16 @@ end
     @test occursin("did you mean bound_push?", message_of(() -> route(; bund_push = 1e-3)))
     @test occursin("max_time = ...", message_of(() -> route(; max_wall_time = 3.0)))
     @test occursin("set by quOC", message_of(() -> route(; hessian_approximation = 1)))
-    @test occursin("write \"adaptive\"", message_of(() -> route(:ipopt; mu_strategy = :adaptive)))
+    # a wrong value of an option that exists is not an unknown option
+    for (s, kw, text) in ((:ipopt, (; mu_strategy = :adaptive), "write \"adaptive\""), (:ipopt, (; mu_strategy = "sometimes"), "mu_strategy"),
+                          (:madnlp, (; bound_push = "small"), "not a value of this option"))
+        m = message_of(() -> route(s; kw...))
+        @test occursin(text, m) && !occursin("unknown", m) && !occursin("_options", m)
+    end
+    @test_throws ArgumentError CTQuantum.solve_options(; madnlp_options = (; max_soc = 1.5))
+    E = Base.get_extension(CTQuantum, :CTQuantumMadNLPExt)
+    @test E._check_madnlp_keys(Dict{Symbol,Any}(:s_max => 100, :max_soc => 2)) == Dict(:s_max => 100.0, :max_soc => 2)
+    @test E._check_madnlp_keys(Dict{Symbol,Any}(:s_max => 100))[:s_max] isa Float64
     m = message_of(() -> route(; madnlp_options = (; bund_push = 1), bound_push = 1e-3))
     @test startswith(m, "madnlp_options: `bund_push`")          # the fault is in madnlp_options, and said so
     @test occursin("solver must be", message_of(() -> route(; solver = :knitro, bound_push = 1)))
@@ -99,8 +108,8 @@ end
 @testset "the same solve in each form" begin
     qu = model()
     same(a, b) = iterations(a) == iterations(b) && objective(a) == objective(b) && values(control(a)) == values(control(b))
-    a = solve(qu; N = 8, madnlp_options = (; bound_push = 1e-3))
-    @test same(a, solve(qu, :madnlp, :cpu; grid_size = 8, bound_push = 1e-3))
+    a = solve(qu; N = 8, madnlp_options = (; bound_push = 1e-3, s_max = 100))      # an integer for a real
+    @test same(a, solve(qu, :madnlp, :cpu; grid_size = 8, bound_push = 1e-3, s_max = 100.0))
     b = solve(qu; N = 8, solver = :ipopt, ipopt_options = (; mu_strategy = "adaptive", linear_solver = "mumps"))
     @test same(b, solve(qu, :ipopt; N = 8, mu_strategy = "adaptive", linear_solver = "mumps"))
     @test successful(a) && successful(b)

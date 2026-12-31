@@ -86,21 +86,25 @@ function _solver_options(solver::Symbol, flat, nested)
         haskey(given, k) && throw(ArgumentError("$k is given twice: as an option of solve, and in $key"))
     end
     all = merge((; given...), (; flat...))
+    near(k) = (n = [string(o) for o in (:N, fieldnames(SolveOptions)...) if _near_key(string(k), string(o))];
+               isempty(n) ? "." : "; did you mean $(join(n, ", "))?")
     try
-        set = solver_reserved_options(solver)
-        d = _passthrough(all, key, set)
+        d = _passthrough(all, key, solver_reserved_options(solver))
+        if !_solver_loaded(Val(solver))
+            k, package = first(first(flat)), _SOLVER_PACKAGE[solver]
+            throw(ArgumentError("unknown option `$k` of solve$(near(k)) If it is an option of $(_solver_name(solver)), it needs the package " *
+                                "$package, which is not loaded: add `using $package`"))
+        end
         _check_solver_keys(Val(solver), solver === :ipopt ? _check_ipopt_values(d) : d)
     catch e
         e isa ArgumentError || rethrow()
-        # the option at fault, when it is one of those given to solve: the message is about solve, and the name is
-        # compared with the options of quOC as well
-        bad = findfirst(p -> occursin("`$(first(p))`", e.msg), flat)
+        # the option at fault, when it is one of those given to solve: the message is about solve, and a name that the
+        # solver does not know is compared with the options of quOC as well
+        bad = startswith(e.msg, "$key: ") ? findfirst(p -> occursin("`$(first(p))`", e.msg), flat) : nothing
         bad === nothing && rethrow()
-        k = first(flat[bad])
-        haskey(solver_reserved_options(solver), k) && throw(ArgumentError(chopprefix(e.msg, "$key: ")))
-        near = [string(n) for n in (:N, fieldnames(SolveOptions)...) if _near_key(string(k), string(n))]
-        throw(ArgumentError("unknown option `$k` of solve" * (isempty(near) ? "" : "; did you mean $(join(near, ", "))?") *
-                            " Not an option of $(_solver_name(solver)) either: " * chopprefix(e.msg, "$key: ")))
+        k, text = first(flat[bad]), chopprefix(e.msg, "$key: ")
+        occursin(r"is not an option of MadNLP|not a valid option", text) || throw(ArgumentError(text))
+        throw(ArgumentError("unknown option `$k` of solve$(near(k)) Not an option of $(_solver_name(solver)) either: $text"))
     end
     return all
 end
