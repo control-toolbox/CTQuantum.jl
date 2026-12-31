@@ -201,7 +201,7 @@ _attempt_rank(r, tol) = _solved(r.status) || r.primal <= tol ? (0, _nan_inf(r.f)
 
 # one solve of the NLP by the solver of the options, from (x0, y0, zL0, zU0); without `clock`
 # (benches, tests), the clock starts now with the max_time of `o`
-_new_clock(o::SolveOptions) = (t = time(); (t0 = t, deadline = t + o.max_time))
+_new_clock(o::SolveOptions; log = nothing) = (t = time(); (; t0 = t, deadline = t + o.max_time, log))
 _run_solver(nlp::quNLPModel, o::SolveOptions, warm) = _run_solver(nlp, o, warm, _new_clock(o))
 function _run_solver(nlp::quNLPModel, o::SolveOptions, warm, clock)
     r0 = _start_at_target(nlp, o, warm)
@@ -305,6 +305,7 @@ function _second_solve(nlp::quNLPModel, o::SolveOptions, st, clock)
     x0 = copy(nlp.meta.x0)
     copyto!(nlp.meta.x0, st.x)
     ow = _second_options(o, st)
+    _say(clock, "Second solve, from the point where the solver stopped, which meets the constraints")
     try
         return _run_solver(nlp, ow, nothing, clock)
     finally
@@ -400,20 +401,22 @@ the same without solving and `option_table()` lists every option. `exact_check =
 returned, once, with the exact propagation.
 """
 function solve_problem(prob::quProblem; _clock = nothing, _notes = nothing, _model = nothing, _note_start::Bool = true,
-                       _kept = nothing, kwargs...)
+                       _kept = nothing, _log = nothing, kwargs...)
     # `_clock` (internal): the start and the deadline of the outermost solve (option max_time), passed to the
     # inner solves of the retry and of multistart. `_notes` (internal): the warnings about the result, which an inner
     # solve leaves to the outermost one, so that only those about the result returned are shown. `_model` (internal): what
     # the run record says of the model of OptimalControlModels. `_note_start` (internal): false for the continuation of
     # multistart, whose start is a solution already (no note when it converges where it started). `_kept` (internal): a
-    # vector that gets the warnings shown
+    # vector that gets the warnings shown. `_log` (internal): given by `solve`, to display the solve (display.jl)
     o = solve_options(; kwargs...)
     _check_solver(o)
     all(f -> f isa Functional, (prob.g, (pt.d for pt in prob.points)...)) || _check_functional_backend(o.functional_backend)
     _check_device(prob, o)
     _check_start(prob, o)
     _check_stall(prob, o)
-    clock = _clock === nothing ? _new_clock(o) : _clock
+    shown = _log !== nothing && o.display
+    clock = _clock === nothing ? _new_clock(o; log = shown && o.print_level > 0 ? _log : nothing) : _clock
+    shown && _display_configuration(prob, o, keys(kwargs), _log)
     notes = _notes === nothing ? String[] : _notes
     _notes === nothing && o.solver === :ipopt && (ign = filter(k -> getfield(o, k) !== :auto, _MADNLP_ONLY); !isempty(ign)) &&
         push!(notes, "solver = :ipopt: " * join(ign, ", ") * " (MadNLP only) not used; see ipopt_options for the options of Ipopt")
@@ -541,6 +544,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
             firststage = warm === nothing && doublings == 0
             firststage && !warmstart && _warm_start(prob, o, nlp) && (warmstart = true)
             ow = warmstart && firststage ? _set(o; mu_init = _WARM_MU_INIT) : o
+            warm === nothing || _say(clock, "Refinement: $s substeps per interval, from the solution found")
             ts = @elapsed st = try
                 _run_solver(nlp, ow, warm, clock)
             catch e
@@ -585,6 +589,7 @@ function _solve(prob::quProblem, o::SolveOptions, clock, notes, check_start::Boo
                 # a warm-started refinement that throws or does not converge (seen once with Ipopt,
                 # Error_In_Step_Computation near the optimum, depending on rounding): once more from
                 # the primal values of the previous solution only
+                _say(clock, "The refinement once more, without the multipliers")
                 ts += @elapsed st = try
                     _run_solver(nlp, o, nothing, clock)
                 catch e
@@ -773,6 +778,7 @@ function _solve_retry(prob::quProblem, o::SolveOptions, clock, notes; kwargs...)
         append!(notes, n1)
         return done || solved ? r1 : _mark_stopped(r1, :max_time)
     end
+    _shown_log(clock) === nothing || _say(clock, "Retry: the solve ended $(r1.status) at the cost $(_say_cost(clock, r1.g)); other starts are tried")
     r2 = solve_problem(prob; kwargs..., _clock = clock, _notes = n2, retry = :none, u0 = nothing, multistart = o.retry_multistart)
     rank(r) = _attempt_rank((; r.status, primal = r.primal_infeasibility, f = r.g), o.tol)
     kept = rank(r2) < rank(r1) ? 2 : 1
@@ -797,13 +803,15 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
     sp = o.substeps === :auto ? 1 : o.substeps
     probes = SolveResult[]
     stop = :none
+    _say(clock, "Up to $(o.multistart) starts, $(o.multistart_iter) iterations at most each:")
     for k in 0:o.multistart-1
         k > 0 && time() >= clock.deadline && (stop = :max_time; break)
         # the variable: from the seed as well after the first probe, when it is not given
         vk = k > 0 && o.v0 === nothing ? (; v0 = _drawn_variable(prob.vlo, prob.vup, Xoshiro(o.seed + k))) : (;)
-        r = solve_problem(prob; kwargs..., vk..., _clock = clock, _notes = String[], multistart = 1, seed = o.seed + k,
+        r = solve_problem(prob; kwargs..., vk..., _clock = _quiet(clock), _notes = String[], multistart = 1, seed = o.seed + k,
                           max_iter = o.multistart_iter, substeps = sp, verify = false)
         push!(probes, r)
+        _say_probe(clock, r, k + 1, o.multistart, o.seed + k)
         _stopped(r.status) && (stop = r.status; break)
         r.status === :target && break
         # the threshold is for a cost that goes to zero: a built-in infidelity (an energy or the opposite of a cost to
@@ -838,6 +846,7 @@ function _solve_multistart(prob::quProblem, o::SolveOptions, clock, notes; kwarg
         vals = merge(vals, (; max_iter = o.max_iter, verify = o.verify))
         return _mark_stopped(_with_options(r, vals, (; multistart = rule * "; stopped before the continuation (the result is the best probe)")), stop)
     end
+    _say(clock, "From the best start:")
     r = solve_problem(prob; kwargs..., _clock = clock, _notes = notes, _note_start = false, multistart = 1, u0 = best.u, v0 = best.v,
                       barrier = _second_barrier(o), mu_init = _WARM_MU_INIT)
     # the best probe was at g_target and no solver ran after it: its multipliers and optimality

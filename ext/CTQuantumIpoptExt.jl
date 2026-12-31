@@ -2,7 +2,7 @@
 options are in `src/solve.jl`."""
 module CTQuantumIpoptExt
 
-using CTQuantum: CTQuantum, SolveOptions, quNLPModel, _UserCallback, _ipopt_passthrough, _wall_kw
+using CTQuantum: CTQuantum, SolveOptions, quNLPModel, _UserCallback, _ipopt_passthrough, _solver_prints, _wall_kw
 using NLPModelsIpopt: NLPModelsIpopt
 
 CTQuantum._solver_loaded(::Val{:ipopt}) = true
@@ -48,13 +48,14 @@ CTQuantum._check_solver_keys(::Val{:ipopt}, d) = _check_ipopt_keys(d)
 function CTQuantum._run_once(::Val{:ipopt}, nlp::quNLPModel, o::SolveOptions, warm, clock; z, stall::Int = 0)
     user = o.callback === nothing && o.g_target === nothing ? nothing : _UserCallback(o, clock.t0)
     kw = warm === nothing ? (;) : (; x0 = warm.x, y0 = warm.y, zL0 = warm.zL, zU0 = warm.zU)
+    flush(stdout)                                                # Ipopt prints from C
     ckw = user === nothing ? (;) : (; callback = user)
     st = NLPModelsIpopt.ipopt(nlp; _ipopt_passthrough(o)..., _wall_kw(clock)..., ckw...,
                               hessian_approximation = "limited-memory", limited_memory_max_history = o.lbfgs_history,
                               limited_memory_initialization = string(o.lbfgs_init),
                               tol = o.tol, acceptable_tol = o.tol, acceptable_iter = 1_000_000, max_iter = o.max_iter,
                               mu_init = o.mu_init, bound_mult_init_val = z,
-                              print_level = o.print_level == 0 ? 0 : 5, kw...)
+                              print_level = _solver_prints(o, clock) ? 5 : 0, kw...)
     status = st.status === :first_order ? :converged : st.status === :user ? :user_stop : st.status
     user !== nothing && user.stopped[] && (status = :user_stop)
     user !== nothing && user.reached[] && (status = :target)

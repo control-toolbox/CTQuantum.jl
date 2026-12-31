@@ -21,14 +21,14 @@ function chain(p; tf)
     end
 end
 
-trapped = solve(chain(3; tf = 10); N = 50, retry = :none)
+trapped = solve(chain(3; tf = 10); N = 50, retry = :none, display = false)
 (status(trapped), objective(trapped))
 ```
 
 Give a target, and `successful(sol)` means solved. With an infidelity and no constraint other than bounds, `solve` then tries other starts when the first one misses the target:
 
 ```@example failures
-rescued = solve(chain(3; tf = 10); N = 50, g_target = 1e-8)
+rescued = solve(chain(3; tf = 10); N = 50, g_target = 1e-8, display = false)
 (status(rescued), objective(rescued))
 ```
 

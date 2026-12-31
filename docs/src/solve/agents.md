@@ -8,7 +8,7 @@ This page is for a program, or a language model, that writes and calls quOC on i
 2. All the options are in `option_table()`, as data: name, default, values allowed, group, description. A wrong name or value is an `ArgumentError` that says what is allowed, also for a start `u0` or `v0` outside the bounds and for an option of MadNLP or Ipopt that the solver does not know; a start of a wrong size is a `DimensionMismatch`. No option is needed for a first call.
 3. A call always ends with a `Solution` or with an error. A solve that fails is not an error: read `status(sol)`. The only exception is a free final time that ends at or before the initial one: give it a lower bound strictly after the initial time in the model.
 4. **Success is `successful(sol) && infos(sol)[:verification].g_exact ≤ target`**, with the target you need, or `≥ target` for a cost to maximise. With `g_target`, `successful(sol)` is enough.
-5. `print_level = 0` by default: nothing is printed except warnings.
+5. `display = true` by default: the configuration and the log of the solver are printed. Give `display = false`: only the warnings are left.
 
 ```@example agents
 using OptimalControl.quOC, MadNLP
@@ -19,7 +19,7 @@ first(option_table(), 2)
 
 1. Write the model. If `solve` refuses it, the error lists what to change.
 2. `autotune(qu; N, device)` shows the choices without solving: an error in the model or in an option appears here, at a low cost: `autotune` runs the same checks as `solve`.
-3. First call: `solve(qu; N, g_target, max_time)`. Always give `max_time`, in seconds, and `g_target` when the infidelity needed is known.
+3. First call: `solve(qu; N, g_target, max_time, display = false)`. Always give `max_time`, in seconds, and `g_target` when the infidelity needed is known.
 4. Read `status(sol)`, and act:
 
 | `status` | Next call |
@@ -45,7 +45,7 @@ qu = @def begin
     gate_infidelity(q(10), CNOT) → min
 end
 
-sol = solve(qu; N = 50, g_target = 1e-8, max_time = 300)
+sol = solve(qu; N = 50, g_target = 1e-8, max_time = 300, display = false)
 (; success = successful(sol), status = status(sol), cost = infos(sol)[:verification].g_exact, iterations = iterations(sol))
 ```
 

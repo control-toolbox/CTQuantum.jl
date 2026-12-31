@@ -30,7 +30,7 @@ cnot(; tf = 10.0) = @def begin
     gate_infidelity(q(tf), CNOT) → min
 end
 
-sol = solve(cnot(); N = 50)
+sol = solve(cnot(); N = 50, display = false)
 display(sol)
 
 @show successful(sol) objective(sol) size(values(control(sol)))
@@ -41,29 +41,29 @@ svg_plot(joinpath(figures, "cnot.svg"), stairs(sol);
 
 section("2. Checking the result")
 
-coarse = solve(cnot(); N = 5, substeps = 1)
+coarse = solve(cnot(); N = 5, substeps = 1, display = false)
 exact(sol) = infos(sol)[:verification].g_exact
 @show successful(coarse) infos(coarse)[:refined] objective(coarse) exact(coarse)
 
 for s in (2, 4, 8)
-    local sol = solve(cnot(); N = 5, substeps = s)
+    local sol = solve(cnot(); N = 5, substeps = s, display = false)
     @printf("s = %d   model %9.1e   exact %9.1e\n", s, objective(sol), exact(sol))
 end
 
-auto = solve(cnot(); N = 5)
+auto = solve(cnot(); N = 5, display = false)
 @show infos(auto)[:substeps] infos(auto)[:refined] exact(auto)
 
 section("3. Constraints")
 
 with_amplitudes(qu) = @update qu [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ Ω^2*ones(2), amplitudes
 
-limited = solve(with_amplitudes(cnot()); N = 50)
+limited = solve(with_amplitudes(cnot()); N = 50, display = false)
 amplitudes(sol) = maximum(infos(sol)[:constraints][:amplitudes])
 @show successful(limited) objective(limited) amplitudes(limited)
 
 section("3. Minimum time")
 
-start = solve(with_amplitudes(cnot(; tf = 8.0)); N = 50, u0 = values(control(limited)), g_target = 1e-8)
+start = solve(with_amplitudes(cnot(; tf = 8.0)); N = 50, u0 = values(control(limited)), g_target = 1e-8, display = false)
 @show successful(start) objective(start) amplitudes(start)
 
 fastest = @def begin
@@ -80,7 +80,7 @@ fastest = @def begin
     tf → min
 end
 
-quick = [solve(fastest; N = 50, solver, u0 = values(control(start)), v0 = 8.0) for solver in (:madnlp, :ipopt)]
+quick = [solve(fastest; N = 50, solver, u0 = values(control(start)), v0 = 8.0, display = false) for solver in (:madnlp, :ipopt)]
 for sol in quick
     @printf("%-6s  %s   T = %.3f   infidelity %.2e\n", infos(sol)[:options].solver, status(sol), final_time(sol),
             only(infos(sol)[:constraints][:target]))
@@ -111,10 +111,10 @@ end
 report(sol) = @printf("%s  infidelity %.1e   %d iterations   %.1f s\n",
                     status(sol), exact(sol), iterations(sol), infos(sol)[:timings][:total])
 
-solve(chain(4); N = 100, seed = 2, g_target = 1e-8)                  # compiles: not timed
+solve(chain(4); N = 100, seed = 2, g_target = 1e-8, display = false)                  # compiles: not timed
 for p in (4, 6, 8)
     print("p = $p  ")
-    report(solve(chain(p); N = 100, seed = 2, g_target = 1e-8))
+    report(solve(chain(p); N = 100, seed = 2, g_target = 1e-8, display = false))
 end
 
 if Base.find_package("CUDA") !== nothing
@@ -123,10 +123,10 @@ end
 
 if gpu_available()
     println(CUDA.name(CUDA.device()))
-    solve(chain(4); N = 100, device = :gpu, seed = 2, g_target = 1e-8)
+    solve(chain(4); N = 100, device = :gpu, seed = 2, g_target = 1e-8, display = false)
     for p in (4, 6, 8)
         print("p = $p  ")
-        report(solve(chain(p); N = 100, device = :gpu, seed = 2, g_target = 1e-8))
+        report(solve(chain(p); N = 100, device = :gpu, seed = 2, g_target = 1e-8, display = false))
     end
 else
     println("no GPU: the GPU part is skipped")
@@ -140,17 +140,17 @@ println()
 
 section("5. When a solve does not converge")
 
-trapped = solve(chain(3; tf = 10.0); N = 50, retry = :none)
+trapped = solve(chain(3; tf = 10.0); N = 50, retry = :none, display = false)
 @show status(trapped) objective(trapped)
 
-rescued = solve(chain(3; tf = 10.0); N = 50, g_target = 1e-8)
+rescued = solve(chain(3; tf = 10.0); N = 50, g_target = 1e-8, display = false)
 @show status(rescued) objective(rescued)
 for h in infos(rescued)[:history]
     println(h)
 end
 
 durations = 4.0:0.5:8.0
-least = [exact(solve(cnot(; tf); N = 50)) for tf in durations]
+least = [exact(solve(cnot(; tf); N = 50, display = false)) for tf in durations]
 for (tf, g) in zip(durations, least)
     @printf("tf = %.1f   infidelity %.1e\n", tf, g)
 end

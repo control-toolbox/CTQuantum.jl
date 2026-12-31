@@ -38,7 +38,7 @@ end
         extra = s.name === :verify ? (; substeps = 1) : (;)        # substeps = :auto needs verify
         @test solve_options(; extra..., s.name => a) isa SolveOptions
     end
-    @test length(t) == 51
+    @test length(t) == 52
 end
 
 @testset "checks of the new options" begin

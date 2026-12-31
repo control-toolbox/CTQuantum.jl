@@ -16,7 +16,7 @@ qu = @def begin
     expectation(ψ(2), Z₁) ≥ 0.4, halfway
     transfer_infidelity(ψ(4), [0, 0, 1, 0]) → min
 end
-sol = solve(qu; N = 100)
+sol = solve(qu; N = 100, display = false)
 ```
 
 The time is too short here to reach the target: the bounds and the constraint at half time are active, which makes their multipliers worth reading.

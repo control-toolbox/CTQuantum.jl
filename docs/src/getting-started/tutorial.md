@@ -28,7 +28,7 @@ cnot(tf) = @def begin
     gate_infidelity(q(tf), CNOT) → min
 end
 
-sol = solve(cnot(10); N = 50)
+sol = solve(cnot(10); N = 50, display = false)
 ```
 
 Read first whether the solve is successful, and the objective. The solver converged, and the cost, here the infidelity ``1 - \lvert \mathrm{Tr}(V^* q) \rvert^2 / 16`` between the target ``V`` and the gate ``q`` obtained, is zero up to rounding. Almost all the time of a first call is compilation.
@@ -45,7 +45,7 @@ controls(sol)
 On each interval, `solve` multiplies small gates, one per group of terms, instead of computing the exponential of the whole Hamiltonian. This is fast, but approximate. The solver therefore minimises the infidelity of a *model* of the propagator, and can bring it to zero while the true one is not. Five long intervals with a single step in each show it:
 
 ```@example tutorial
-coarse = solve(cnot(10); N = 5, substeps = 1)
+coarse = solve(cnot(10); N = 5, substeps = 1, display = false)
 exact(sol) = infos(sol)[:verification].g_exact
 (successful(coarse), infos(coarse)[:refined], objective(coarse), exact(coarse))
 ```
@@ -55,7 +55,7 @@ The third number is the infidelity of the model, the last one that of the same c
 You do not have to choose the number of steps. By default `solve` starts with one per interval, verifies, and doubles it until the gap is below `refine_tol`, which is ``10^{-8}``:
 
 ```@example tutorial
-auto = solve(cnot(10); N = 5)
+auto = solve(cnot(10); N = 5, display = false)
 (infos(auto)[:substeps], infos(auto)[:refined], exact(auto))
 ```
 
@@ -73,7 +73,7 @@ Suppose that the amplitude of the drive of each qubit is limited, ``u_1^2 + u_2^
 ```@example tutorial
 limit(qu) = @update qu [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ ones(2), amplitudes
 
-limited = solve(limit(cnot(10)); N = 50)
+limited = solve(limit(cnot(10)); N = 50, display = false)
 (successful(limited), objective(limited), maximum(infos(limited)[:constraints][:amplitudes]))
 ```
 
@@ -101,8 +101,8 @@ nothing # hide
 Minimum time is harder than a fixed duration, because the cost and the constraint pull against each other. Two habits help: start from controls that already reach the gate, and try both solvers.
 
 ```@example tutorial
-start = solve(limit(cnot(8)); N = 50, u0 = values(control(limited)), g_target = 1e-8)
-quick = [solve(fastest; N = 50, solver, u0 = values(control(start)), v0 = 8.0) for solver in (:madnlp, :ipopt)]
+start = solve(limit(cnot(8)); N = 50, u0 = values(control(limited)), g_target = 1e-8, display = false)
+quick = [solve(fastest; N = 50, solver, u0 = values(control(start)), v0 = 8.0, display = false) for solver in (:madnlp, :ipopt)]
 [(infos(s)[:options].solver, status(s), infos(s)[:solver_status], objective(s), only(infos(s)[:constraints][:target])) for s in quick]
 ```
 
@@ -135,7 +135,7 @@ function chain(p; tf = 20)
     end
 end
 
-sol = solve(chain(4); N = 100, seed = 2, g_target = 1e-8)
+sol = solve(chain(4); N = 100, seed = 2, g_target = 1e-8, display = false)
 (status(sol), exact(sol), iterations(sol))
 ```
 

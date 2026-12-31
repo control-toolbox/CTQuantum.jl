@@ -46,7 +46,7 @@ Julia displays the model as it was understood, with the terms of the Hamiltonian
 `g_target` is the infidelity needed: the solve stops there, with the status `:target`. Without it, the solver goes on to its own tolerance, which can take many more iterations, and the path it takes can change with the version of Julia (see the [tutorial](@ref quoc-tutorial)).
 
 ```@example problem
-sol = solve(qu; N = 50, g_target = 1e-8)
+sol = solve(qu; N = 50, g_target = 1e-8, display = false)
 (status(sol), objective(sol), variable(sol), maximum(infos(sol)[:constraints][:amplitudes]))
 ```
 
@@ -109,7 +109,7 @@ split = @def begin
     -ones(4) ≤ u(t) ≤ ones(4)
     (abs2(ψ₂(6)) - 0.5)^2 + (abs2(ψ₃(6)) - 0.5)^2 → min
 end
-sol = solve(split; N = 60)
+sol = solve(split; N = 60, display = false)
 (successful(sol), objective(sol), abs2.(propagate_exact(sol).q[end]))
 ```
 
@@ -158,7 +158,7 @@ This cost needs `using Mooncake`, as a cost of one's own does. The grid follows 
 weaker = @update qu begin
     [u₁(t)^2 + u₂(t)^2, u₃(t)^2 + u₄(t)^2] ≤ 0.25*ones(2), amplitudes, replace
 end
-objective(solve(weaker; N = 50))
+objective(solve(weaker; N = 50, display = false))
 ```
 
 With drives half as strong, this solve does not reach the gate in the same time.

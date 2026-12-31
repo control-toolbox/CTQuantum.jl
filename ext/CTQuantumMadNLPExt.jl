@@ -3,7 +3,7 @@
 module CTQuantumMadNLPExt
 
 using CTQuantum: CTQuantum, SolveOptions, quNLPModel, LBFGS_RESET_AFTER, MADNLP_SET_BY_QUOC, _WARM_MU_INIT, _UserCallback, _barrier,
-            _check_madnlp_internals, _lbfgs_init_value, _linear_solver, _near_key, _passthrough, _user_stop!, _wall_kw
+            _check_madnlp_internals, _lbfgs_init_value, _linear_solver, _near_key, _passthrough, _solver_prints, _user_stop!, _wall_kw
 using MadNLP: MadNLP
 
 CTQuantum._solver_loaded(::Val{:madnlp}) = true
@@ -193,7 +193,7 @@ function CTQuantum._run_once(::Val{:madnlp}, nlp::quNLPModel, o::SolveOptions, w
                                                                         init_value = iv),
                        barrier = warm === nothing ? _madnlp_barrier(o, _barrier(nlp.prob, o)) : _madnlp_warm_barrier(o),
                        dual_initialized = warm !== nothing,
-                       print_level = o.print_level == 0 ? MadNLP.ERROR : MadNLP.INFO)
+                       print_level = _solver_prints(o, clock) ? MadNLP.INFO : MadNLP.ERROR)
     status = st.status == MadNLP.SOLVE_SUCCEEDED ? :converged :
              st.status == MadNLP.SOLVED_TO_ACCEPTABLE_LEVEL ? :acceptable :
              st.status == MadNLP.MAXIMUM_ITERATIONS_EXCEEDED ? :max_iter :

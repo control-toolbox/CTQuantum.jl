@@ -15,6 +15,8 @@ solve(qu, :madnlp, :gpu; N = 100, bound_push = 1e-3)
 
 See [The options of the solver](@ref quoc-solve-options-passthrough) for the rule.
 
+`solve` prints its configuration, with the main choices of `:auto`, then the log of the solver, and one line for each other start it tries. `display = false` prints nothing but the warnings, and `print_level = 0` keeps the configuration only.
+
 ## What it does
 
 1. The model is checked and converted, and the Hamiltonian is split into layers of commuting terms.
@@ -104,7 +106,7 @@ autotune(qu; N = 100)
 `propagate(sol)` gives the state at every instant of the grid, with the steps of the solve, and `propagate_exact(sol)` with exact exponentials. Both also take controls that do not come from a solve: `propagate(qu, u, v)`.
 
 ```@example overview
-sol = solve(qu; N = 100)
+sol = solve(qu; N = 100, display = false)
 e = propagate_exact(sol)
 (objective(sol), transfer_infidelity(e.q[end], [1, 0, 0, 1] / √2))
 ```

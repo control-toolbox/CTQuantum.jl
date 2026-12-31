@@ -129,6 +129,8 @@ function _route(description::Tuple{Vararg{Symbol}}, options)
     given, N = _take!(kw, :N, :grid_size)
     given || (N = DEFAULT_N)
     N isa Integer && !(N isa Bool) || throw(ArgumentError("N must be an integer, got $(repr(N))"))
+    shown, display = _take!(kw, :display, :show_trace)
+    shown && (kw[:display] = display)
     _, init = _take!(kw, :initial_guess, :init)
     start = _init(init, N)
     for k in keys(start)
@@ -136,7 +138,7 @@ function _route(description::Tuple{Vararg{Symbol}}, options)
     end
     solver = get(kw, :solver, :madnlp)
     own, flat = Pair{Symbol,Any}[], Pair{Symbol,Any}[]
-    for k in union(order, (:solver, :device))                # in the order given
+    for k in union(order, (:solver, :device, :display))                # in the order given
         haskey(kw, k) || continue
         x = kw[k]
         mine = k in fieldnames(SolveOptions)
@@ -147,6 +149,7 @@ function _route(description::Tuple{Vararg{Symbol}}, options)
             x = x isa RoutedOption ? _routed(k, x, solver) : _unwrap(x)
         end
         solver === :ipopt && k === :linear_solver && x isa AbstractString && (mine = false)
+        k === :print_level && x isa Enum && (x = Int(string(x) in ("TRACE", "DEBUG", "INFO")))    # a level of MadNLP
         push!(mine ? own : flat, k => x)
     end
     append!(own, pairs(start))
