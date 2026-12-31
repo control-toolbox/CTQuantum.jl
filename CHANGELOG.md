@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### 📚 Documentation
+
+- The preprint on the method is cited in its version 0.1.
+
 ## [0.1.1] - 2026-12-31
 
 ### ✨ New Features

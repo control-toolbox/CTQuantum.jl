@@ -1,6 +1,6 @@
 # [The method](@id quoc-method)
 
-This page is a summary. The method is described in detail in the preprint [*quOC: optimal control of quantum gates*](https://doi.org/10.5281/zenodo.25815401) (J.-B. Caillau, D. Tinoco, 2026).
+This page is a summary. The method is described in detail in the preprint [*quOC: optimal control of quantum gates*](https://doi.org/10.5281/zenodo.25815400) (J.-B. Caillau, D. Tinoco, 2026).
 
 ## Direct shooting
 
