@@ -46,6 +46,14 @@ end
     @test isempty(first(printed(() -> autotune(qu; N = 8))))
 end
 
+@testset "display of a cost to maximise" begin
+    largest = @update model() begin
+        expectation(ψ(4), [1 0; 0 -1]) → max, replace
+    end
+    out, _ = printed(() -> solve(largest; N = 8, g_target = 0.3, max_iter = 3, print_level = 0))
+    @test occursin("g_target = 0.3", out) && occursin("The cost is maximised", out)
+end
+
 @testset "display with Ipopt" begin
     out, _ = printed(() -> solve(model(), :ipopt; N = 8, mu_strategy = "adaptive"))
     @test occursin("NLPModels → Ipopt (cpu)", out) && occursin("mu_strategy = \"adaptive\"", out) && occursin("inf_du", out)

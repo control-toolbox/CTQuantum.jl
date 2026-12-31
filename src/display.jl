@@ -24,7 +24,9 @@ const _DISPLAY_SHOOTING = (:composition, :substeps)
 function _display_configuration(prob::quProblem, o::SolveOptions, explicit, log)
     solver, device = _solver_name(o.solver), o.device
     println("▫ This is quOC ", pkgversion(CTQuantum), ", solving with: direct shooting → NLPModels → ", solver, " (", device, ")\n")
-    given(groups) = [string(s.name, " = ", _shown(getfield(o, s.name))) for s in OPTION_SPECS
+    # the target in the sign of the model
+    value(k) = k === :g_target && o.g_target !== nothing ? log.sign * o.g_target : getfield(o, k)
+    given(groups) = [string(s.name, " = ", _shown(value(s.name))) for s in OPTION_SPECS
                      if s.group in groups && s.name in explicit && !(s.name in (:solver, :device, :madnlp_options, :ipopt_options)) &&
                         getfield(o, s.name) !== :auto]
     shooting = ["N = $(prob.N)"; given(("discretisation", "device/kernels", "start", "robustness"))]
