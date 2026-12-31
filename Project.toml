@@ -1,6 +1,6 @@
 name = "CTQuantum"
 uuid = "c102b6d6-c28e-4a60-9c08-64ea04b25675"
-version = "0.1.1"
+version = "0.1.2"
 authors = ["jbc <jean-baptiste.caillau@univ-cotedazur.fr>"]
 
 [deps]
