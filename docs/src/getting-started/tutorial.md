@@ -36,9 +36,10 @@ Read first whether the solve is successful, and the objective. The solver conver
 The controls are constant on each of the `N` intervals. The solution is read with functions: `control(sol)` is itself a function of the time, `time_grid(sol)` has the `N + 1` instants of the grid, and `values(control(sol))` is the matrix of the controls, with one row per control and one column per interval.
 
 ```@example tutorial
-controls(sol) = plot(time_grid(sol), control(sol)(time_grid(sol))'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" "u₄"], xlabel = "t", ylims = (-1.2, 1.2))
-controls(sol)
+plot(sol; layout = :group)
 ```
+
+`plot(sol)` draws the controls, with their bounds; [The solution](@ref quoc-solve-solution) shows what else it can draw.
 
 ## Checking the result
 
@@ -59,11 +60,17 @@ auto = solve(cnot(10); N = 5)
 (infos(auto)[:substeps], infos(auto)[:refined], exact(auto))
 ```
 
-`state(sol)` is the state along the propagation of the solve, at any time. `propagate_exact` gives it without the error of the splitting, at all the instants of the grid, for instance to draw a population:
+`state(sol)` is the state along the propagation of the solve, at any time, and `plot(sol, :state)` draws its populations. The third column of the gate is what the initial state ``|10\rangle`` becomes, which a CNOT sends to ``|11\rangle``:
+
+```@example tutorial
+plot(sol, :state; columns = 3)
+```
+
+`propagate_exact` gives the state without the error of the splitting, at all the instants of the grid:
 
 ```@example tutorial
 e = propagate_exact(sol)
-plot(e.t, [abs2(q[4, 3]) for q in e.q]; label = "from |10⟩ to |11⟩", xlabel = "t")
+maximum(maximum(abs, q - state(sol)(t)) for (t, q) in zip(e.t, e.q))
 ```
 
 ## Constraints
@@ -109,7 +116,7 @@ quick = [solve(fastest; N = 50, solver, u0 = values(control(start)), v0 = 8.0) f
 The two solvers can end at different durations from the same start, and one of them can stop without converging: Ipopt then returns `:unknown`, with its own reason in `infos(sol)[:solver_status]`, at a point that may still meet the constraints. Each converged result is a *local* minimum: the shorter one is an upper bound on the least duration, not a proof that nothing shorter exists. Another start, even a random one, can give a shorter duration.
 
 ```@example tutorial
-controls(argmin(objective, filter(successful, quick)))
+plot(argmin(objective, filter(successful, quick)); layout = :group)
 ```
 
 Each pair of controls turns at full amplitude almost all the time.

@@ -23,13 +23,10 @@ The time is too short here to reach the target: the bounds and the constraint at
 
 ## Controls, state, costate
 
-`control(sol)`, `state(sol)` and `costate(sol)` are functions of the time of the model, from the initial to the final time, also when the final time is free. Each takes a time, or a vector of times:
+`control(sol)`, `state(sol)` and `costate(sol)` are functions of the time of the model, from the initial to the final time, also when the final time is free. Each takes a time, or a vector of times such as `time_grid(sol)`:
 
 ```@example solution
-t = time_grid(sol)
-p1 = plot(t, control(sol)(t)'; seriestype = :steppost, label = ["u₁" "u₂"])
-p2 = plot(t, abs2.(state(sol)(t))'; label = ["|00⟩" "|01⟩" "|10⟩" "|11⟩"], xlabel = "t")
-plot(p1, p2; layout = (2, 1))
+control(sol)(1.0), abs2.(state(sol)(1.0))
 ```
 
 The controls are constant on each interval, and `values(control(sol))` is the matrix that `solve` takes as `u0`, with one column per interval.
@@ -48,7 +45,7 @@ The state and the costate are not stored: for a gate on a large register, one st
 
 ```@example solution
 μ = multiplier(sol, :box)
-plot(t, μ(t)'; seriestype = :steppost, label = ["u₁" "u₂"], xlabel = "t")
+μ(1.0)
 ```
 
 ```@example solution
@@ -56,6 +53,39 @@ multiplier(sol, :halfway)
 ```
 
 The conventions are those of OptimalControlModels.jl, for a criterion to minimise as to maximise: the multiplier is close to zero where the constraint is not active. With two finite bounds, as for `:box`, it is positive where the upper bound is active and negative where the lower one is. With one finite bound, as for `:halfway`, it is nonnegative.
+
+## [Plots](@id quoc-solve-plot)
+
+With Plots, or a package of Makie such as CairoMakie, `plot(sol)` draws the controls, with their bounds:
+
+```@example solution
+plot(sol)
+```
+
+The names of what to draw come after the solution, as for the other problems of OptimalControl.jl: `:control`, `:state`, `:costate`, `:path` for the constraints on the control at all times, and `:dual` for the multipliers of these constraints and of the bounds.
+
+```@example solution
+plot(sol, :state, :control, :dual)
+```
+
+For the state, these are the populations, the squared moduli of its entries: one curve per level, and for a gate one cell per initial state. They are not drawn by default, because the state is not stored: `:state` propagates it, and `:costate` does so with the costate. All the others only read the solution.
+
+| Keyword | Values |
+| :--- | :--- |
+| `layout` | `:split`, one cell per control (the default), or `:group`, one cell for all, without `:path` and `:dual` |
+| `control` | `:components` (the default), `:norm`, the Euclidean norm of all the controls, or `:all`, both |
+| `levels`, `columns` | the populations to draw, by the indices of the rows and of the columns of the state, or `:` for all; needed above 8 levels or 4 columns |
+| `time` | `:default`, or `:normalize` for a time in ``[0, 1]`` |
+| `control_style`, `state_style`, `costate_style`, `path_style`, `dual_style` | attributes of the curves, as `(color = :red,)`, or `:none` |
+| `control_bounds_style`, `path_bounds_style`, `time_style` | the same for the lines of the bounds and of the two ends |
+| `size`, `color`, ... | those of the backend |
+
+`plot!` adds a solution to a figure, here to compare two numbers of intervals:
+
+```@example solution
+plot(sol; layout = :group, control = :norm, label = "N = 100")
+plot!(solve(qu; N = 20); layout = :group, control = :norm, label = "N = 20")
+```
 
 ## What the conditions mean here
 

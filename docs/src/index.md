@@ -79,8 +79,7 @@ The result is a *solution*, whose controls, state and costate are functions of t
 
 ```@example main
 using Plots
-t = time_grid(sol)
-plot(t, control(sol)(t)'; seriestype = :steppost, label = ["u₁" "u₂" "u₃" "u₄"], xlabel = "t")
+plot(sol)
 ```
 
 ## Where to go next

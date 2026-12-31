@@ -37,6 +37,7 @@ include("record.jl")
 include("trajectory.jl")
 include("solution.jl")
 include("interface.jl")
+include("plotting.jl")
 
 using .Layers: analyze_layers, LayerAnalysis
 

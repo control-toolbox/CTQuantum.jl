@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### ✨ New Features
+
+- **`plot(sol)`**, with Plots or Makie and the API of OptimalControl.jl: the controls with their bounds
+  by default, and on request the populations of the state, the costate, the constraints on the control
+  and the multipliers. The default figure starts no propagation. Plots and Makie are weak dependencies.
+
 ## [0.1.0] - 2026-12-28
 
 ### ✨ New Features

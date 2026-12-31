@@ -1,0 +1,15 @@
+[deps]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+CTQuantum = "c102b6d6-c28e-4a60-9c08-64ea04b25675"
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+NLPModelsIpopt = "f4238b75-b362-5c4c-b852-0801c9a21d71"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+CTQuantum = {path = "../.."}
+
+[compat]
+Aqua = "0.8"
+CairoMakie = "0.15"
+NLPModelsIpopt = "0.11.3"
+julia = "1.11"
